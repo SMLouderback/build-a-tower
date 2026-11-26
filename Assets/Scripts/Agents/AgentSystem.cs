@@ -60,6 +60,7 @@ namespace BuildATower
         public const string MaintenanceId = "service_maintenance";
         public const string SecurityId = "service_security";
         public const string ClinicId = "service_clinic";
+        public const string MedicalCenterId = "service_medical_center";
         public const string PublicRestroomId = "service_public_restroom";
         public const string OfficeRestroomId = "service_office_restroom";
         public const float PatrolDwellMinutes = 8f;
@@ -961,17 +962,17 @@ namespace BuildATower
             foreach (var room in grid.Rooms)
             {
                 if (room?.Type?.id == null) continue;
-                if (room.Type.id is not (HousekeepingId or MaintenanceId or SecurityId or ClinicId)) continue;
+                if (room.Type.id is not (HousekeepingId or MaintenanceId or SecurityId or ClinicId or MedicalCenterId)) continue;
                 staffHomes.Add(room);
                 var role = room.Type.id switch
                 {
                     HousekeepingId => AgentRole.Maid,
                     MaintenanceId => AgentRole.Handyman,
-                    ClinicId => AgentRole.Doctor,
+                    ClinicId or MedicalCenterId => AgentRole.Doctor,
                     _ => AgentRole.Security
                 };
                 var want = room.StaffedWorkers;
-                if (room.Type.id == ClinicId && (room.IsBroken || !room.Powered))
+                if (IsDoctorCareSite(room.Type.id) && (room.IsBroken || !room.Powered))
                     want = 0;
                 if (room.Type.id == HousekeepingId && !room.Powered)
                     want = 0;
@@ -1014,6 +1015,8 @@ namespace BuildATower
             }
         }
 
+        static bool IsDoctorCareSite(string roomId) =>
+            roomId is ClinicId or MedicalCenterId;
         void RemoveOneStaffAgent(RoomInstance home, AgentRole role)
         {
             var removeIndex = -1;

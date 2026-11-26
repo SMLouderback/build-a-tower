@@ -12,6 +12,9 @@ namespace BuildATower
         public const float ClinicBaselinePerMinute = 0.04f;
         public const float ClinicProximityPerMinute = 0.20f;
         public const int ClinicProximityFloors = 8;
+        public const float MedicalBaselinePerMinute = 0.08f;
+        public const float MedicalProximityPerMinute = 0.35f;
+        public const int MedicalProximityFloors = 12;
 
         public const float QuarantineOn = 0.25f;
         public const float QuarantineOff = 0.22f;
@@ -57,7 +60,8 @@ namespace BuildATower
             IReadOnlyList<int> workingClinicFloors,
             int towerFloorCount,
             IReadOnlyCollection<int> sewageFloors = null,
-            float waterIllnessPerMinute = 0f)
+            float waterIllnessPerMinute = 0f,
+            IReadOnlyList<int> workingMedicalFloors = null)
         {
             if (deltaGameMinutes <= 0f)
                 return;
@@ -94,7 +98,7 @@ namespace BuildATower
             }
 
             foreach (var floor in decayingFloors)
-                Add(floor, -DecayPerFloor(floor, deltaGameMinutes, workingClinicFloors));
+                Add(floor, -DecayPerFloor(floor, deltaGameMinutes, workingClinicFloors, workingMedicalFloors));
 
             _towerFloorCount = towerFloorCount;
             AverageIllness = ComputeAverage(towerFloorCount);
@@ -107,19 +111,50 @@ namespace BuildATower
             return trashCoveredByFloor.TryGetValue(floor, out var covered) && covered;
         }
 
-        static float DecayPerFloor(int floor, float deltaGameMinutes, IReadOnlyList<int> workingClinicFloors)
+        static float DecayPerFloor(
+            int floor,
+            float deltaGameMinutes,
+            IReadOnlyList<int> workingClinicFloors,
+            IReadOnlyList<int> workingMedicalFloors)
         {
             var decay = NaturalDecayPerMinute * deltaGameMinutes;
-            if (workingClinicFloors == null)
-                return decay;
+            decay += CareDecayPerFloor(
+                floor,
+                deltaGameMinutes,
+                workingClinicFloors,
+                ClinicBaselinePerMinute,
+                ClinicProximityPerMinute,
+                ClinicProximityFloors);
+            decay += CareDecayPerFloor(
+                floor,
+                deltaGameMinutes,
+                workingMedicalFloors,
+                MedicalBaselinePerMinute,
+                MedicalProximityPerMinute,
+                MedicalProximityFloors);
 
-            for (var i = 0; i < workingClinicFloors.Count; i++)
+            return decay;
+        }
+
+        static float CareDecayPerFloor(
+            int floor,
+            float deltaGameMinutes,
+            IReadOnlyList<int> careFloors,
+            float baselinePerMinute,
+            float proximityPerMinute,
+            int proximityFloors)
+        {
+            if (careFloors == null)
+                return 0f;
+
+            var decay = 0f;
+            for (var i = 0; i < careFloors.Count; i++)
             {
-                decay += ClinicBaselinePerMinute * deltaGameMinutes;
-                var distance = Math.Abs(floor - workingClinicFloors[i]);
-                if (distance > ClinicProximityFloors)
+                decay += baselinePerMinute * deltaGameMinutes;
+                var distance = Math.Abs(floor - careFloors[i]);
+                if (distance > proximityFloors)
                     continue;
-                decay += ClinicProximityPerMinute * (1f - distance / (float)ClinicProximityFloors) * deltaGameMinutes;
+                decay += proximityPerMinute * (1f - distance / (float)proximityFloors) * deltaGameMinutes;
             }
 
             return decay;

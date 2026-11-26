@@ -1,56 +1,45 @@
-# Task 2 Report: Visits, amenity relief, crime load
+# Task 2 Report: Medical Health Decay + Doctor Care Site
 
-**Status:** DONE
-**Date:** 2026-11-26
+## Status
 
-## Scope
+Implemented.
 
-Implemented the leisure pack visit, amenity, and crime rule wiring only:
+## Scope Completed
 
-- Dwell ranges:
-  - `leisure_arcade`: 25-45
-  - `leisure_rec`: 30-50
-  - `leisure_observation`: 40-70
-  - `leisure_sky_lounge`: 45-75
-- Amenity relief:
-  - `leisure_arcade`: 2
-  - `leisure_rec`: 3
-  - `leisure_observation`: 4
-  - `leisure_sky_lounge`: 4
-- Crime visitor weight:
-  - `leisure_arcade`: 1.1
-  - `leisure_rec`, `leisure_observation`, and `leisure_sky_lounge` remain at baseline 1.0.
-
-No `PrestigeLeisureMarketing` or art work was added.
+- Added Medical Center health decay constants:
+  - `MedicalBaselinePerMinute = 0.08f`
+  - `MedicalProximityPerMinute = 0.35f`
+  - `MedicalProximityFloors = 12`
+- Extended `HealthSystem.Tick` with optional `workingMedicalFloors`, preserving existing clinic behavior and existing call compatibility.
+- Made clinic and medical center decay additive through shared care-site decay logic.
+- Updated `TowerSimulation.TickHealth` to collect unbroken powered `service_medical_center` rooms using `Origin.y`.
+- Added `AgentSystem.MedicalCenterId` and treated medical centers as doctor staff homes/care sites alongside clinics.
+- Added `Assets/Tests/EditMode/OpsHealthFireDaycareTests.cs` with medical-center TDD coverage.
 
 ## TDD Evidence
 
-Red run:
+Red:
 
-```powershell
-& "C:\Program Files\Unity\Hub\Editor\6000.4.7f1\Editor\Unity.exe" -batchmode -nographics -projectPath "c:\OldPC\Importaint Docs\Work\Steve\Escape\Build-A-Tower" -runTests -testPlatform EditMode -testFilter "LeisureVisitRulesTests|AmenitySystemTests|CrimeFloorLoadsTests" -testResults ".superpowers\sdd\task-2-red.xml" -logFile ".superpowers\sdd\task-2-red.log"
-```
+- Command: `Unity.exe -batchmode -nographics -projectPath ... -runTests -testPlatform EditMode -testFilter OpsHealthFireDaycareTests -testResults TestResults\ops-task2-red.xml -logFile TestResults\ops-task2-red.log`
+- Expected failure observed: compile failed because `HealthSystem.Tick` did not yet support `workingMedicalFloors`.
 
-Result: 25 focused tests run, 18 passed, 7 failed as expected for missing new dwell, relief, and arcade crime values.
+Green:
 
-Green run:
+- Command: `Unity.exe -batchmode -nographics -projectPath ... -runTests -testPlatform EditMode -testFilter OpsHealthFireDaycareTests -testResults TestResults\ops-task2.xml -logFile TestResults\ops-task2.log`
+- Result: 5/5 passed.
 
-```powershell
-& "C:\Program Files\Unity\Hub\Editor\6000.4.7f1\Editor\Unity.exe" -batchmode -nographics -projectPath "c:\OldPC\Importaint Docs\Work\Steve\Escape\Build-A-Tower" -runTests -testPlatform EditMode -testFilter "LeisureVisitRulesTests|AmenitySystemTests|CrimeFloorLoadsTests" -testResults ".superpowers\sdd\task-2-green.xml" -logFile ".superpowers\sdd\task-2-green.log"
-```
+## Tests Added
 
-Result: 25 focused tests run, 25 passed, 0 failed.
+- Medical center floors decay faster than natural decay.
+- Clinic and medical center decay contributions stack.
+- Tower health tick uses Medical Center `Origin.y` for 10x2 proximity.
+- Broken or unpowered Medical Centers are ignored.
+- Medical Center staffed workers spawn doctors and do not count toward population.
 
-## Files Changed
+## Commit
 
-- `Assets/Scripts/Economy/ShopVisitRules.cs`
-- `Assets/Scripts/Economy/AmenitySystem.cs`
-- `Assets/Scripts/Economy/CrimeFloorLoads.cs`
-- `Assets/Tests/EditMode/LeisureVisitRulesTests.cs`
-- `Assets/Tests/EditMode/AmenitySystemTests.cs`
-- `Assets/Tests/EditMode/CrimeFloorLoadsTests.cs`
-- `.superpowers/sdd/task-2-report.md`
+- `feat(ops): medical center illness decay and care sites`
 
 ## Concerns
 
-- The working tree contains many unrelated pre-existing modifications and untracked files. The commit was path-limited to this task's files.
+- The workspace had unrelated dirty WIP in `HealthSystem.cs`, `AgentSystem.cs`, and many other files before this task. The task commit was staged carefully to include only task-specific hunks and files.

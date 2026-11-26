@@ -416,6 +416,7 @@ namespace BuildATower
 
             var sickRoomsByFloor = new Dictionary<int, int>();
             var clinicFloors = new List<int>();
+            var medicalFloors = new List<int>();
             var tenantFloors = new HashSet<int>();
             for (var i = 0; i < rooms.Count; i++)
             {
@@ -436,6 +437,10 @@ namespace BuildATower
                 {
                     clinicFloors.Add(room.Origin.y);
                 }
+                else if (room.Type.id == AgentSystem.MedicalCenterId && !room.IsBroken && room.Powered)
+                {
+                    medicalFloors.Add(room.Origin.y);
+                }
             }
 
             _health.Tick(
@@ -446,7 +451,8 @@ namespace BuildATower
                 clinicFloors,
                 CountFloorsWithRooms(grid),
                 sewageFloors,
-                CleanlinessSystem.IllnessPerMinute(Cleanliness));
+                CleanlinessSystem.IllnessPerMinute(Cleanliness),
+                workingMedicalFloors: medicalFloors);
 
             foreach (var floor in tenantFloors)
                 _health.TryMarkSickRoom(floor, deltaGameMinutes, rooms);
