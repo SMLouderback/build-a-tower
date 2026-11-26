@@ -792,7 +792,8 @@ namespace BuildATower
             }
             chance = Mathf.Clamp01(chance +
                                    AtriumMarketing.CondoDemandBonusFor(grid) +
-                                   PrestigeLeisureMarketing.CondoDemandBonusFor(grid));
+                                   PrestigeLeisureMarketing.CondoDemandBonusFor(grid) +
+                                   DaycareMarketing.CondoDemandBonusFor(grid));
 
             if (chance >= 1f) return true;
             if (chance <= 0f) return false;

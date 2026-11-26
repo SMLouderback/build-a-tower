@@ -28,6 +28,7 @@ namespace BuildATower
             if (id.StartsWith("leisure_cathedral", System.StringComparison.Ordinal)) return 6f;
             if (id.StartsWith("leisure_chapel", System.StringComparison.Ordinal)) return 4f;
             if (id.StartsWith("leisure_atrium", System.StringComparison.Ordinal)) return 5f;
+            if (id == DaycareMarketing.DaycareId) return 2f;
             if (id == ParkingStalls.MailId) return 1f;
             if (id == ParkingStalls.RecyclingId) return 2f;
             return 0f;
@@ -129,6 +130,11 @@ namespace BuildATower
                     role != AgentRole.HotelGuest)
                     return false;
                 if (!ParkingStalls.IsVehicleAccessible(grid, amenity))
+                    return false;
+            }
+            else if (id == DaycareMarketing.DaycareId)
+            {
+                if (role.HasValue && role != AgentRole.CondoResident)
                     return false;
             }
             else

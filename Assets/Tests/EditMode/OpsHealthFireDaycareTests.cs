@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using BuildATower;
 using NUnit.Framework;
 using UnityEngine;
@@ -115,6 +116,79 @@ namespace BuildATower.Tests
             Assert.IsFalse(agents.Agents.Where(a => a.Role == AgentRole.Doctor).Any(AgentSystem.CountsTowardPopulation));
         }
 
+        [Test]
+        public void Daycare_marketing_grants_non_stacking_condo_demand_bonus()
+        {
+            var grid = new TowerGrid();
+            Assert.IsTrue(grid.TryPlaceLobby(LobbyType(), 0, 40, 0, out _));
+
+            Assert.IsFalse(DaycareMarketing.HasDaycare(grid));
+            Assert.AreEqual(0f, DaycareMarketing.CondoDemandBonusFor(grid));
+
+            Assert.IsTrue(grid.TryPlace(DaycareType(), new Vector2Int(0, 1), out _));
+            Assert.IsTrue(grid.TryPlace(DaycareType(), new Vector2Int(7, 1), out _));
+
+            Assert.IsTrue(DaycareMarketing.HasDaycare(grid));
+            Assert.AreEqual(0.04f, DaycareMarketing.CondoDemandBonusFor(grid), 0.0001f);
+        }
+
+        [Test]
+        public void Broken_daycare_does_not_grant_condo_demand_bonus()
+        {
+            var grid = new TowerGrid();
+            Assert.IsTrue(grid.TryPlaceLobby(LobbyType(), 0, 40, 0, out _));
+            Assert.IsTrue(grid.TryPlace(DaycareType(), new Vector2Int(0, 1), out var daycare));
+            daycare.Condition = 0;
+
+            Assert.IsFalse(DaycareMarketing.HasDaycare(grid));
+            Assert.AreEqual(0f, DaycareMarketing.CondoDemandBonusFor(grid));
+        }
+
+        [Test]
+        public void Daycare_relief_is_two_for_condo_residents_only()
+        {
+            var grid = new TowerGrid();
+            Assert.IsTrue(grid.TryPlaceLobby(LobbyType(), 0, 40, 0, out _));
+            Assert.IsTrue(grid.TryPlace(DaycareType(), new Vector2Int(0, 1), out _));
+            Assert.IsTrue(grid.TryPlace(CondoType(), new Vector2Int(7, 1), out var condo));
+            Assert.IsTrue(grid.TryPlace(HotelType(), new Vector2Int(14, 1), out var hotel));
+            Assert.IsTrue(grid.TryPlace(OfficeType(), new Vector2Int(21, 1), out var office));
+
+            Assert.AreEqual(2f, AmenitySystem.ReliefForId("service_daycare"));
+
+            var condoAgent = new Agent(1, AgentRole.CondoResident, condo, condo.Origin) { Stress = 40f };
+            var hotelAgent = new Agent(2, AgentRole.HotelGuest, hotel, hotel.Origin) { Stress = 40f };
+            var officeAgent = new Agent(3, AgentRole.OfficeWorker, office, office.Origin) { Stress = 40f };
+
+            Assert.IsTrue(AmenitySystem.TryApplyDailyRelief(condoAgent, grid, dayIndex: 1));
+            Assert.AreEqual(38f, condoAgent.Stress, 0.0001f);
+            Assert.IsFalse(AmenitySystem.TryApplyDailyRelief(hotelAgent, grid, dayIndex: 1));
+            Assert.AreEqual(40f, hotelAgent.Stress, 0.0001f);
+            Assert.IsFalse(AmenitySystem.TryApplyDailyRelief(officeAgent, grid, dayIndex: 1));
+            Assert.AreEqual(40f, officeAgent.Stress, 0.0001f);
+        }
+
+        [Test]
+        public void Fire_station_count_adds_baseline_crime_decay_and_ignores_broken_stations()
+        {
+            var crime = new CrimeSystem();
+            crime.SetCrime(2, 10f);
+
+            InvokeCrimeTickWithFireStationCount(crime, deltaGameMinutes: 1f, fireStationCount: 2);
+
+            Assert.AreEqual(9.62f, crime.GetCrime(2), 0.0001f);
+
+            var grid = new TowerGrid();
+            Assert.IsTrue(grid.TryPlaceLobby(LobbyType(), 0, 40, 0, out _));
+            Assert.IsTrue(grid.TryPlace(FireStationType(), new Vector2Int(0, 1), out var working));
+            Assert.IsTrue(grid.TryPlace(FireStationType(), new Vector2Int(9, 1), out var broken));
+            working.Powered = true;
+            broken.Powered = true;
+            broken.Condition = 0;
+
+            Assert.AreEqual(1, InvokeCountWorkingFireStations(grid));
+        }
+
         static TowerSimulation CreateSimulation()
         {
             var go = new GameObject("Ops health sim");
@@ -137,9 +211,43 @@ namespace BuildATower.Tests
             return new AgentSystem(router);
         }
 
+        static void InvokeCrimeTickWithFireStationCount(
+            CrimeSystem crime,
+            float deltaGameMinutes,
+            int fireStationCount)
+        {
+            var method = typeof(CrimeSystem)
+                .GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                .SingleOrDefault(m => m.Name == "Tick" && m.GetParameters().Any(p => p.Name == "fireStationCount"));
+            Assert.IsNotNull(method, "CrimeSystem.Tick should accept fireStationCount");
+
+            method.Invoke(crime, new object[]
+            {
+                deltaGameMinutes,
+                EmptyShopLoad(),
+                EmptyShopLoad(),
+                0,
+                new List<int>(),
+                new List<int>(),
+                1f,
+                0,
+                fireStationCount
+            });
+        }
+
+        static int InvokeCountWorkingFireStations(TowerGrid grid)
+        {
+            var method = typeof(TowerSimulation).GetMethod(
+                "CountWorkingFireStations",
+                BindingFlags.NonPublic | BindingFlags.Static);
+            Assert.IsNotNull(method, "TowerSimulation.CountWorkingFireStations should exist");
+            return (int)method.Invoke(null, new object[] { grid });
+        }
+
         static IReadOnlyDictionary<int, int> EmptyGuests() => new Dictionary<int, int>();
         static IReadOnlyDictionary<int, bool> EmptyTrash() => new Dictionary<int, bool>();
         static IReadOnlyDictionary<int, int> EmptySickRooms() => new Dictionary<int, int>();
+        static IReadOnlyDictionary<int, float> EmptyShopLoad() => new Dictionary<int, float>();
 
         static RoomTypeSO LobbyType()
         {
@@ -159,6 +267,58 @@ namespace BuildATower.Tests
             so.buildFamily = BuildFamily.Utility;
             so.size = new Vector2Int(10, 2);
             so.maxOccupants = 0;
+            so.allowAboveGround = true;
+            return so;
+        }
+
+        static RoomTypeSO DaycareType()
+        {
+            var so = ScriptableObject.CreateInstance<RoomTypeSO>();
+            so.id = "service_daycare";
+            so.category = RoomCategory.Service;
+            so.buildFamily = BuildFamily.Utility;
+            so.size = new Vector2Int(6, 1);
+            so.allowAboveGround = true;
+            return so;
+        }
+
+        static RoomTypeSO FireStationType()
+        {
+            var so = ScriptableObject.CreateInstance<RoomTypeSO>();
+            so.id = "service_fire_station";
+            so.category = RoomCategory.Service;
+            so.buildFamily = BuildFamily.Utility;
+            so.size = new Vector2Int(8, 1);
+            so.allowAboveGround = true;
+            return so;
+        }
+
+        static RoomTypeSO CondoType()
+        {
+            var so = ScriptableObject.CreateInstance<RoomTypeSO>();
+            so.id = "condo_test";
+            so.category = RoomCategory.Condo;
+            so.size = new Vector2Int(6, 1);
+            so.allowAboveGround = true;
+            return so;
+        }
+
+        static RoomTypeSO HotelType()
+        {
+            var so = ScriptableObject.CreateInstance<RoomTypeSO>();
+            so.id = "hotel_test";
+            so.category = RoomCategory.Hotel;
+            so.size = new Vector2Int(6, 1);
+            so.allowAboveGround = true;
+            return so;
+        }
+
+        static RoomTypeSO OfficeType()
+        {
+            var so = ScriptableObject.CreateInstance<RoomTypeSO>();
+            so.id = "office_test";
+            so.category = RoomCategory.Office;
+            so.size = new Vector2Int(6, 1);
             so.allowAboveGround = true;
             return so;
         }

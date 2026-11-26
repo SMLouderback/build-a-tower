@@ -16,6 +16,7 @@ namespace BuildATower
         public const float NaturalDecayPerMinute = 0.08f;
         /// <summary>Applied to each floor with crime, per staffed security worker.</summary>
         public const float BaselineDecayPerStaffPerMinute = 0.25f;
+        public const float FireStationBaselineDecayPerMinute = 0.15f;
         public const float PatrolDecayPerMinute = 0.7f;
         public const float PatrolAdjacentFactor = 0.5f;
         public const float CriminalRaisePerMinute = 1.2f;
@@ -57,7 +58,8 @@ namespace BuildATower
             IReadOnlyList<int> patrolFloors,
             IReadOnlyList<int> criminalFloors,
             float crimeSuppressionMultiplier = 1f,
-            int towerFloorCount = 0)
+            int towerFloorCount = 0,
+            int fireStationCount = 0)
         {
             if (deltaGameMinutes <= 0f) return;
 
@@ -80,7 +82,10 @@ namespace BuildATower
             }
 
             var suppression = crimeSuppressionMultiplier <= 0f ? 1f : crimeSuppressionMultiplier;
-            var baselineDecay = totalStaffedSecurityWorkers * BaselineDecayPerStaffPerMinute * deltaGameMinutes * suppression;
+            var baselinePerMinute =
+                totalStaffedSecurityWorkers * BaselineDecayPerStaffPerMinute +
+                Mathf.Max(0, fireStationCount) * FireStationBaselineDecayPerMinute;
+            var baselineDecay = baselinePerMinute * deltaGameMinutes * suppression;
             var patrolDecay = new Dictionary<int, float>();
             if (patrolFloors != null)
             {

@@ -370,7 +370,8 @@ namespace BuildATower
                 _patrolFloors,
                 _criminalFloors,
                 ResearchEffects.CrimeSuppressionMultiplier(research),
-                CountFloorsWithRooms(build.Grid));
+                CountFloorsWithRooms(build.Grid),
+                CountWorkingFireStations(build.Grid));
             TickHealth(_clock.LastTickGameMinutes);
             research?.TickProgress(
                 _clock.LastTickGameMinutes,
@@ -1245,6 +1246,21 @@ namespace BuildATower
                 if (room?.Type?.id != "service_security") continue;
                 if (room.IsBroken) continue;
                 total += room.StaffedWorkers;
+            }
+
+            return total;
+        }
+
+        static int CountWorkingFireStations(TowerGrid grid)
+        {
+            if (grid == null) return 0;
+
+            var total = 0;
+            foreach (var room in grid.Rooms)
+            {
+                if (room?.Type?.id != "service_fire_station") continue;
+                if (room.IsBroken) continue;
+                total++;
             }
 
             return total;
