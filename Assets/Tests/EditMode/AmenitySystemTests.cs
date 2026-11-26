@@ -130,6 +130,10 @@ namespace BuildATower.Tests
         [TestCase("leisure_nightclub", 2f)]
         [TestCase("leisure_chapel", 4f)]
         [TestCase("leisure_atrium", 5f)]
+        [TestCase("leisure_arcade", 2f)]
+        [TestCase("leisure_rec", 3f)]
+        [TestCase("leisure_observation", 4f)]
+        [TestCase("leisure_sky_lounge", 4f)]
         public void ReliefForId_new_leisure_rooms(string id, float expected)
         {
             Assert.AreEqual(expected, AmenitySystem.ReliefForId(id));

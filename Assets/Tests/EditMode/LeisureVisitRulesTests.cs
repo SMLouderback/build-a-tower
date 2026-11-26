@@ -58,6 +58,16 @@ namespace BuildATower.Tests
             AssertLeisureDwell("leisure_bowling", 50, 80, rng);
         }
 
+        [Test]
+        public void Leisure_pack_dwell_ranges_match_spec()
+        {
+            var rng = new System.Random(3);
+            AssertLeisureDwell("leisure_arcade", 25, 45, rng);
+            AssertLeisureDwell("leisure_rec", 30, 50, rng);
+            AssertLeisureDwell("leisure_observation", 40, 70, rng);
+            AssertLeisureDwell("leisure_sky_lounge", 45, 75, rng);
+        }
+
         static void AssertLeisureDwell(string id, int lo, int hi, System.Random rng)
         {
             var so = ScriptableObject.CreateInstance<RoomTypeSO>();

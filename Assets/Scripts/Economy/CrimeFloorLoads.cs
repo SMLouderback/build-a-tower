@@ -13,6 +13,7 @@ namespace BuildATower
             if (id.StartsWith("leisure_nightclub", StringComparison.OrdinalIgnoreCase)) return 1.5f;
             if (id.StartsWith("leisure_cathedral", StringComparison.OrdinalIgnoreCase)) return 0.35f;
             if (id.StartsWith("leisure_chapel", StringComparison.OrdinalIgnoreCase)) return 0.5f;
+            if (id.StartsWith("leisure_arcade", StringComparison.OrdinalIgnoreCase)) return 1.1f;
             return 1f;
         }
 

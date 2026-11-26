@@ -1,47 +1,56 @@
-# Task 2 Report — Amenity relief + atrium range
+# Task 2 Report: Visits, amenity relief, crime load
 
 **Status:** DONE
+**Date:** 2026-11-26
 
-**Commit:** `164b10c` — feat: atrium amenity relief range and new leisure relief values
+## Scope
 
-## Summary
+Implemented the leisure pack visit, amenity, and crime rule wiring only:
 
-- Added `AtriumMaxFloorDelta = 6` and `AtriumMaxHorizontalCells = 24` on `AmenitySystem`.
-- Extended `ReliefForId` for `leisure_casino` (3), `leisure_nightclub` (2), `leisure_chapel` (4), `leisure_atrium` (5).
-- `IsInRange` now takes the amenity `RoomInstance` and applies atrium limits when `isAtrium` or id prefix `leisure_atrium`; other leisure remains ±2 floors / 12 cells.
+- Dwell ranges:
+  - `leisure_arcade`: 25-45
+  - `leisure_rec`: 30-50
+  - `leisure_observation`: 40-70
+  - `leisure_sky_lounge`: 45-75
+- Amenity relief:
+  - `leisure_arcade`: 2
+  - `leisure_rec`: 3
+  - `leisure_observation`: 4
+  - `leisure_sky_lounge`: 4
+- Crime visitor weight:
+  - `leisure_arcade`: 1.1
+  - `leisure_rec`, `leisure_observation`, and `leisure_sky_lounge` remain at baseline 1.0.
 
-## Test summary
+No `PrestigeLeisureMarketing` or art work was added.
 
-EditMode `AmenitySystemTests`: **7/7 passed** (GREEN).
+## TDD Evidence
 
-## TDD evidence
-
-### RED (tests first)
-
-**Command:**
+Red run:
 
 ```powershell
-& "C:\Program Files\Unity\Hub\Editor\6000.4.7f1\Editor\Unity.exe" -batchmode -nographics `
-  -projectPath "c:\OldPC\Importaint Docs\Work\Steve\Escape\Build-A-Tower" `
-  -runTests -testPlatform EditMode -testFilter AmenitySystemTests `
-  -testResults "...\task-2-red.xml" -logFile "...\task-2-red.log"
+& "C:\Program Files\Unity\Hub\Editor\6000.4.7f1\Editor\Unity.exe" -batchmode -nographics -projectPath "c:\OldPC\Importaint Docs\Work\Steve\Escape\Build-A-Tower" -runTests -testPlatform EditMode -testFilter "LeisureVisitRulesTests|AmenitySystemTests|CrimeFloorLoadsTests" -testResults ".superpowers\sdd\task-2-red.xml" -logFile ".superpowers\sdd\task-2-red.log"
 ```
 
-**Output:** `total="7" passed="5" failed="2"` — `Atrium_relief_uses_wider_range` (expected 5, got 0), `Other_leisure_still_uses_tight_range` (initial spa at floor 4 could not `TryPlace`).
+Result: 25 focused tests run, 18 passed, 7 failed as expected for missing new dwell, relief, and arcade crime values.
 
-### GREEN (after implementation + test grid fixes)
+Green run:
 
-**Command:** Same Unity invocation with `task-2-green.xml` / `task-2-green.log`.
+```powershell
+& "C:\Program Files\Unity\Hub\Editor\6000.4.7f1\Editor\Unity.exe" -batchmode -nographics -projectPath "c:\OldPC\Importaint Docs\Work\Steve\Escape\Build-A-Tower" -runTests -testPlatform EditMode -testFilter "LeisureVisitRulesTests|AmenitySystemTests|CrimeFloorLoadsTests" -testResults ".superpowers\sdd\task-2-green.xml" -logFile ".superpowers\sdd\task-2-green.log"
+```
 
-**Output:** `test-run ... result="Passed" total="7" passed="7" failed="0"`.
+Result: 25 focused tests run, 25 passed, 0 failed.
+
+## Files Changed
+
+- `Assets/Scripts/Economy/ShopVisitRules.cs`
+- `Assets/Scripts/Economy/AmenitySystem.cs`
+- `Assets/Scripts/Economy/CrimeFloorLoads.cs`
+- `Assets/Tests/EditMode/LeisureVisitRulesTests.cs`
+- `Assets/Tests/EditMode/AmenitySystemTests.cs`
+- `Assets/Tests/EditMode/CrimeFloorLoadsTests.cs`
+- `.superpowers/sdd/task-2-report.md`
 
 ## Concerns
 
-- `Other_leisure_still_uses_tight_range` uses spa at x=13 (beyond 12 horizontal cells) because leisure cannot be placed three floors above lobby without vertical transit in this test harness; behavior matches ±2 / 12 intent.
-- Atrium vertical ±6 is implemented but only exercised when `TryPlace` succeeds at floor 7 (optional block); floor-8 / 7-floor-delta out-of-range case not asserted due to same placement limits.
-- New `ReliefForId` values for casino/nightclub/chapel are not covered by dedicated assertions (only atrium relief via `MaxReliefInRange`).
-
-## Files touched (committed)
-
-- `Assets/Scripts/Economy/AmenitySystem.cs`
-- `Assets/Tests/EditMode/AmenitySystemTests.cs`
+- The working tree contains many unrelated pre-existing modifications and untracked files. The commit was path-limited to this task's files.

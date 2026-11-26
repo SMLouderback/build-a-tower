@@ -13,6 +13,10 @@ namespace BuildATower.Tests
             Assert.AreEqual(1.5f, CrimeFloorLoads.VisitorCrimeWeight(LeisureSo("leisure_nightclub", new Vector2Int(8, 1))), 0.001f);
             Assert.AreEqual(0.5f, CrimeFloorLoads.VisitorCrimeWeight(LeisureSo("leisure_chapel", new Vector2Int(6, 1))), 0.001f);
             Assert.AreEqual(1f, CrimeFloorLoads.VisitorCrimeWeight(LeisureSo("leisure_gym", new Vector2Int(6, 1))), 0.001f);
+            Assert.AreEqual(1.1f, CrimeFloorLoads.VisitorCrimeWeight(LeisureSo("leisure_arcade", new Vector2Int(6, 1))), 0.001f);
+            Assert.AreEqual(1f, CrimeFloorLoads.VisitorCrimeWeight(LeisureSo("leisure_rec", new Vector2Int(6, 1))), 0.001f);
+            Assert.AreEqual(1f, CrimeFloorLoads.VisitorCrimeWeight(LeisureSo("leisure_observation", new Vector2Int(6, 1))), 0.001f);
+            Assert.AreEqual(1f, CrimeFloorLoads.VisitorCrimeWeight(LeisureSo("leisure_sky_lounge", new Vector2Int(6, 1))), 0.001f);
             Assert.AreEqual(1f, CrimeFloorLoads.VisitorCrimeWeight(null), 0.001f);
         }
 
@@ -41,6 +45,15 @@ namespace BuildATower.Tests
             var loads = CrimeFloorLoads.ShopLoadByFloor(grid);
             Assert.IsTrue(loads.TryGetValue(1, out var load));
             Assert.AreEqual(2f, load, 0.001f);
+        }
+
+        [Test]
+        public void Arcade_busy_load_is_scaled()
+        {
+            var grid = BuildGridWithBusyVenue("leisure_arcade", new Vector2Int(6, 1), visitorCount: 10, out _);
+            var loads = CrimeFloorLoads.ShopLoadByFloor(grid);
+            Assert.IsTrue(loads.TryGetValue(1, out var load));
+            Assert.AreEqual(11f, load, 0.001f);
         }
 
         static TowerGrid BuildGridWithBusyVenue(string leisureId, Vector2Int size, int visitorCount, out RoomInstance venue)

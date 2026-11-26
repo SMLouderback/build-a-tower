@@ -298,6 +298,30 @@ namespace BuildATower
                 return true;
             }
 
+            if (id.StartsWith("leisure_arcade", StringComparison.OrdinalIgnoreCase))
+            {
+                range = (25, 45);
+                return true;
+            }
+
+            if (id.StartsWith("leisure_rec", StringComparison.OrdinalIgnoreCase))
+            {
+                range = (30, 50);
+                return true;
+            }
+
+            if (id.StartsWith("leisure_observation", StringComparison.OrdinalIgnoreCase))
+            {
+                range = (40, 70);
+                return true;
+            }
+
+            if (id.StartsWith("leisure_sky_lounge", StringComparison.OrdinalIgnoreCase))
+            {
+                range = (45, 75);
+                return true;
+            }
+
             if (id.StartsWith("leisure_nightclub", StringComparison.OrdinalIgnoreCase))
             {
                 range = (50, 90);

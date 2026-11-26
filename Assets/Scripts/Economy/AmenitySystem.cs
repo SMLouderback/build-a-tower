@@ -20,6 +20,10 @@ namespace BuildATower
             if (id.StartsWith("leisure_theater", System.StringComparison.Ordinal)) return 3f;
             if (id.StartsWith("leisure_bowling", System.StringComparison.Ordinal)) return 2f;
             if (id.StartsWith("leisure_casino", System.StringComparison.Ordinal)) return 3f;
+            if (id.StartsWith("leisure_arcade", System.StringComparison.Ordinal)) return 2f;
+            if (id.StartsWith("leisure_rec", System.StringComparison.Ordinal)) return 3f;
+            if (id.StartsWith("leisure_observation", System.StringComparison.Ordinal)) return 4f;
+            if (id.StartsWith("leisure_sky_lounge", System.StringComparison.Ordinal)) return 4f;
             if (id.StartsWith("leisure_nightclub", System.StringComparison.Ordinal)) return 2f;
             if (id.StartsWith("leisure_cathedral", System.StringComparison.Ordinal)) return 6f;
             if (id.StartsWith("leisure_chapel", System.StringComparison.Ordinal)) return 4f;
