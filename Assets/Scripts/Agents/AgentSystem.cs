@@ -582,7 +582,8 @@ namespace BuildATower
             var fill = HotelLuxury.CheckInFillMultiplier(EffectiveHotelLuxuryBand(best.Type), climateStep);
             fill = Mathf.Clamp01(fill +
                                   AmenitySystem.HotelDemandBonus(grid, best) +
-                                  AtriumMarketing.HotelFillBonusFor(grid));
+                                  AtriumMarketing.HotelFillBonusFor(grid) +
+                                  PrestigeLeisureMarketing.HotelFillBonusFor(grid));
             fill *= ClassClashFillMultiplier(grid, best);
             fill *= HealthFillMultiplier(grid, HealthSystem.HotelFillThreshold);
             fill *= CleanlinessSystem.FillMultiplier(EffectiveHotelLuxuryBand(best.Type), _cleanlinessPercent);
@@ -788,7 +789,9 @@ namespace BuildATower
                 if (floor > chance)
                     chance = floor;
             }
-            chance = Mathf.Clamp01(chance + AtriumMarketing.CondoDemandBonusFor(grid));
+            chance = Mathf.Clamp01(chance +
+                                   AtriumMarketing.CondoDemandBonusFor(grid) +
+                                   PrestigeLeisureMarketing.CondoDemandBonusFor(grid));
 
             if (chance >= 1f) return true;
             if (chance <= 0f) return false;
@@ -2253,7 +2256,8 @@ namespace BuildATower
 
                 var chance = StreetSpawnChance(
                     stars,
-                    AtriumMarketing.StreetSpawnMultiplierFor(grid),
+                    AtriumMarketing.StreetSpawnMultiplierFor(grid) *
+                    PrestigeLeisureMarketing.StreetSpawnMultiplierFor(grid),
                     Quarantined ? 0f : _weather?.StreetTrafficMultiplier ?? 1f,
                     _metro?.StreetTrafficMultiplier ?? 1f);
                 if (chance <= 0f) continue;
