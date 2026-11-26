@@ -17,7 +17,7 @@ In Play Mode a player can:
 
 1. Place all four from Build → **Leisure** (flat list) when star gates allow.
 2. See agents visit all four (path → dwell → spend → midnight credit).
-3. See hotel guests / condo residents / office workers get once-per-day stress relief from the strongest in-range amenity (existing ±2 floors / ≤12 cells).
+3. See hotel guests / condo residents get once-per-day stress relief from the strongest in-range amenity (existing ±2 floors / ≤12 cells; office workers remain excluded from Leisure relief, same as Gym/Spa).
 4. With ≥1 unbroken Observation Deck **or** Sky Lounge, receive a mild tower marketing bump; a second prestige room does **not** increase the bump.
 5. See full dollhouse overlays and square menu icons for all four.
 6. EditMode tests cover catalog, dwell, relief, prestige marketing non-stack, and art mapping.
