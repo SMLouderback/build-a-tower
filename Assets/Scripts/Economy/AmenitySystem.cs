@@ -134,7 +134,7 @@ namespace BuildATower
             }
             else if (id == DaycareMarketing.DaycareId)
             {
-                if (role.HasValue && role != AgentRole.CondoResident)
+                if (role != AgentRole.CondoResident)
                     return false;
             }
             else

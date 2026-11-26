@@ -1258,7 +1258,7 @@ namespace BuildATower
             var total = 0;
             foreach (var room in grid.Rooms)
             {
-                if (room?.Type?.id != "service_fire_station") continue;
+                if (room?.Type?.id != CrimeSystem.FireStationId) continue;
                 if (room.IsBroken) continue;
                 total++;
             }

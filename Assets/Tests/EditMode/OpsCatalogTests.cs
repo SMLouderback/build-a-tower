@@ -13,7 +13,7 @@ namespace BuildATower.Tests
         {
             AssertOpsRoom(
                 Load("ServiceDaycare"),
-                "service_daycare",
+                DaycareMarketing.DaycareId,
                 "Daycare",
                 6,
                 1,
@@ -25,7 +25,7 @@ namespace BuildATower.Tests
 
             AssertOpsRoom(
                 Load("ServiceFireStation"),
-                "service_fire_station",
+                CrimeSystem.FireStationId,
                 "Fire Station",
                 8,
                 1,

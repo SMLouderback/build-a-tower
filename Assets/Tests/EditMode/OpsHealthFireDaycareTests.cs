@@ -154,7 +154,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(HotelType(), new Vector2Int(14, 1), out var hotel));
             Assert.IsTrue(grid.TryPlace(OfficeType(), new Vector2Int(21, 1), out var office));
 
-            Assert.AreEqual(2f, AmenitySystem.ReliefForId("service_daycare"));
+            Assert.AreEqual(2f, AmenitySystem.ReliefForId(DaycareMarketing.DaycareId));
 
             var condoAgent = new Agent(1, AgentRole.CondoResident, condo, condo.Origin) { Stress = 40f };
             var hotelAgent = new Agent(2, AgentRole.HotelGuest, hotel, hotel.Origin) { Stress = 40f };
@@ -166,6 +166,19 @@ namespace BuildATower.Tests
             Assert.AreEqual(40f, hotelAgent.Stress, 0.0001f);
             Assert.IsFalse(AmenitySystem.TryApplyDailyRelief(officeAgent, grid, dayIndex: 1));
             Assert.AreEqual(40f, officeAgent.Stress, 0.0001f);
+        }
+
+        [Test]
+        public void Role_less_daycare_relief_does_not_apply_to_hotel_or_office_homes()
+        {
+            var grid = new TowerGrid();
+            Assert.IsTrue(grid.TryPlaceLobby(LobbyType(), 0, 40, 0, out _));
+            Assert.IsTrue(grid.TryPlace(DaycareType(), new Vector2Int(0, 1), out _));
+            Assert.IsTrue(grid.TryPlace(HotelType(), new Vector2Int(7, 1), out var hotel));
+            Assert.IsTrue(grid.TryPlace(OfficeType(), new Vector2Int(14, 1), out var office));
+
+            Assert.AreEqual(0f, AmenitySystem.MaxReliefInRange(grid, hotel));
+            Assert.AreEqual(0f, AmenitySystem.MaxReliefInRange(grid, office));
         }
 
         [Test]
@@ -274,7 +287,7 @@ namespace BuildATower.Tests
         static RoomTypeSO DaycareType()
         {
             var so = ScriptableObject.CreateInstance<RoomTypeSO>();
-            so.id = "service_daycare";
+            so.id = DaycareMarketing.DaycareId;
             so.category = RoomCategory.Service;
             so.buildFamily = BuildFamily.Utility;
             so.size = new Vector2Int(6, 1);
@@ -285,7 +298,7 @@ namespace BuildATower.Tests
         static RoomTypeSO FireStationType()
         {
             var so = ScriptableObject.CreateInstance<RoomTypeSO>();
-            so.id = "service_fire_station";
+            so.id = CrimeSystem.FireStationId;
             so.category = RoomCategory.Service;
             so.buildFamily = BuildFamily.Utility;
             so.size = new Vector2Int(8, 1);

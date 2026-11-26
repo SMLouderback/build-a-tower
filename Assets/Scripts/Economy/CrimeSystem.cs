@@ -16,6 +16,7 @@ namespace BuildATower
         public const float NaturalDecayPerMinute = 0.08f;
         /// <summary>Applied to each floor with crime, per staffed security worker.</summary>
         public const float BaselineDecayPerStaffPerMinute = 0.25f;
+        public const string FireStationId = "service_fire_station";
         public const float FireStationBaselineDecayPerMinute = 0.15f;
         public const float PatrolDecayPerMinute = 0.7f;
         public const float PatrolAdjacentFactor = 0.5f;

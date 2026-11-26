@@ -118,7 +118,7 @@ namespace BuildATower
 
             return id switch
             {
-                "service_clinic" or "service_daycare" or "service_medical_center" or "service_public_restroom"
+                "service_clinic" or DaycareMarketing.DaycareId or "service_medical_center" or "service_public_restroom"
                     or "service_office_restroom" or "service_trash" or "service_recycling" or "service_housekeeping"
                     => BuildSubgroup.HealthSanitation,
                 "service_power" => BuildSubgroup.Power,
@@ -126,7 +126,7 @@ namespace BuildATower
                 "service_mail" or "service_loading_dock" or "service_conference" or "service_event_hall"
                     => BuildSubgroup.BusinessSupport,
                 "service_security" or "service_maintenance" or "service_research" or "service_trophy_room"
-                    or "service_fire_station"
+                    or CrimeSystem.FireStationId
                     => BuildSubgroup.Services,
                 _ => BuildSubgroup.None
             };
