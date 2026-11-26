@@ -213,7 +213,7 @@ namespace BuildATower.Tests
         [Test]
         public void Catalog_count_matches_approved_attachment_list()
         {
-            Assert.AreEqual(59, Catalog.Length);
+            Assert.AreEqual(63, Catalog.Length);
         }
 
         [Test]
@@ -401,6 +401,10 @@ namespace BuildATower.Tests
             ("leisure_chapel", "chapel_6x1"),
             ("leisure_cathedral", "cathedral_10x2"),
             ("leisure_atrium", "atrium_8x3"),
+            ("leisure_arcade", "arcade_6x1"),
+            ("leisure_rec_room", "rec_room_6x1"),
+            ("leisure_observation", "observation_10x2"),
+            ("leisure_sky_lounge", "sky_lounge_8x1"),
             ("metro_station", "metro_station_8x3"),
         };
 

@@ -81,6 +81,10 @@ namespace BuildATower
             ["leisure_chapel"] = "chapel_6x1",
             ["leisure_cathedral"] = "cathedral_10x2",
             ["leisure_atrium"] = "atrium_8x3",
+            ["leisure_arcade"] = "arcade_6x1",
+            ["leisure_rec_room"] = "rec_room_6x1",
+            ["leisure_observation"] = "observation_10x2",
+            ["leisure_sky_lounge"] = "sky_lounge_8x1",
             ["metro_station"] = "metro_station_8x3",
         };
 
@@ -292,7 +296,7 @@ namespace BuildATower
                 var normalized = NormalizeToCellCanvas(tex, cellSize);
                 if (normalized != null && normalized != tex)
                 {
-                    UnityEngine.Object.Destroy(tex);
+                    DestroyTexture(tex);
                     tex = normalized;
                 }
             }
@@ -335,7 +339,7 @@ namespace BuildATower
             };
             if (!decoded.LoadImage(png, false))
             {
-                UnityEngine.Object.Destroy(decoded);
+                DestroyTexture(decoded);
                 return null;
             }
 
@@ -384,7 +388,7 @@ namespace BuildATower
             tex.Apply(false, false);
 
             if (destroySource)
-                UnityEngine.Object.Destroy(source);
+                DestroyTexture(source);
             return tex;
         }
 
@@ -457,7 +461,7 @@ namespace BuildATower
             if (maxX < minX || maxY < minY)
             {
                 if (destroySource)
-                    UnityEngine.Object.Destroy(source);
+                    DestroyTexture(source);
                 return null;
             }
 
@@ -481,8 +485,17 @@ namespace BuildATower
             tex.Apply(false, false);
 
             if (destroySource)
-                UnityEngine.Object.Destroy(source);
+                DestroyTexture(source);
             return tex;
+        }
+
+        static void DestroyTexture(Texture2D tex)
+        {
+            if (tex == null) return;
+            if (Application.isPlaying)
+                UnityEngine.Object.Destroy(tex);
+            else
+                UnityEngine.Object.DestroyImmediate(tex);
         }
 
         static void FloodKeyMagentaPlate(Color[] px, int w, int h)
