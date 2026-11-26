@@ -757,6 +757,8 @@ namespace BuildATower
             TryAddRoomButton(buttons, Resources.Load<RoomTypeSO>("Rooms/ServiceOfficeRestroom"));
             TryAddRoomButton(buttons, Resources.Load<RoomTypeSO>("Rooms/ServiceTrash"));
             TryAddRoomButton(buttons, Resources.Load<RoomTypeSO>("Rooms/ServiceClinic"));
+            TryAddRoomButton(buttons, Resources.Load<RoomTypeSO>("Rooms/ServiceDaycare"));
+            TryAddRoomButton(buttons, Resources.Load<RoomTypeSO>("Rooms/ServiceMedicalCenter"));
             TryAddRoomButton(buttons, Resources.Load<RoomTypeSO>("Rooms/Maintenance"));
             TryAddRoomButton(buttons, Resources.Load<RoomTypeSO>("Rooms/ServiceMail"));
             TryAddRoomButton(buttons, Resources.Load<RoomTypeSO>("Rooms/ServiceRecycling"));
@@ -765,6 +767,7 @@ namespace BuildATower
             TryAddRoomButton(buttons, Resources.Load<RoomTypeSO>("Rooms/ServicePump"));
             TryAddRoomButton(buttons, Resources.Load<RoomTypeSO>("Rooms/ServiceTreatment"));
             TryAddRoomButton(buttons, Resources.Load<RoomTypeSO>("Rooms/SecurityPost"));
+            TryAddRoomButton(buttons, Resources.Load<RoomTypeSO>("Rooms/ServiceFireStation"));
             TryAddRoomButton(buttons, Resources.Load<RoomTypeSO>("Rooms/ResearchLab"));
             TryAddRoomButton(buttons, Resources.Load<RoomTypeSO>("Rooms/Conference"));
             TryAddRoomButton(buttons, Resources.Load<RoomTypeSO>("Rooms/EventHall"));
