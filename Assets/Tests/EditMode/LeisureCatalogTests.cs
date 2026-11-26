@@ -49,6 +49,15 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void Leisure_pack_catalog_assets_match_spec_values()
+        {
+            AssertTrafficRoom(Load("LeisureArcade"), "leisure_arcade", 6, 1, 2, true, 165000, 10, 30, 600, 1320, 0.65f, 1.25f);
+            AssertTrafficRoom(Load("LeisureRecRoom"), "leisure_rec_room", 6, 1, 2, true, 140000, 8, 25, 480, 1320, 0.50f, 1.0f);
+            AssertTrafficRoom(Load("LeisureObservation"), "leisure_observation", 10, 2, 4, false, 480000, 16, 70, 540, 1380, 0.25f, 1.5f);
+            AssertTrafficRoom(Load("LeisureSkyLounge"), "leisure_sky_lounge", 8, 1, 5, false, 520000, 12, 85, 960, 120, 0.35f, 1.35f);
+        }
+
+        [Test]
         public void Casino_nightclub_chapel_noise_and_street_weights()
         {
             var casino = Load("LeisureCasino");
@@ -73,6 +82,33 @@ namespace BuildATower.Tests
         public void BuildFamily_Leisure_is_enum_value_7()
         {
             Assert.AreEqual(7, (int)BuildFamily.Leisure);
+        }
+
+        static void AssertTrafficRoom(
+            RoomTypeSO so,
+            string id,
+            int w,
+            int h,
+            int stars,
+            bool basement,
+            int cost,
+            int maxOccupants,
+            int baseIncome,
+            int activeStart,
+            int activeEnd,
+            float noise,
+            float streetWeight)
+        {
+            AssertRoom(so, id, w, h, stars, basement);
+            Assert.AreEqual(cost, so.buildCost);
+            Assert.AreEqual(maxOccupants, so.maxOccupants);
+            Assert.AreEqual(baseIncome, so.baseIncome);
+            Assert.IsTrue(so.hasActiveHours);
+            Assert.AreEqual(activeStart, so.activeHoursStart);
+            Assert.AreEqual(activeEnd, so.activeHoursEnd);
+            Assert.AreEqual(noise, so.noiseOutput, 0.001f);
+            Assert.AreEqual(streetWeight, so.streetVisitWeight, 0.001f);
+            Assert.IsTrue(ShopVisitRules.IsTrafficVenue(so));
         }
     }
 }
