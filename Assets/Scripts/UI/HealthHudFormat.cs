@@ -4,8 +4,6 @@ namespace BuildATower
 {
     public static class HealthHudFormat
     {
-        const string ClinicId = "service_clinic";
-
         public static string FormatBar(float averageIllness, float sickShare, bool quarantined)
         {
             var illness = Mathf.RoundToInt(averageIllness);
@@ -17,7 +15,7 @@ namespace BuildATower
         }
 
         public static string StaffLabel(string roomTypeId, int staffed) =>
-            roomTypeId == ClinicId
+            roomTypeId is AgentSystem.ClinicId or AgentSystem.MedicalCenterId
                 ? $"Doctors ({staffed}/4)"
                 : $"Staff ({staffed}/4)";
 

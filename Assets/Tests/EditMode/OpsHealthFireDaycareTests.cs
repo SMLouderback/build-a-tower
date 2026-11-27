@@ -117,6 +117,37 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void Medical_center_is_staffed_service_and_auto_hires_one_doctor()
+        {
+            var medical = MedicalType();
+            var medicalRoom = new RoomInstance(1, medical, Vector2Int.zero, medical.size);
+
+            Assert.IsTrue(BuildController.IsStaffedServiceRoom(medical));
+
+            BuildController.ApplyAutoHireOnPlace(medicalRoom);
+
+            Assert.AreEqual(1, medicalRoom.StaffedWorkers);
+        }
+
+        [Test]
+        public void Medical_center_staff_accrues_doctor_wages()
+        {
+            var grid = new TowerGrid();
+            Assert.IsTrue(grid.TryPlaceLobby(LobbyType(), 0, 40, 0, out _));
+            Assert.IsTrue(grid.TryPlace(MedicalType(), new Vector2Int(0, 1), out var medical));
+            medical.SetStaffedWorkers(3);
+            var wallet = new FundsWallet(100_000);
+            var economy = new EconomySystem();
+
+            economy.OnNewDay(grid, new List<Agent>(), wallet);
+
+            const int expectedWages = 3 * EconomySystem.DoctorWagePerDay;
+            Assert.AreEqual(expectedWages, economy.LastWageExpense);
+            Assert.AreEqual(expectedWages, economy.GetLastRoomExpense(medical));
+            Assert.AreEqual(100_000 - expectedWages, wallet.Balance);
+        }
+
+        [Test]
         public void Daycare_marketing_grants_non_stacking_condo_demand_bonus()
         {
             var grid = new TowerGrid();

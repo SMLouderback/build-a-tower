@@ -416,7 +416,7 @@ namespace BuildATower
                 MaintenanceId => room.StaffedWorkers * HandymanWagePerDay,
                 SecurityId => room.StaffedWorkers * SecurityGuardWagePerDay,
                 ResearchId => room.StaffedWorkers * ResearchWagePerDay,
-                ClinicId => room.StaffedWorkers * DoctorWagePerDay,
+                ClinicId or AgentSystem.MedicalCenterId => room.StaffedWorkers * DoctorWagePerDay,
                 _ => 0
             };
         }
