@@ -505,6 +505,10 @@ namespace BuildATower.Tests
 
         static AgentSystem CreateAgents(TowerGrid grid)
         {
+            // Service staff only spawn and work in powered rooms; fixtures place rooms
+            // without running the power simulation, so energize the grid explicitly.
+            foreach (var room in grid.Rooms)
+                room.Powered = true;
             var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
             router.Rebuild(grid);
             return new AgentSystem(router);
