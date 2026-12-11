@@ -25,6 +25,7 @@ namespace BuildATower.Tests
             Assert.IsFalse(grid.CanPlace(recycling, new Vector2Int(10, -2)));
 
             Assert.IsTrue(grid.TryPlace(Ramp(), new Vector2Int(0, -1), out _));
+            Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(3, -1), out _));
             Assert.IsTrue(grid.TryPlace(Ramp(), new Vector2Int(0, -2), out _));
             TestPower.Energize(grid);
             Assert.IsTrue(grid.CanPlace(Recycling(), new Vector2Int(3, -2)));
@@ -41,6 +42,7 @@ namespace BuildATower.Tests
             var grid = NewGridWithLobby();
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(3, -1), out _));
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(9, -1), out _));
+            Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(15, -1), out _));
             Assert.IsTrue(grid.TryPlace(Ramp(), new Vector2Int(0, -1), out _));
             Assert.IsTrue(grid.TryPlace(Ramp(), new Vector2Int(0, -2), out _));
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(3, -2), out var bridgeLot));
@@ -95,6 +97,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(ParkingStalls.IsVehicleAccessible(grid, neighbor));
 
             // Deep floor: broken peer must not bridge access.
+            Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(12, -1), out _));
             Assert.IsTrue(grid.TryPlace(Ramp(), new Vector2Int(0, -1), out _));
             Assert.IsTrue(grid.TryPlace(Ramp(), new Vector2Int(0, -2), out _));
             Assert.IsTrue(grid.TryPlace(Recycling(), new Vector2Int(3, -2), out var deepSeed));

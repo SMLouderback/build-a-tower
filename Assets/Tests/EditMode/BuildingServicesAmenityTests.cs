@@ -39,6 +39,9 @@ namespace BuildATower.Tests
         {
             var grid = NewGrid();
             var upperRamp = Place(grid, Ramp(), new Vector2Int(0, -1));
+            Place(grid, Shop(), new Vector2Int(3, -1));
+            Place(grid, Shop(), new Vector2Int(7, -1));
+            Place(grid, Shop(), new Vector2Int(11, -1));
             Place(grid, Ramp(), new Vector2Int(0, -2));
             var recycling = Place(grid, Utility(ParkingStalls.RecyclingId, 6), new Vector2Int(3, -2));
             var home = Place(grid, Home(AgentRole.CondoResident), new Vector2Int(9, -2));
@@ -101,6 +104,9 @@ namespace BuildATower.Tests
 
             var blockedGrid = NewGrid();
             var upperRamp = Place(blockedGrid, Ramp(), new Vector2Int(0, -1));
+            Place(blockedGrid, Shop(), new Vector2Int(3, -1));
+            Place(blockedGrid, Shop(), new Vector2Int(7, -1));
+            Place(blockedGrid, Shop(), new Vector2Int(11, -1));
             Place(blockedGrid, Ramp(), new Vector2Int(0, -2));
             var blockedDock = Place(
                 blockedGrid,
