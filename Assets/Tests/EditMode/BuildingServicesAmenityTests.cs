@@ -126,6 +126,8 @@ namespace BuildATower.Tests
         static RoomInstance Place(TowerGrid grid, RoomTypeSO type, Vector2Int origin)
         {
             Assert.IsTrue(grid.TryPlace(type, origin, out var room), $"{type.id} at {origin}");
+            room.Powered = true;
+            BuildController.ApplyAutoHireOnPlace(room);
             return room;
         }
 

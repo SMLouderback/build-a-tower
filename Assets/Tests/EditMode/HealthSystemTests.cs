@@ -16,7 +16,7 @@ namespace BuildATower.Tests
                 new Dictionary<int, int>(),
                 new List<int>(),
                 towerFloorCount: 1);
-            Assert.AreEqual(0.08f, health.GetIllness(3), 0.0001f);
+            Assert.AreEqual(0.04f, health.GetIllness(3), 0.0001f);
         }
 
         [Test]
@@ -68,6 +68,34 @@ namespace BuildATower.Tests
             Assert.IsTrue(HealthSystem.EvaluateQuarantine(false, 0.25f));
             Assert.IsTrue(HealthSystem.EvaluateQuarantine(true, 0.23f));
             Assert.IsFalse(HealthSystem.EvaluateQuarantine(true, 0.22f));
+        }
+
+        [Test]
+        public void Small_towers_gain_illness_slower_and_tolerate_more_sick_rooms()
+        {
+            Assert.AreEqual(0.55f, HealthSystem.GainScale(0), 0.0001f);
+            Assert.AreEqual(0.775f, HealthSystem.GainScale(100), 0.0001f);
+            Assert.AreEqual(1f, HealthSystem.GainScale(200), 0.0001f);
+            Assert.AreEqual(1f, HealthSystem.GainScale(480), 0.0001f);
+
+            Assert.AreEqual(0.50f, HealthSystem.QuarantineOnFor(0), 0.0001f);
+            Assert.AreEqual(0.47f, HealthSystem.QuarantineOffFor(0), 0.0001f);
+            Assert.AreEqual(0.25f, HealthSystem.QuarantineOnFor(200), 0.0001f);
+            Assert.IsFalse(HealthSystem.EvaluateQuarantine(false, 0.30f, 0));
+            Assert.IsTrue(HealthSystem.EvaluateQuarantine(false, 0.30f, 200));
+
+            Assert.AreEqual(1f, HealthSystem.FillMultiplier(0.20f, HealthSystem.HotelFillThreshold, 0), 0.0001f);
+            Assert.AreEqual(0.85f, HealthSystem.FillMultiplier(0.10f, HealthSystem.HotelFillThreshold, 200), 0.0001f);
+
+            var small = new HealthSystem();
+            small.Tick(1f,
+                new Dictionary<int, int> { [3] = 2 },
+                new Dictionary<int, bool> { [3] = false },
+                new Dictionary<int, int>(),
+                new List<int>(),
+                towerFloorCount: 1,
+                population: 0);
+            Assert.AreEqual(0.04f * HealthSystem.GainScale(0), small.GetIllness(3), 0.0001f);
         }
     }
 }

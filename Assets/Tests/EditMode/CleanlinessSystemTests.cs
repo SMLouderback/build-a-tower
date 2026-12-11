@@ -51,8 +51,8 @@ namespace BuildATower.Tests
             Assert.AreEqual(0.85f, CleanlinessSystem.FillMultiplier(LuxuryBand.None, 0f));
             Assert.AreEqual(0.925f, CleanlinessSystem.FillMultiplier(LuxuryBand.Base, 50f), 0.001f);
             Assert.AreEqual(1f, CleanlinessSystem.FillMultiplier(LuxuryBand.Upper, 140f));
-            Assert.AreEqual(0.08f, CleanlinessSystem.IllnessPerMinute(0f));
-            Assert.AreEqual(0.04f, CleanlinessSystem.IllnessPerMinute(50f));
+            Assert.AreEqual(0.05f, CleanlinessSystem.IllnessPerMinute(0f));
+            Assert.AreEqual(0.025f, CleanlinessSystem.IllnessPerMinute(50f));
             Assert.AreEqual(0f, CleanlinessSystem.IllnessPerMinute(100f));
             Assert.AreEqual(0.60f, CleanlinessSystem.RestaurantWeightFactor(0f));
             Assert.AreEqual(0.80f, CleanlinessSystem.RestaurantWeightFactor(50f));

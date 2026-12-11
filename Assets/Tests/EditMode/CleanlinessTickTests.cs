@@ -18,6 +18,25 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void Cleaning_effects_wait_until_water_treatment_is_unlocked()
+        {
+            var sim = CreateTowerWithTwoSoldCondos();
+            sim.Stars.ForceStars(0);
+            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { present = true, percent = 40f });
+
+            sim.TickCleanliness(150f);
+            sim.TickHealth(1f);
+
+            Assert.AreEqual(40f, sim.Cleanliness, 0.001f);
+            Assert.AreEqual(100f, sim.EffectiveCleanliness, 0.001f);
+            Assert.AreEqual(0f, sim.Health.GetIllness(1), 0.001f);
+
+            sim.Stars.ForceStars(1);
+            sim.TickCleanliness(60f);
+            Assert.AreEqual(CleanlinessSystem.Step(40f, 0f), sim.Cleanliness, 0.001f);
+        }
+
+        [Test]
         public void Hourly_drift_steps_twice_on_150_minutes_and_carries_remainder()
         {
             var sim = CreateTowerWithTwoSoldCondos();
@@ -38,7 +57,7 @@ namespace BuildATower.Tests
         public void Powered_treatment_adds_supply_toward_target_on_hour_step()
         {
             var (sim, treatment) = CreateTowerWithTreatmentAndSewage(12);
-            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { percent = 50f });
+            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { present = true, percent = 50f });
             sim.Power();
             Assert.IsTrue(treatment.Powered);
             Assert.IsFalse(treatment.IsBroken);
@@ -54,7 +73,7 @@ namespace BuildATower.Tests
         public void Broken_or_unpowered_treatment_adds_no_supply()
         {
             var (sim, treatment) = CreateTowerWithTreatmentAndSewage(12);
-            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { percent = 40f });
+            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { present = true, percent = 40f });
             sim.Power();
             Assert.IsTrue(treatment.Powered);
 
@@ -65,40 +84,42 @@ namespace BuildATower.Tests
 
             treatment.Condition = 100;
             treatment.Powered = false;
-            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { percent = 40f });
+            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { present = true, percent = 40f });
             sim.TickCleanliness(60f);
             Assert.AreEqual(CleanlinessSystem.Step(40f, targetNoSupply), sim.Cleanliness, 0.001f);
         }
 
         [Test]
-        public void Dirty_water_at_stored_zero_raises_sewage_floor_illness_by_0_08_per_minute()
+        public void Dirty_water_raises_a_sewage_floor_by_the_scaled_rate()
         {
             var sim = CreateTowerWithSoldCondoOnFloor(1);
-            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { percent = 0f });
+            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { present = true, percent = 0f });
             Assert.AreEqual(0f, sim.Health.GetIllness(1));
 
             sim.TickHealth(1f);
 
-            Assert.AreEqual(0.08f, sim.Health.GetIllness(1), 0.0001f);
+            var expected = CleanlinessSystem.IllnessPerMinute(0f) * HealthSystem.GainScale(sim.Agents.Population);
+            Assert.AreEqual(expected, sim.Health.GetIllness(1), 0.0001f);
         }
 
         [Test]
-        public void Dirty_water_at_stored_fifty_raises_sewage_floor_illness_by_0_04_per_minute()
+        public void Dirty_water_at_stored_fifty_uses_half_the_scaled_rate()
         {
             var sim = CreateTowerWithSoldCondoOnFloor(1);
-            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { percent = 50f });
+            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { present = true, percent = 50f });
             Assert.AreEqual(0f, sim.Health.GetIllness(1));
 
             sim.TickHealth(1f);
 
-            Assert.AreEqual(0.04f, sim.Health.GetIllness(1), 0.0001f);
+            var expected = CleanlinessSystem.IllnessPerMinute(50f) * HealthSystem.GainScale(sim.Agents.Population);
+            Assert.AreEqual(expected, sim.Health.GetIllness(1), 0.0001f);
         }
 
         [Test]
         public void Shop_only_floor_gains_no_water_illness()
         {
             var sim = CreateTowerWithShopOnFloor(1);
-            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { percent = 0f });
+            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { present = true, percent = 0f });
 
             sim.TickHealth(1f);
 
@@ -109,7 +130,7 @@ namespace BuildATower.Tests
         public void Water_illness_does_not_change_decay_when_cleanliness_is_full()
         {
             var sim = CreateTowerWithSoldCondoOnFloor(1);
-            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { percent = 100f });
+            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { present = true, percent = 100f });
             sim.Health.SetIllness(1, 10f);
 
             sim.TickHealth(1f);
@@ -121,12 +142,13 @@ namespace BuildATower.Tests
         public void Water_illness_stacks_with_existing_decay_on_sewage_floors()
         {
             var sim = CreateTowerWithSoldCondoOnFloor(1);
-            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { percent = 0f });
+            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { present = true, percent = 0f });
             sim.Health.SetIllness(1, 10f);
 
             sim.TickHealth(1f);
 
-            Assert.AreEqual(10.03f, sim.Health.GetIllness(1), 0.0001f);
+            var gain = CleanlinessSystem.IllnessPerMinute(0f) * HealthSystem.GainScale(sim.Agents.Population);
+            Assert.AreEqual(10f + gain - HealthSystem.NaturalDecayPerMinute, sim.Health.GetIllness(1), 0.0001f);
         }
 
         [Test]
@@ -208,14 +230,15 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(BaseHotelType(), new Vector2Int(4, 1), out var hotel));
             hotel.Powered = true;
             sim.Router.Rebuild(grid);
+            sim.Stars.ForceStars(1);
 
-            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { percent = 0f });
+            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { present = true, percent = 0f });
             var gate = HotelLuxury.CheckInFillMultiplier(LuxuryBand.Base, MarketClimate.Normal)
                        * CleanlinessSystem.FillMultiplier(LuxuryBand.Base, 0f);
             Assert.IsFalse(agents.TryFindHotelRoomForGuest(
                 grid, WealthBand.Basic, MarketClimate.Normal, new FixedRollRandom(gate + 0.01), out _, out _));
 
-            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { percent = 140f });
+            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { present = true, percent = 140f });
             Assert.IsTrue(agents.TryFindHotelRoomForGuest(
                 grid, WealthBand.Basic, MarketClimate.Normal, new FixedRollRandom(gate + 0.01), out _, out _));
         }
@@ -262,7 +285,7 @@ namespace BuildATower.Tests
         public void Treatment_upgrade_clock_completes_and_changes_hourly_target()
         {
             var (sim, treatment) = CreateTowerWithTreatmentAndSewage(12);
-            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { percent = 55f });
+            sim.RestoreCleanliness(new CleanlinessSnapshotV1 { present = true, percent = 55f });
             sim.Power();
             treatment.UpgradeRunning = true;
             treatment.UpgradeMinutesRemaining = CleanlinessSystem.TreatmentUpgradeMinutes(1);
@@ -292,6 +315,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(CondoType(), new Vector2Int(4, floorY), out var condo));
             condo.CondoSold = true;
             sim.Router.Rebuild(grid);
+            sim.Stars.ForceStars(2);
             return sim;
         }
 
@@ -309,6 +333,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(ElevatorType(), new Vector2Int(0, 0), out _));
             Assert.IsTrue(grid.TryPlace(ShopType(), new Vector2Int(4, floorY), out _));
             sim.Router.Rebuild(grid);
+            sim.Stars.ForceStars(2);
             return sim;
         }
 
@@ -329,6 +354,7 @@ namespace BuildATower.Tests
             condoA.CondoSold = true;
             condoB.CondoSold = true;
             sim.Router.Rebuild(grid);
+            sim.Stars.ForceStars(2);
             return sim;
         }
 
@@ -363,6 +389,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(TreatmentType(), new Vector2Int(8, -1), out var treatment));
 
             sim.Router.Rebuild(grid);
+            sim.Stars.ForceStars(2);
             return (sim, treatment);
         }
 

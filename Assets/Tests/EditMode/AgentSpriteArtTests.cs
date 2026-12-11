@@ -27,6 +27,8 @@ namespace BuildATower.Tests
         [TestCase(AgentRole.Maid, AgentGender.Female, WealthBand.Premium, "maid_female_uniform")]
         [TestCase(AgentRole.Handyman, AgentGender.Male, WealthBand.Basic, "handyman_male_uniform")]
         [TestCase(AgentRole.Security, AgentGender.Female, WealthBand.Upper, "security_female_uniform")]
+        [TestCase(AgentRole.Doctor, AgentGender.Male, WealthBand.Basic, "doctor_male_uniform")]
+        [TestCase(AgentRole.Doctor, AgentGender.Female, WealthBand.Upper, "doctor_female_uniform")]
         [TestCase(AgentRole.Criminal, AgentGender.Male, WealthBand.Basic, "criminal_male")]
         public void ResolveSheetKey_matches_catalog(
             AgentRole role,

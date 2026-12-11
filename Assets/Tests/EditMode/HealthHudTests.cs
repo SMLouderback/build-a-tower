@@ -28,7 +28,7 @@ namespace BuildATower.Tests
         public void StaffLabel_uses_doctors_for_clinic()
         {
             Assert.AreEqual("Doctors (2/4)", HealthHudFormat.StaffLabel("service_clinic", 2));
-            Assert.AreEqual("Doctors (3/4)", HealthHudFormat.StaffLabel(AgentSystem.MedicalCenterId, 3));
+            Assert.AreEqual("Doctors (3/10)", HealthHudFormat.StaffLabel(AgentSystem.MedicalCenterId, 3));
             Assert.AreEqual("Staff (1/4)", HealthHudFormat.StaffLabel("service_security", 1));
         }
 

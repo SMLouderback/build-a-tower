@@ -9,7 +9,7 @@ namespace BuildATower.Tests
     public class HealthTickTests
     {
         [Test]
-        public void Illness_40_for_360_minutes_marks_the_hotel_not_the_office_on_that_floor()
+        public void Illness_at_threshold_for_the_mark_window_marks_the_hotel_not_the_office()
         {
             var health = new HealthSystem();
             var office = Room(1, OfficeType(), new Vector2Int(0, 3));
@@ -17,7 +17,7 @@ namespace BuildATower.Tests
             var rooms = new List<RoomInstance> { office, hotel };
             health.SetIllness(3, HealthSystem.IllnessMarkThreshold);
 
-            Assert.IsFalse(health.TryMarkSickRoom(3, 359f, rooms));
+            Assert.IsFalse(health.TryMarkSickRoom(3, HealthSystem.IllnessMarkMinutes - 1f, rooms));
             Assert.IsFalse(hotel.Sick);
 
             Assert.IsTrue(health.TryMarkSickRoom(3, 1f, rooms));

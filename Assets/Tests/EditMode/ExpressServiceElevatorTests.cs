@@ -83,6 +83,36 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void FindShaftAt_uses_the_shaft_that_serves_the_floor_not_the_first_miss()
+        {
+            var grid = new TowerGrid();
+            grid.TryPlaceLobby(Lobby(), 0, 12, 0, out _);
+            BuildSupportBand(grid, 0, 12, 16);
+
+            Assert.IsTrue(grid.TryPlace(ExpressElevator(), new Vector2Int(0, 1), out var expressRoom));
+            Assert.IsTrue(grid.TryExtendElevator(expressRoom, 1, 16, out _));
+            Assert.IsTrue(grid.TryPlace(NormalElevator(), new Vector2Int(6, 1), out var localRoom));
+            Assert.IsTrue(grid.TryExtendElevator(localRoom, 1, 16, out _));
+
+            var elevators = new ElevatorSystem();
+            elevators.SyncFromGrid(grid);
+
+            var local = elevators.FindShaftAt(localRoom.Origin.x, 16, 0);
+            Assert.IsNotNull(local);
+            Assert.AreEqual(localRoom.InstanceId, local.RoomInstanceId);
+            Assert.IsTrue(local.Serves(16));
+
+            var alone = new ElevatorSystem();
+            var onlyGrid = new TowerGrid();
+            onlyGrid.TryPlaceLobby(Lobby(), 0, 12, 0, out _);
+            BuildSupportBand(onlyGrid, 0, 12, 16);
+            Assert.IsTrue(onlyGrid.TryPlace(NormalElevator(), new Vector2Int(6, 1), out var onlyRoom));
+            Assert.IsTrue(onlyGrid.TryExtendElevator(onlyRoom, 1, 16, out _));
+            alone.SyncFromGrid(onlyGrid);
+            Assert.AreEqual(onlyRoom.InstanceId, alone.FindShaftAt(onlyRoom.Origin.x, 16, 0).RoomInstanceId);
+        }
+
+        [Test]
         public void TryPlanTrip_uses_express_between_ground_and_sky_lobby()
         {
             var grid = new TowerGrid();

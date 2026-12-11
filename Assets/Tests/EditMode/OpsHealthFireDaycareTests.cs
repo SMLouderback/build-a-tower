@@ -39,7 +39,7 @@ namespace BuildATower.Tests
                 workingMedicalFloors: new List<int> { 0 });
 
             Assert.AreEqual(9.95f, natural.GetIllness(0), 0.0001f);
-            Assert.AreEqual(9.52f, medical.GetIllness(0), 0.0001f);
+            Assert.AreEqual(9.48f, medical.GetIllness(0), 0.0001f);
             Assert.Less(medical.GetIllness(0), natural.GetIllness(0));
         }
 
@@ -58,7 +58,7 @@ namespace BuildATower.Tests
                 1,
                 workingMedicalFloors: new List<int> { 0 });
 
-            Assert.AreEqual(9.28f, health.GetIllness(0), 0.0001f);
+            Assert.AreEqual(9.24f, health.GetIllness(0), 0.0001f);
         }
 
         [Test]
@@ -68,11 +68,12 @@ namespace BuildATower.Tests
             var grid = sim.GetComponent<BuildController>().Grid;
             Assert.IsTrue(grid.TryPlace(MedicalType(), new Vector2Int(0, 1), out var medical));
             medical.Powered = true;
+            medical.SetStaffedWorkers(1);
             sim.Health.SetIllness(13, 10f);
 
             sim.TickHealth(1f);
 
-            Assert.AreEqual(9.87f, sim.Health.GetIllness(13), 0.0001f);
+            Assert.AreEqual(9.83f, sim.Health.GetIllness(13), 0.0001f);
         }
 
         [Test]
@@ -156,8 +157,10 @@ namespace BuildATower.Tests
             Assert.IsFalse(DaycareMarketing.HasDaycare(grid));
             Assert.AreEqual(0f, DaycareMarketing.CondoDemandBonusFor(grid));
 
-            Assert.IsTrue(grid.TryPlace(DaycareType(), new Vector2Int(0, 1), out _));
-            Assert.IsTrue(grid.TryPlace(DaycareType(), new Vector2Int(7, 1), out _));
+            Assert.IsTrue(grid.TryPlace(DaycareType(), new Vector2Int(0, 1), out var first));
+            Assert.IsTrue(grid.TryPlace(DaycareType(), new Vector2Int(7, 1), out var second));
+            OpenDaycare(first);
+            OpenDaycare(second);
 
             Assert.IsTrue(DaycareMarketing.HasDaycare(grid));
             Assert.AreEqual(0.04f, DaycareMarketing.CondoDemandBonusFor(grid), 0.0001f);
@@ -180,7 +183,8 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(LobbyType(), 0, 40, 0, out _));
-            Assert.IsTrue(grid.TryPlace(DaycareType(), new Vector2Int(0, 1), out _));
+            Assert.IsTrue(grid.TryPlace(DaycareType(), new Vector2Int(0, 1), out var daycare));
+            OpenDaycare(daycare);
             Assert.IsTrue(grid.TryPlace(CondoType(), new Vector2Int(7, 1), out var condo));
             Assert.IsTrue(grid.TryPlace(HotelType(), new Vector2Int(14, 1), out var hotel));
             Assert.IsTrue(grid.TryPlace(OfficeType(), new Vector2Int(21, 1), out var office));
@@ -229,8 +233,10 @@ namespace BuildATower.Tests
             working.Powered = true;
             broken.Powered = true;
             broken.Condition = 0;
+            BuildController.ApplyAutoHireOnPlace(working);
+            BuildController.ApplyAutoHireOnPlace(broken);
 
-            Assert.AreEqual(1, InvokeCountWorkingFireStations(grid));
+            Assert.AreEqual(2, InvokeCountWorkingFireStations(grid));
         }
 
         static TowerSimulation CreateSimulation()
@@ -292,6 +298,12 @@ namespace BuildATower.Tests
         static IReadOnlyDictionary<int, bool> EmptyTrash() => new Dictionary<int, bool>();
         static IReadOnlyDictionary<int, int> EmptySickRooms() => new Dictionary<int, int>();
         static IReadOnlyDictionary<int, float> EmptyShopLoad() => new Dictionary<int, float>();
+
+        static void OpenDaycare(RoomInstance room)
+        {
+            room.Powered = true;
+            BuildController.ApplyAutoHireOnPlace(room);
+        }
 
         static RoomTypeSO LobbyType()
         {

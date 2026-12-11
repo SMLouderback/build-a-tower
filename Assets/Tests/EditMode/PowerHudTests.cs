@@ -29,8 +29,8 @@ namespace BuildATower.Tests
         [Test]
         public void FormatPlant_shows_built_or_roman_level_and_output()
         {
-            Assert.AreEqual("Power plant Built · 50", PowerHudFormat.FormatPlant(0, 50));
-            Assert.AreEqual("Power plant II · 120", PowerHudFormat.FormatPlant(2, 120));
+            Assert.AreEqual("Breaker Built · 50", PowerHudFormat.FormatPlant(0, 50));
+            Assert.AreEqual("Breaker II · 120", PowerHudFormat.FormatPlant(2, 120));
         }
 
         [Test]
@@ -46,6 +46,14 @@ namespace BuildATower.Tests
             Assert.AreEqual(
                 "Upgrade to II · 3 days · $90,000",
                 PowerHudFormat.FormatUpgrade(2, 3, 90000));
+        }
+
+        [Test]
+        public void FormatUpgradeProgress_shows_days_or_hours_left()
+        {
+            Assert.AreEqual("Upgrading to II · 3 days left", PowerHudFormat.FormatUpgradeProgress(2, 4320f));
+            Assert.AreEqual("Upgrading to I · 2 hours left", PowerHudFormat.FormatUpgradeProgress(1, 90f));
+            Assert.AreEqual("Upgrading to I · 1 hour left", PowerHudFormat.FormatUpgradeProgress(1, 1f));
         }
     }
 }

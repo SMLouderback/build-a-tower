@@ -75,8 +75,8 @@ namespace BuildATower.Tests
 
             var normalCost = EconomicBalancingManager.BuildCost(so, GameDifficulty.Normal);
             var hardCost = EconomicBalancingManager.BuildCost(so, GameDifficulty.Hard);
-            Assert.AreEqual(8640, normalCost); // 480 * 18
-            Assert.AreEqual(10_800, hardCost); // ceil(8640 * 1.25)
+            Assert.AreEqual(21600, normalCost); // 480 * 45 payback factor
+            Assert.AreEqual(27_000, hardCost); // ceil(21600 * 1.25)
 
             var normalIncome = EconomicBalancingManager.PeriodIncome(
                 so, PricePricing.TierNormal, GameDifficulty.Normal, 1f, 1f, 1f);
@@ -141,8 +141,8 @@ namespace BuildATower.Tests
             shop.id = "shop_food_fast";
             shop.category = RoomCategory.Commercial;
             shop.size = new Vector2Int(2, 1);
-            // tier1 Mid: 110*2*0.70 = 154 income; build 154*18 = 2772
-            Assert.AreEqual(2772, EconomicBalancingManager.BuildCost(shop, GameDifficulty.Normal));
+            // tier1 Mid: 110*2*0.70 = 154 income; build 154*45 = 6930
+            Assert.AreEqual(6930, EconomicBalancingManager.BuildCost(shop, GameDifficulty.Normal));
             Assert.AreEqual(154, EconomicBalancingManager.PeriodIncome(
                 shop, PricePricing.TierNormal, GameDifficulty.Normal, 1f, 1f, 1f));
             // 154 * 0.25 = 38.5 → banker's round to 38

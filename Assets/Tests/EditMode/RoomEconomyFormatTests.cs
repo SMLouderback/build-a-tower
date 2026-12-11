@@ -48,19 +48,19 @@ namespace BuildATower.Tests
         public void Recurring_room_shows_daily_income()
         {
             var office = MidOffice();
-            // rentEq 480; build 8640; income 480
-            Assert.AreEqual("Cost: $8,640", RoomEconomyFormat.CostLine(office));
+            // rentEq 480; build 480*45=21600; income 480
+            Assert.AreEqual("Cost: $21,600", RoomEconomyFormat.CostLine(office));
             StringAssert.Contains("$480 / day", RoomEconomyFormat.IncomeLine(office));
-            Assert.AreEqual("$8.6k · $480/d", RoomEconomyFormat.ButtonTag(office));
+            Assert.AreEqual("$21.6k · $480/d", RoomEconomyFormat.ButtonTag(office));
         }
 
         [Test]
         public void Upfront_sale_room_shows_one_time_income()
         {
             var condo = CondoBase();
-            // rentEq 144; build 2592; sale 144
-            StringAssert.Contains("$144 once", RoomEconomyFormat.IncomeLine(condo));
-            Assert.AreEqual("$2.6k · $144 once", RoomEconomyFormat.ButtonTag(condo));
+            // rentEq 144; build 6480; sale Round(144*64.8)=9331
+            StringAssert.Contains("$9,331 once", RoomEconomyFormat.IncomeLine(condo));
+            Assert.AreEqual("$6.5k · $9.3k once", RoomEconomyFormat.ButtonTag(condo));
             StringAssert.Contains("Upkeep:", RoomEconomyFormat.UpkeepLine(condo));
         }
 

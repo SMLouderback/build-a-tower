@@ -213,7 +213,7 @@ namespace BuildATower.Tests
         [Test]
         public void Catalog_count_matches_approved_attachment_list()
         {
-            Assert.AreEqual(63, Catalog.Length);
+            Assert.AreEqual(70, Catalog.Length);
         }
 
         [Test]
@@ -346,12 +346,12 @@ namespace BuildATower.Tests
             ("office_micro", "micro_office_3x1"),
             ("office_studio", "studio_office_4x1"),
             ("office_base", "small_office_6x1"),
-            ("office_mid_standard", "mid_office_8x1"),
-            ("office_mid_clinic", "professional_suite_9x1"),
-            ("office_mid_team", "team_bay_10x1"),
-            ("office_upper_standard", "upper_office_10x1"),
-            ("office_upper_corner", "corner_suite_12x1"),
-            ("office_upper_floor", "corporate_14x1"),
+            ("office_mid_standard", "mid_office_9x1"),
+            ("office_mid_clinic", "professional_suite_10x1"),
+            ("office_mid_team", "team_bay_12x1"),
+            ("office_upper_standard", "upper_office_12x1"),
+            ("office_upper_corner", "corner_suite_14x1"),
+            ("office_upper_floor", "corporate_18x1"),
             ("hotel_base", "base_hotel_3x1"),
             ("hotel_accessible", "accessible_hotel_3x1"),
             ("hotel_mid_standard", "mid_standard_hotel_4x1"),
@@ -389,6 +389,13 @@ namespace BuildATower.Tests
             ("service_mail", "mail_4x1"),
             ("service_recycling", "recycling_6x1"),
             ("service_loading_dock", "loading_dock_8x1"),
+            ("service_treatment", "treatment_6x1"),
+            ("service_pump", "pump_4x1"),
+            ("service_power", "breaker_4x1"),
+            ("service_clinic", "clinic_6x1"),
+            ("service_trash", "trash_6x1"),
+            ("service_public_restroom", "public_restroom_3x1"),
+            ("service_office_restroom", "office_restroom_3x1"),
             ("parking_underground", "underground_parking_6x1"),
             ("service_valet", "valet_3x1"),
             ("leisure_gym", "gym_6x1"),

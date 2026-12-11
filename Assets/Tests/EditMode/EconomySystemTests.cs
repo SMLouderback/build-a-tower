@@ -58,7 +58,7 @@ namespace BuildATower.Tests
             return so;
         }
 
-        const int CondoBaseSale = 108; // 144 * street Mid fit 0.75
+        const int CondoBaseSale = 6998; // Round(144 * street fit 0.75 * sale 64.8)
 
         [Test]
         public void Midnight_pays_daily_rent_for_occupied_office()
@@ -148,8 +148,8 @@ namespace BuildATower.Tests
             var economy = new EconomySystem();
 
             Assert.IsTrue(economy.TrySellCondo(condoRoom, wallet));
-            // Low tier 0.7x * street fit 0.75 → Round(75.6)=76
-            Assert.AreEqual(76, wallet.Balance);
+            // Low tier 0.7 × street fit 0.75 × sale 64.8 → Round(4898.88)
+            Assert.AreEqual(4899, wallet.Balance);
         }
 
         RoomTypeSO FastFoodShop(int baseIncome = 40)
