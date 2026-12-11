@@ -22,7 +22,7 @@ namespace BuildATower
             return atZero + (1f - atZero) * (1f - dirt);
         }
 
-        public static float IllnessPerMinute(float stored) => 0.08f * Dirt(stored);
+        public static float IllnessPerMinute(float stored) => 0.05f * Dirt(stored);
         public static float RestaurantWeightFactor(float stored) => 1f - 0.40f * Dirt(stored);
 
         public static int TreatmentSupply(int level) =>

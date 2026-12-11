@@ -22,6 +22,7 @@ namespace BuildATower
         readonly Dictionary<Vector2Int, float> _econProfit = new();
         readonly Dictionary<Vector2Int, float> _econDemand = new();
         readonly Dictionary<Vector2Int, float> _econBlend = new();
+        readonly Dictionary<Vector2Int, float> _maintenance = new();
 
         readonly List<TowerDaySample> _dayHistory = new();
         readonly List<StarEarnEvent> _starEvents = new();
@@ -53,6 +54,7 @@ namespace BuildATower
             _econProfit.Clear();
             _econDemand.Clear();
             _econBlend.Clear();
+            _maintenance.Clear();
         }
 
         public float GetScore(TowerMapMode mode, Vector2Int cell, EconomicMapView econView = EconomicMapView.Blend)
@@ -72,6 +74,8 @@ namespace BuildATower
                         EconomicMapView.Demand => _econDemand.TryGetValue(cell, out var d) ? d : 0f,
                         _ => _econBlend.TryGetValue(cell, out var b) ? b : 0f
                     };
+                case TowerMapMode.Maintenance:
+                    return _maintenance.TryGetValue(cell, out var m) ? m : 0f;
                 default:
                     return 0f;
             }
@@ -92,6 +96,7 @@ namespace BuildATower
                     EconomicMapView.Demand => _econDemand,
                     _ => _econBlend
                 },
+                TowerMapMode.Maintenance => _maintenance,
                 _ => null
             };
             if (src == null) yield break;
@@ -193,6 +198,14 @@ namespace BuildATower
             if (scores == null) return;
             foreach (var kv in scores)
                 _noise[kv.Key] = Clamp01(kv.Value);
+        }
+
+        public void SetMaintenanceScores(Dictionary<Vector2Int, float> scores)
+        {
+            _maintenance.Clear();
+            if (scores == null) return;
+            foreach (var kv in scores)
+                _maintenance[kv.Key] = Clamp01(kv.Value);
         }
 
         public void SetEconomicScores(

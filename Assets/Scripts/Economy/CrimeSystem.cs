@@ -17,7 +17,20 @@ namespace BuildATower
         /// <summary>Applied to each floor with crime, per staffed security worker.</summary>
         public const float BaselineDecayPerStaffPerMinute = 0.25f;
         public const string FireStationId = "service_fire_station";
-        public const float FireStationBaselineDecayPerMinute = 0.15f;
+        /// <summary>Per staffed firefighter, before the tower-wide cap.</summary>
+        public const float FireStationBaselineDecayPerMinute = TowerBalance.FireStationBaselineDecayPerMinute;
+        /// <summary>Three firefighters. A fourth station cannot erase crime by stacking.</summary>
+        public const float FireDecayCapPerMinute = TowerBalance.FireDecayCapPerMinute;
+
+        /// <summary>
+        /// Tower-wide fire decay from staffed firefighters. Zero staff is zero coverage.
+        /// </summary>
+        public static float FireDecayPerMinute(int staffedFirefighters)
+        {
+            if (staffedFirefighters <= 0) return 0f;
+            var raw = staffedFirefighters * FireStationBaselineDecayPerMinute;
+            return raw > FireDecayCapPerMinute ? FireDecayCapPerMinute : raw;
+        }
         public const float PatrolDecayPerMinute = 0.7f;
         public const float PatrolAdjacentFactor = 0.5f;
         public const float CriminalRaisePerMinute = 1.2f;
@@ -85,7 +98,7 @@ namespace BuildATower
             var suppression = crimeSuppressionMultiplier <= 0f ? 1f : crimeSuppressionMultiplier;
             var baselinePerMinute =
                 totalStaffedSecurityWorkers * BaselineDecayPerStaffPerMinute +
-                Mathf.Max(0, fireStationCount) * FireStationBaselineDecayPerMinute;
+                FireDecayPerMinute(fireStationCount);
             var baselineDecay = baselinePerMinute * deltaGameMinutes * suppression;
             var patrolDecay = new Dictionary<int, float>();
             if (patrolFloors != null)

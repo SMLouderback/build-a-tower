@@ -44,6 +44,7 @@ namespace BuildATower
         Transform _dollhouseOverlayRoot;
         Transform _condemnedOverlayRoot;
         TrophyRoomChipLayer _trophyChips;
+        RoomIssueBadgeLayer _issueBadges;
         int _lastLightingBucket = int.MinValue;
         bool _suppressDollhouseNeighborRepaint;
 
@@ -114,11 +115,33 @@ namespace BuildATower
 
         void Update()
         {
+            SyncIssueBadges();
             if (build == null || simulation?.Clock == null) return;
             var bucket = simulation.Clock.MinuteOfDay / LightingBucketMinutes;
             if (bucket == _lastLightingBucket) return;
             _lastLightingBucket = bucket;
             build.RepaintAllRooms();
+        }
+
+        void SyncIssueBadges()
+        {
+            if (build?.Grid == null)
+                return;
+            if (_issueBadges == null)
+                _issueBadges = new RoomIssueBadgeLayer(transform);
+
+            var pressure = simulation != null && simulation.Water.Demand > 0
+                ? simulation.Water.PressurePercent
+                : 100f;
+            _issueBadges.Sync(
+                build.Grid.Rooms,
+                simulation?.Agents,
+                simulation?.Stars?.CurrentStars ?? 0,
+                simulation?.Climate?.ComfortTierOffset ?? 0,
+                pressure);
+            var ortho = Camera.main != null ? Camera.main.orthographicSize : 12f;
+            _issueBadges.Pulse(Time.time, ortho);
+            PulseRoomReadability();
         }
 
         /// <param name="skipCell">
@@ -511,6 +534,11 @@ namespace BuildATower
                 if (scale == HeatmapColorScale.Profit)
                 {
                     if (!HeatmapColors.TryProfitColor(kv.Value, out c)) continue;
+                }
+                else if (scale == HeatmapColorScale.Traffic)
+                {
+                    if (kv.Value <= 0.02f) continue;
+                    c = CutawayPresentation.TrafficColor(kv.Value);
                 }
                 else
                 {
@@ -1046,7 +1074,7 @@ namespace BuildATower
             sr.enabled = true;
             sr.sprite = sprite;
             sr.color = tint;
-            sr.transform.position = new Vector3(room.Origin.x, room.Origin.y, 0f);
+            sr.transform.position = new Vector3(room.Origin.x, room.Origin.y, CutawayPresentation.FurnitureZ);
             var b = sprite.bounds.size;
             // Normalized cell canvases should already be cells×PPU → identity scale.
             // Still OverlayScale as a safety net if a leaf missed normalize.
@@ -1056,7 +1084,7 @@ namespace BuildATower
             sr.transform.localScale = scale;
         }
 
-        Color DollhouseTint(RoomInstance room)
+        Color DollhouseTint(RoomInstance room, HashSet<int> occupiedIds = null)
         {
             Color tint;
             if (HotelCutawayArt.IsHotel(room?.Type))
@@ -1068,10 +1096,57 @@ namespace BuildATower
             else
                 tint = Color.white;
 
+            var known = occupiedIds ?? CollectOccupiedRoomIds();
+            var occupied = known == null || (room != null && known.Contains(room.InstanceId));
+            tint = CutawayPresentation.ApplyVacant(tint, occupied);
+            tint = CutawayPresentation.ApplyStressPulse(
+                tint,
+                simulation != null && simulation.Crime != null
+                    ? simulation.Crime.GetCrime(room.Origin.y)
+                    : 0f,
+                Time.time);
+            var states = GetComponent<RoomStateVisualController>();
+            if (states == null)
+                states = gameObject.AddComponent<RoomStateVisualController>();
+            tint = states.Apply(room, tint, occupied);
             return InteriorLighting.Apply(
                 tint,
                 CurrentMinuteOfDay(),
                 IsSubterranean(room));
+        }
+
+        HashSet<int> CollectOccupiedRoomIds()
+        {
+            var agents = simulation?.Agents?.Agents;
+            if (agents == null) return null;
+            var ids = new HashSet<int>();
+            for (var i = 0; i < agents.Count; i++)
+            {
+                var home = agents[i]?.HomeRoom;
+                if (home != null)
+                    ids.Add(home.InstanceId);
+            }
+
+            return ids;
+        }
+
+        void PulseRoomReadability()
+        {
+            if (build?.Grid == null) return;
+            var occupied = CollectOccupiedRoomIds();
+            foreach (var room in build.Grid.Rooms)
+            {
+                if (room == null) continue;
+                if (!_dollhouseOverlays.TryGetValue(room.InstanceId, out var sr) || sr == null)
+                    continue;
+                var crime = simulation != null && simulation.Crime != null
+                    ? simulation.Crime.GetCrime(room.Origin.y)
+                    : 0f;
+                var occupiedRoom = occupied == null || occupied.Contains(room.InstanceId);
+                if (crime < CutawayPresentation.StressCrimeStart && occupiedRoom && !room.Dirty && !room.IsBroken)
+                    continue;
+                sr.color = DollhouseTint(room, occupied);
+            }
         }
 
         void SetDollhouseInfrastructureOverlay(

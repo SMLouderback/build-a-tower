@@ -14,10 +14,21 @@ namespace BuildATower
             return text;
         }
 
-        public static string StaffLabel(string roomTypeId, int staffed) =>
-            roomTypeId is AgentSystem.ClinicId or AgentSystem.MedicalCenterId
-                ? $"Doctors ({staffed}/4)"
-                : $"Staff ({staffed}/4)";
+        public static string StaffLabel(string roomTypeId, int staffed)
+        {
+            var max = RoomInstance.MaxStaffForTypeId(roomTypeId);
+            var title = roomTypeId switch
+            {
+                AgentSystem.ClinicId or AgentSystem.MedicalCenterId => "Doctors",
+                CrimeSystem.FireStationId => "Firefighters",
+                DaycareMarketing.DaycareId => "Caregivers",
+                ParkingStalls.MailId => "Clerks",
+                ParkingStalls.RecyclingId => "Crew",
+                ParkingStalls.LoadingDockId => "Dockhands",
+                _ => "Staff"
+            };
+            return $"{title} ({staffed}/{max})";
+        }
 
         public const string WaitingOnDoctor = "Waiting on a doctor.";
     }

@@ -51,6 +51,7 @@ namespace BuildATower
         const float IconSize = MenuIconSize;
         const float IconGap = MenuIconGap;
         const int BuildToolIconCount = 5;
+        const float SubgroupRoomSpacerHeight = 22f;
 
         /// <summary>Legacy single-variant Office / Hotel / Condo replaced by luxury catalog.</summary>
         static readonly HashSet<string> LegacyMenuRoomIds = new(StringComparer.Ordinal)
@@ -581,21 +582,98 @@ namespace BuildATower
         void Update()
         {
             if (build == null) return;
-            if (!Input.GetKeyDown(KeyCode.Escape)) return;
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                if (_classTierDock != null && _classTierDock.Visible)
+                {
+                    _classTierDock.Visible = false;
+                    return;
+                }
 
-            // Gallery closes on Esc even under celebration / reward-tutorial overlays.
-            if (_trophyGalleryModal.HandleEsc())
-                return;
+                // Gallery closes on Esc even under celebration / reward-tutorial overlays.
+                if (_trophyGalleryModal.HandleEsc())
+                    return;
 
-            // Continue-only while celebration modal is showing; still allow Esc to close a
-            // pre-existing pause menu when celebrations are only queued and waiting.
-            var celeb = ResolveCelebration();
-            if (celeb != null && celeb.IsModalOpen)
-                return;
-            if (_rewardTutorialGate.IsModalOpen)
-                return;
+                // Continue-only while celebration modal is showing; still allow Esc to close a
+                // pre-existing pause menu when celebrations are only queued and waiting.
+                var celeb = ResolveCelebration();
+                if (celeb != null && celeb.IsModalOpen)
+                    return;
+                if (_rewardTutorialGate.IsModalOpen)
+                    return;
 
-            HandlePauseEscape();
+                HandlePauseEscape();
+                return;
+            }
+
+            HandleLiveHotkeys();
+        }
+
+        void HandleLiveHotkeys()
+        {
+            if (_pauseUi != PauseUiState.Playing) return;
+            if (GUIUtility.keyboardControl != 0) return;
+            if (_trophyGalleryModal.IsOpen) return;
+            if (_rewardTutorialGate.IsModalOpen) return;
+            if (ResolveCelebration()?.IsModalOpen == true) return;
+
+            var shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            var keys = new[]
+            {
+                KeyCode.Space, KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Alpha5,
+                KeyCode.Keypad1, KeyCode.Keypad2, KeyCode.Keypad3, KeyCode.Keypad4, KeyCode.Keypad5,
+                KeyCode.Alpha0, KeyCode.Keypad0, KeyCode.V, KeyCode.X, KeyCode.Delete, KeyCode.M, KeyCode.T
+            };
+            for (var i = 0; i < keys.Length; i++)
+            {
+                if (!Input.GetKeyDown(keys[i])) continue;
+                ExecuteHotkey(TowerHotkeys.Resolve(keys[i], shift));
+                return;
+            }
+        }
+
+        void ExecuteHotkey(TowerHotkeyAction action)
+        {
+            switch (action)
+            {
+                case TowerHotkeyAction.TogglePause:
+                    if (simulation?.Clock == null) return;
+                    if (simulation.Clock.Paused)
+                        simulation.SetSpeedPreset(Mathf.Max(1f, simulation.Clock.MinutesPerRealSecond), paused: false);
+                    else
+                        simulation.SetSpeedPreset(simulation.Clock.MinutesPerRealSecond, paused: true);
+                    break;
+                case TowerHotkeyAction.Speed1:
+                case TowerHotkeyAction.Speed2:
+                case TowerHotkeyAction.Speed3:
+                case TowerHotkeyAction.Speed4:
+                case TowerHotkeyAction.Speed5:
+                    simulation?.SetSpeedPreset(TowerHotkeys.SpeedForAction(action), paused: false);
+                    break;
+                case TowerHotkeyAction.SelectTool:
+                    build.SetTool(BuildTool.Select);
+                    break;
+                case TowerHotkeyAction.DemolishTool:
+                    build.SetTool(BuildTool.Bulldoze);
+                    break;
+                case TowerHotkeyAction.CycleMapLens:
+                {
+                    var maps = FindAnyObjectByType<TowerMapController>();
+                    if (maps != null)
+                        maps.SetMode(TowerHotkeys.NextMapMode(maps.Mode));
+                    break;
+                }
+                case TowerHotkeyAction.ClearMapLens:
+                {
+                    var maps = FindAnyObjectByType<TowerMapController>();
+                    if (maps != null)
+                        maps.SetMode(TowerMapMode.Off);
+                    break;
+                }
+                case TowerHotkeyAction.ToggleTierDock:
+                    ToggleClassTierDock();
+                    break;
+            }
         }
 
         void HandlePauseEscape()
@@ -2002,7 +2080,8 @@ namespace BuildATower
                 TowerMapMode.Crime,
                 TowerMapMode.Noise,
                 TowerMapMode.Traffic,
-                TowerMapMode.Economic
+                TowerMapMode.Economic,
+                TowerMapMode.Maintenance
             };
 
             var rowH = 22f;
@@ -2164,7 +2243,7 @@ namespace BuildATower
                 DrawMapsGraphPanel(gap, barTopY, barH, barWidth, wrapLabel, maps);
 
             if (maps.Mode is TowerMapMode.Crime or TowerMapMode.Noise or TowerMapMode.Traffic
-                or TowerMapMode.Economic)
+                or TowerMapMode.Economic or TowerMapMode.Maintenance)
                 DrawMapsLegend(gap, barTopY, barH, wrapLabel, maps);
         }
 
@@ -2712,8 +2791,9 @@ namespace BuildATower
                 {
                     TowerMapMode.Crime => "Blue = low floor crime · red = high (matches HUD)",
                     TowerMapMode.Noise => "Blue = quiet · red = louder / bother",
-                    TowerMapMode.Traffic => "Blue = light · red = busy",
+                    TowerMapMode.Traffic => "Green = clear · yellow = waiting · red = jammed",
                     TowerMapMode.Economic => "Blue = low stress · red = high stress",
+                    TowerMapMode.Maintenance => "Blue = sound · red = dirty, dark, or broken",
                     _ => "Blue = low · red = high"
                 };
 
@@ -2959,7 +3039,9 @@ namespace BuildATower
                 new Color(0.18f, 0.16f, 0.13f, 0.92f),
                 0f,
                 0f);
-            GUI.Label(new Rect(grip.x + 8f, grip.y + 3f, grip.width - resetW - 12f, 18f), "Build", title);
+            GUI.Label(new Rect(grip.x + 8f, grip.y + 3f, grip.width - resetW - 56f, 18f), "Build", title);
+            if (GUI.Button(new Rect(grip.xMax - resetW - 52f, grip.y + 3f, 44f, 18f), "Tiers"))
+                ToggleClassTierDock();
             if (GUI.Button(new Rect(grip.xMax - resetW - 4f, grip.y + 3f, resetW, 18f), "Reset"))
                 ResetBuildMenuLayout();
 
@@ -3008,17 +3090,20 @@ namespace BuildATower
                     {
                         var subgroup = active.Subgroups[i];
                         var selected = _expandedShopSubgroup == subgroup.Subgroup;
-                        if (DrawPictureButton(
+                        var tip =
+                            $"Folder · {subgroup.Label}\nOpens this category — then click a room icon below to build.";
+                        if (DrawFolderPictureButton(
                                 IconRect(cx, cy, i, MenuStripColumns),
                                 MenuIconIdForSubgroup(subgroup.Subgroup),
                                 SubgroupGlyph(subgroup.Subgroup),
-                                $"{active.Label} -> {subgroup.Label}",
+                                tip,
                                 FamilyColor(active.Family),
                                 selected,
-                                enabled: true,
                                 iconStyle))
                             _expandedShopSubgroup = subgroup.Subgroup;
                     });
+
+                cy = DrawSubgroupRoomSpacer(cx, cy, inner, label);
 
                 foreach (var subgroup in active.Subgroups)
                 {
@@ -3031,6 +3116,29 @@ namespace BuildATower
             {
                 DrawRoomIconGrid(cx, cy, iconStyle, active.Rooms, stars);
             }
+        }
+
+        ClassTierBuildDock _classTierDock;
+        RoomTypeSO[] _cachedTierRooms;
+
+        void ToggleClassTierDock()
+        {
+            if (_classTierDock == null)
+            {
+                var go = new GameObject("ClassTierBuildDock");
+                go.transform.SetParent(transform, false);
+                _classTierDock = go.AddComponent<ClassTierBuildDock>();
+                _classTierDock.RoomSelected += room =>
+                {
+                    if (build != null && room != null)
+                        build.SetRoomType(room);
+                };
+            }
+
+            _cachedTierRooms ??= Resources.LoadAll<RoomTypeSO>("Rooms");
+            _classTierDock.SetRooms(_cachedTierRooms);
+            _classTierDock.SyncSelection(build?.SelectedRoomType);
+            _classTierDock.Visible = !_classTierDock.Visible;
         }
 
         static bool FamilyUsesSubgroups(BuildFamily family) =>
@@ -3315,6 +3423,8 @@ namespace BuildATower
                          + rows * MenuIconSize
                          + Mathf.Max(0, rows - 1) * MenuIconGap
                          + 8f;
+            if (usesSubgroups)
+                height += SubgroupRoomSpacerHeight;
             return new Vector2(width, height);
         }
 
@@ -3864,6 +3974,64 @@ namespace BuildATower
                 IconSize);
         }
 
+        float DrawSubgroupRoomSpacer(float cx, float cy, float inner, GUIStyle label)
+        {
+            EnsureWhiteTex();
+            var ruleY = cy + 4f;
+            GUI.DrawTexture(
+                new Rect(cx, ruleY, inner, 1f),
+                _whiteTex,
+                ScaleMode.StretchToFill,
+                false,
+                0f,
+                new Color(0.55f, 0.48f, 0.36f, 0.85f),
+                0f,
+                0f);
+            GUI.Label(
+                new Rect(cx, ruleY + 2f, inner, 16f),
+                "Rooms — click to build",
+                label);
+            return cy + SubgroupRoomSpacerHeight;
+        }
+
+        bool DrawFolderPictureButton(
+            Rect rect,
+            string iconId,
+            string fallbackGlyph,
+            string tooltip,
+            Color color,
+            bool selected,
+            GUIStyle style)
+        {
+            var clicked = DrawPictureButton(
+                rect,
+                iconId,
+                fallbackGlyph,
+                tooltip,
+                color,
+                selected,
+                enabled: true,
+                style);
+
+            EnsureWhiteTex();
+            // Folder tab + cool outline so subgroup folders read apart from room tiles.
+            var tab = new Rect(rect.x + 3f, rect.y - 3f, Mathf.Max(12f, rect.width * 0.38f), 5f);
+            var tabFill = selected
+                ? new Color(0.92f, 0.78f, 0.42f, 1f)
+                : new Color(0.62f, 0.72f, 0.82f, 0.95f);
+            GUI.DrawTexture(tab, _whiteTex, ScaleMode.StretchToFill, false, 0f, tabFill, 0f, 0f);
+
+            var folderOutline = selected
+                ? new Color(0.95f, 0.82f, 0.35f, 1f)
+                : new Color(0.55f, 0.72f, 0.88f, 0.95f);
+            GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, 2f), _whiteTex, ScaleMode.StretchToFill, false, 0f, folderOutline, 0f, 0f);
+            GUI.DrawTexture(new Rect(rect.x, rect.yMax - 2f, rect.width, 2f), _whiteTex, ScaleMode.StretchToFill, false, 0f, folderOutline, 0f, 0f);
+            GUI.DrawTexture(new Rect(rect.x, rect.y, 2f, rect.height), _whiteTex, ScaleMode.StretchToFill, false, 0f, folderOutline, 0f, 0f);
+            GUI.DrawTexture(new Rect(rect.xMax - 2f, rect.y, 2f, rect.height), _whiteTex, ScaleMode.StretchToFill, false, 0f, folderOutline, 0f, 0f);
+
+            return clicked;
+        }
+
         bool DrawPictureButton(
             Rect rect,
             string iconId,
@@ -3976,6 +4144,7 @@ namespace BuildATower
             foreach (var line in hotelLines)
                 lines += $"\n{line}";
             lines += $"\nSize {room.size.x}×{room.size.y}";
+            lines += $"\nNoise {room.noiseOutput:0.00} · {room.ResolvedBuildFamily()} · {room.requiredStars}★";
             var floorY = build != null && build.HoverCell.HasValue
                 ? build.HoverCell.Value.y
                 : 0;
@@ -4221,18 +4390,22 @@ namespace BuildATower
             cy += row;
 
             const float gap = 4f;
-            const int maxStaff = 4;
-            var bw = (inner - gap * maxStaff) / (maxStaff + 1);
+            var maxStaff = RoomInstance.MaxStaffForType(room.Type);
+            var perRow = maxStaff > 5 ? 6 : maxStaff + 1;
+            var bw = (inner - gap * (perRow - 1)) / perRow;
             for (var i = 0; i <= maxStaff; i++)
             {
                 var count = i;
+                var col = i % perRow;
+                var rowIndex = i / perRow;
                 var active = room.StaffedWorkers == count;
-                var rect = new Rect(cx + i * (bw + gap), cy, bw, btnH);
+                var rect = new Rect(cx + col * (bw + gap), cy + rowIndex * (btnH + gap), bw, btnH);
                 if (GUI.Toggle(rect, active, count.ToString(), GUI.skin.button) && !active)
                     build.TrySetStaffedWorkers(count);
             }
 
-            cy += btnH + 4f;
+            var totalRows = (maxStaff / perRow) + 1;
+            cy += totalRows * btnH + (totalRows - 1) * gap + 4f;
             return cy;
         }
 
@@ -4382,31 +4555,24 @@ namespace BuildATower
                 return cy;
 
             var nextLevel = room.UtilityLevel + 1;
+            if (room.UpgradeRunning)
+            {
+                GUI.Label(
+                    new Rect(cx, cy, inner, btnH),
+                    PowerHudFormat.FormatUpgradeProgress(nextLevel, room.UpgradeMinutesRemaining));
+                cy += btnH + 4f;
+                return cy;
+            }
+
             var fee = WaterSystem.PumpUpgradeFee(nextLevel);
             var days = WaterSystem.PumpUpgradeMinutes(nextLevel) / 1440;
             var text = PowerHudFormat.FormatUpgrade(nextLevel, days, fee);
             if (GUI.Button(new Rect(cx, cy, inner, btnH), text))
-            {
-                var level = room.UtilityLevel;
-                var minutes = room.UpgradeMinutesRemaining;
-                var running = room.UpgradeRunning;
-                var wallet = build.Wallet.Balance;
-                if (PowerSystem.TryBeginUpgrade(
-                        ref level,
-                        ref minutes,
-                        ref running,
-                        maxLevel,
-                        fee,
-                        wallet,
-                        out var walletAfter))
-                {
-                    minutes = WaterSystem.PumpUpgradeMinutes(nextLevel);
-                    room.UtilityLevel = level;
-                    room.UpgradeMinutesRemaining = minutes;
-                    room.UpgradeRunning = running;
-                    build.Wallet.RestoreBalance(walletAfter);
-                }
-            }
+                TryBeginUtilityUpgrade(
+                    room,
+                    maxLevel,
+                    fee,
+                    WaterSystem.PumpUpgradeMinutes(nextLevel));
 
             cy += btnH + 4f;
             return cy;
@@ -4419,31 +4585,24 @@ namespace BuildATower
                 return cy;
 
             var nextLevel = room.UtilityLevel + 1;
+            if (room.UpgradeRunning)
+            {
+                GUI.Label(
+                    new Rect(cx, cy, inner, btnH),
+                    PowerHudFormat.FormatUpgradeProgress(nextLevel, room.UpgradeMinutesRemaining));
+                cy += btnH + 4f;
+                return cy;
+            }
+
             var fee = CleanlinessSystem.TreatmentUpgradeFee(nextLevel);
             var days = CleanlinessSystem.TreatmentUpgradeMinutes(nextLevel) / 1440;
             var text = PowerHudFormat.FormatUpgrade(nextLevel, days, fee);
             if (GUI.Button(new Rect(cx, cy, inner, btnH), text))
-            {
-                var level = room.UtilityLevel;
-                var minutes = room.UpgradeMinutesRemaining;
-                var running = room.UpgradeRunning;
-                var wallet = build.Wallet.Balance;
-                if (PowerSystem.TryBeginUpgrade(
-                        ref level,
-                        ref minutes,
-                        ref running,
-                        maxLevel,
-                        fee,
-                        wallet,
-                        out var walletAfter))
-                {
-                    minutes = CleanlinessSystem.TreatmentUpgradeMinutes(nextLevel);
-                    room.UtilityLevel = level;
-                    room.UpgradeMinutesRemaining = minutes;
-                    room.UpgradeRunning = running;
-                    build.Wallet.RestoreBalance(walletAfter);
-                }
-            }
+                TryBeginUtilityUpgrade(
+                    room,
+                    maxLevel,
+                    fee,
+                    CleanlinessSystem.TreatmentUpgradeMinutes(nextLevel));
 
             cy += btnH + 4f;
             return cy;
@@ -4456,32 +4615,54 @@ namespace BuildATower
                 return cy;
 
             var nextLevel = room.UtilityLevel + 1;
+            if (room.UpgradeRunning)
+            {
+                GUI.Label(
+                    new Rect(cx, cy, inner, btnH),
+                    PowerHudFormat.FormatUpgradeProgress(nextLevel, room.UpgradeMinutesRemaining));
+                cy += btnH + 4f;
+                return cy;
+            }
+
             var fee = PowerSystem.PlantUpgradeFee(nextLevel);
             var days = PowerSystem.PlantUpgradeMinutes(nextLevel) / 1440;
             var text = PowerHudFormat.FormatUpgrade(nextLevel, days, fee);
             if (GUI.Button(new Rect(cx, cy, inner, btnH), text))
-            {
-                var level = room.UtilityLevel;
-                var minutes = room.UpgradeMinutesRemaining;
-                var running = room.UpgradeRunning;
-                var wallet = build.Wallet.Balance;
-                if (PowerSystem.TryBeginUpgrade(
-                        ref level,
-                        ref minutes,
-                        ref running,
-                        maxLevel,
-                        fee,
-                        wallet,
-                        out var walletAfter))
-                {
-                    room.UpgradeMinutesRemaining = minutes;
-                    room.UpgradeRunning = running;
-                    build.Wallet.RestoreBalance(walletAfter);
-                }
-            }
+                TryBeginUtilityUpgrade(
+                    room,
+                    maxLevel,
+                    fee,
+                    PowerSystem.PlantUpgradeMinutes(nextLevel));
 
             cy += btnH + 4f;
             return cy;
+        }
+
+        void TryBeginUtilityUpgrade(RoomInstance room, int maxLevel, int fee, int minutesForNext)
+        {
+            if (room == null || build?.Wallet == null)
+                return;
+
+            var level = room.UtilityLevel;
+            var minutes = room.UpgradeMinutesRemaining;
+            var running = room.UpgradeRunning;
+            var wallet = build.Wallet.Balance;
+            if (!PowerSystem.TryBeginUpgrade(
+                    ref level,
+                    ref minutes,
+                    ref running,
+                    maxLevel,
+                    fee,
+                    wallet,
+                    out _))
+                return;
+
+            minutes = minutesForNext;
+            room.UtilityLevel = level;
+            room.UpgradeMinutesRemaining = minutes;
+            room.UpgradeRunning = running;
+            build.Wallet.TrySpend(fee);
+            GameSession.MarkGameplaySaveDirty();
         }
 
         void DrawTimeSpeedButtons(float x, float y, float width, float height)

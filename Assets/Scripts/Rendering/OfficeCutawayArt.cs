@@ -102,8 +102,10 @@ namespace BuildATower
             var panPx = TryLoadPanPixels(ResourcePath(typeId, variant));
             if (panPx == null) return null;
 
+            var srcWidth = panPx.Length / CellPixels;
             var panWidthPixels = widthCells * CellPixels;
-            if (panPx.Length != panWidthPixels * CellPixels) return null;
+            if (srcWidth != panWidthPixels)
+                panPx = FitPanToWidth(panPx, srcWidth, panWidthPixels);
 
             var leaf = ResourceLeaf(typeId, variant);
             var tiles = new Tile[widthCells];
@@ -154,6 +156,19 @@ namespace BuildATower
             var px = decoded.GetPixels();
             UnityEngine.Object.Destroy(decoded);
             return px;
+        }
+
+        static Color[] FitPanToWidth(Color[] src, int srcWidth, int dstWidth)
+        {
+            var dst = new Color[dstWidth * CellPixels];
+            for (var y = 0; y < CellPixels; y++)
+            for (var x = 0; x < dstWidth; x++)
+            {
+                var sx = Mathf.Clamp(Mathf.FloorToInt((x + 0.5f) / dstWidth * srcWidth), 0, srcWidth - 1);
+                dst[y * dstWidth + x] = src[y * srcWidth + sx];
+            }
+
+            return dst;
         }
 
         static Color[] ExtractCellFromPan(Color[] panPx, int panWidthPixels, int slice)

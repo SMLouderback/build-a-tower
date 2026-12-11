@@ -214,8 +214,16 @@ namespace BuildATower
             }
         }
 
+        public static int MaxStaffForType(RoomTypeSO type) =>
+            MaxStaffForTypeId(type?.id);
+
+        public static int MaxStaffForTypeId(string roomTypeId) =>
+            roomTypeId == AgentSystem.MedicalCenterId
+                ? TowerBalance.MedicalCenterMaxDoctors
+                : TowerBalance.DefaultServiceMaxStaff;
+
         public void SetStaffedWorkers(int count) =>
-            StaffedWorkers = Mathf.Clamp(count, 0, 4);
+            StaffedWorkers = Mathf.Clamp(count, 0, MaxStaffForType(Type));
 
         public void SetSick(bool value) => Sick = value;
 

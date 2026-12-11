@@ -2,17 +2,23 @@ using System;
 
 namespace BuildATower
 {
-    /// <summary>
-    /// Living + commercial/infra identity map + placeholder VPSF rate tables.
-    /// Money numbers live only as named constants here (never scattered in place/midnight code).
-    /// </summary>
-    public static class VpsfCatalog
-    {
-        public const int MinTier = 1;
-        public const int MaxTier = 9;
+        /// <summary>
+        /// Living + commercial identity map and the locked VPSF rate table.
+        /// Money numbers live only as named constants here (never scattered in place/midnight code).
+        /// </summary>
+        public static class VpsfCatalog
+        {
+            public const int MinTier = 1;
+            public const int MaxTier = 9;
 
-        // --- Placeholder base $/cell (Task 2 consumes these) ---
-        public const float OfficeBasePerCell = 120f;
+            /// <summary>
+            /// Occupied office/hotel payback after mid upkeep (25%).
+            /// Build cost = period rent × <see cref="BuildCostPerIncomeCell"/>.
+            /// </summary>
+            public const float OccupiedPaybackDays = 60f;
+
+            // --- Base $/cell. Living daily rent uses these directly. ---
+            public const float OfficeBasePerCell = 120f;
         public const float HotelBasePerCell = 140f;
         public const float CondoBasePerCell = 160f;
         public const float ShopsBasePerCell = 110f;
@@ -31,8 +37,27 @@ namespace BuildATower
         public const float UpkeepRatioMid = 0.25f;
         public const float UpkeepRatioUpper = 0.15f;
 
-        // --- Build-cost factor vs income base (placeholder) ---
-        public const float BuildCostPerIncomeCell = 18f;
+            /// <summary>
+            /// 60 occupied days × (1 − mid upkeep 0.25) = 45.
+            /// A full mid room returns its build cost in two months after upkeep.
+            /// </summary>
+            public const float BuildCostPerIncomeCell =
+                OccupiedPaybackDays * (1f - UpkeepRatioMid);
+
+            /// <summary>
+            /// Street mid living fit. A condo sale must still clear build cost here.
+            /// </summary>
+            public const float CondoStreetFit = 0.75f;
+
+            /// <summary>Minimum sale / build at <see cref="CondoStreetFit"/>.</summary>
+            public const float CondoMinStreetMargin = 1.08f;
+
+            /// <summary>
+            /// Upfront sale = period rent-equivalent × this.
+            /// 45 × 1.08 / 0.75 = 64.8, so street fit 0.75 pays 8% over build cost.
+            /// </summary>
+            public const float CondoSaleToRent =
+                BuildCostPerIncomeCell * CondoMinStreetMargin / CondoStreetFit;
 
         /// <summary>
         /// Per-visit list price as a fraction of period rent-equivalent (shops/leisure).

@@ -34,26 +34,27 @@ namespace BuildATower
             return 0f;
         }
 
-        public static float MaxReliefInRange(TowerGrid grid, RoomInstance home)
-        {
-            return MaxReliefInRange(grid, home, null);
-        }
+        public static float MaxReliefInRange(TowerGrid grid, RoomInstance home) =>
+            MaxReliefInRange(grid, home, null, DaycareMarketing.Noon);
 
-        static float MaxReliefInRange(TowerGrid grid, RoomInstance home, AgentRole? role)
+        public static bool SharesServiceRange(RoomInstance amenity, RoomInstance home) =>
+            home != null && amenity?.Type != null && IsInRange(amenity, home.Origin);
+
+        static float MaxReliefInRange(TowerGrid grid, RoomInstance home, AgentRole? role, int minuteOfDay)
         {
             if (grid == null || home == null) return 0f;
             var max = 0f;
             foreach (var room in grid.Rooms)
             {
-                if (!IsEligibleReliefAmenity(grid, room, home, role)) continue;
-                var relief = ReliefForId(room.Type.id);
+                if (!IsEligibleReliefAmenity(grid, room, home, role, minuteOfDay)) continue;
+                var relief = ScaledRelief(grid, room, home, minuteOfDay);
                 if (relief > max) max = relief;
             }
 
             return max;
         }
 
-        public static bool TryApplyDailyRelief(Agent agent, TowerGrid grid, int dayIndex)
+        public static bool TryApplyDailyRelief(Agent agent, TowerGrid grid, int dayIndex, int minuteOfDay = DaycareMarketing.Noon)
         {
             if (agent == null || grid == null) return false;
             if (agent.Role is not (AgentRole.HotelGuest or AgentRole.CondoResident or AgentRole.OfficeWorker))
@@ -61,7 +62,7 @@ namespace BuildATower
             if (agent.HomeRoom == null) return false;
             if (agent.AmenityReliefDay == dayIndex) return false;
 
-            var relief = MaxReliefInRange(grid, agent.HomeRoom, agent.Role);
+            var relief = MaxReliefInRange(grid, agent.HomeRoom, agent.Role, minuteOfDay);
             if (relief <= 0f) return false;
 
             agent.RelieveStress(relief);
@@ -75,7 +76,7 @@ namespace BuildATower
             var bonus = LoadingDockDemandBonus(grid, hotel);
             foreach (var room in grid.Rooms)
             {
-                if (!IsEligibleReliefAmenity(grid, room, hotel, AgentRole.HotelGuest)) continue;
+                if (!IsEligibleReliefAmenity(grid, room, hotel, AgentRole.HotelGuest, DaycareMarketing.Noon)) continue;
                 var id = room.Type.id;
                 if (id != null &&
                     (id.StartsWith("leisure_spa", System.StringComparison.Ordinal) ||
@@ -92,26 +93,90 @@ namespace BuildATower
         public static float LoadingDockDemandBonus(TowerGrid grid, RoomInstance beneficiary)
         {
             if (grid == null || beneficiary == null) return 0f;
+            var best = 0f;
             foreach (var room in grid.Rooms)
             {
                 if (room?.Type?.id != ParkingStalls.LoadingDockId) continue;
-                if (room.IsBroken || !ParkingStalls.IsVehicleAccessible(grid, room)) continue;
-                if (IsInRange(room, beneficiary.Origin))
-                    return LoadingDockDemandBonusAmount;
+                if (!BuildingLogistics.IsOperating(room)) continue;
+                if (!ParkingStalls.IsVehicleAccessible(grid, room)) continue;
+                if (!IsInRange(room, beneficiary.Origin)) continue;
+                var level = FreightLevel(grid, room);
+                if (level > best) best = level;
             }
 
-            return 0f;
+            return LoadingDockDemandBonusAmount * best;
+        }
+
+        static float FreightLevel(TowerGrid grid, RoomInstance dock)
+        {
+            var clients = 0;
+            foreach (var room in grid.Rooms)
+            {
+                if (room?.Type == null || ReferenceEquals(room, dock)) continue;
+                var category = room.Type.category;
+                var shop = room.Type.ResolvedBuildFamily() == BuildFamily.Shops;
+                if (category != RoomCategory.Hotel && !shop) continue;
+                if (!IsInRange(dock, room.Origin)) continue;
+                clients++;
+            }
+
+            return BuildingLogistics.Level(BuildingLogistics.FreightCapacity(dock), clients);
+        }
+
+        static float ScaledRelief(TowerGrid grid, RoomInstance amenity, RoomInstance home, int minuteOfDay)
+        {
+            var full = ReliefForId(amenity.Type.id);
+            if (full <= 0f) return 0f;
+            var id = amenity.Type.id;
+            if (id == DaycareMarketing.DaycareId)
+                return full * DaycareMarketing.CareCoverage(grid, amenity, home, minuteOfDay);
+            if (id == ParkingStalls.MailId)
+                return full * ServiceLevel(grid, amenity, MailClient);
+            if (id == ParkingStalls.RecyclingId)
+                return full * ServiceLevel(grid, amenity, RecyclingClient);
+            return full;
+        }
+
+        static bool MailClient(RoomInstance room) =>
+            room?.Type != null &&
+            room.Type.category is RoomCategory.Condo or RoomCategory.Office;
+
+        static bool RecyclingClient(RoomInstance room) =>
+            room?.Type != null &&
+            room.Type.category is RoomCategory.Condo or RoomCategory.Hotel;
+
+        static float ServiceLevel(TowerGrid grid, RoomInstance amenity, System.Func<RoomInstance, bool> client)
+        {
+            if (!BuildingLogistics.IsOperating(amenity)) return 0f;
+            var demand = 0;
+            foreach (var room in grid.Rooms)
+            {
+                if (!client(room) || ReferenceEquals(room, amenity)) continue;
+                if (!IsInRange(amenity, room.Origin)) continue;
+                demand++;
+            }
+
+            var capacity = amenity.Type.id == ParkingStalls.MailId
+                ? BuildingLogistics.MailCapacity(amenity)
+                : BuildingLogistics.RecyclingCapacity(amenity);
+            return BuildingLogistics.Level(capacity, demand);
         }
 
         static bool IsEligibleReliefAmenity(
             TowerGrid grid,
             RoomInstance amenity,
             RoomInstance home,
-            AgentRole? role)
+            AgentRole? role,
+            int minuteOfDay)
         {
             if (amenity?.Type == null || home == null) return false;
             if (amenity.IsBroken) return false;
             var id = amenity.Type.id;
+            if (id == DaycareMarketing.DaycareId && !DaycareMarketing.IsOperating(amenity, minuteOfDay))
+                return false;
+            if ((id == ParkingStalls.MailId || id == ParkingStalls.RecyclingId) &&
+                !BuildingLogistics.IsOperating(amenity))
+                return false;
             if (amenity.Type.ResolvedBuildFamily() == BuildFamily.Leisure)
             {
                 if (role == AgentRole.OfficeWorker) return false;

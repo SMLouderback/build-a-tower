@@ -131,6 +131,7 @@ namespace BuildATower
         float _cleanlinessTickRemainder;
 
         public TowerWaterState Water { get; private set; }
+        bool _waterEvaluated;
 
         public float Cleanliness { get; private set; } = 100f;
 
@@ -418,6 +419,7 @@ namespace BuildATower
             var sickRoomsByFloor = new Dictionary<int, int>();
             var clinicFloors = new List<int>();
             var medicalFloors = new List<int>();
+            var medicalScales = new List<float>();
             var tenantFloors = new HashSet<int>();
             for (var i = 0; i < rooms.Count; i++)
             {
@@ -438,11 +440,19 @@ namespace BuildATower
                 {
                     clinicFloors.Add(room.Origin.y);
                 }
-                else if (room.Type.id == AgentSystem.MedicalCenterId && !room.IsBroken && room.Powered)
+                else if (room.Type.id == AgentSystem.MedicalCenterId &&
+                         !room.IsBroken &&
+                         room.Powered &&
+                         room.StaffedWorkers > 0)
                 {
                     medicalFloors.Add(room.Origin.y);
+                    medicalScales.Add(HealthSystem.MedicalStaffScale(room.StaffedWorkers));
                 }
             }
+
+            var waterIllness = CleanlinessSystem.IllnessPerMinute(Cleanliness);
+            if (_waterEvaluated)
+                waterIllness += WaterSystem.LowPressureIllnessPerMinute(Water.PressurePercent);
 
             _health.Tick(
                 deltaGameMinutes,
@@ -452,8 +462,10 @@ namespace BuildATower
                 clinicFloors,
                 CountFloorsWithRooms(grid),
                 sewageFloors,
-                CleanlinessSystem.IllnessPerMinute(Cleanliness),
-                workingMedicalFloors: medicalFloors);
+                waterIllness,
+                population: _agents?.Population ?? 0,
+                workingMedicalFloors: medicalFloors,
+                medicalStaffScales: medicalScales);
 
             foreach (var floor in tenantFloors)
                 _health.TryMarkSickRoom(floor, deltaGameMinutes, rooms);
@@ -609,6 +621,7 @@ namespace BuildATower
             if (grid == null)
             {
                 Water = TowerWaterState.Empty;
+                _waterEvaluated = false;
                 _agents?.SetWaterPressure(0f);
                 return;
             }
@@ -643,6 +656,7 @@ namespace BuildATower
             var demand = WaterSystem.Demand(height, upperHotels, upperCondos);
             var pressure = WaterSystem.PressurePercent(supply, demand);
             Water = new TowerWaterState(height, upperHotels, upperCondos, supply, demand, pressure);
+            _waterEvaluated = true;
             _agents?.SetWaterPressure(pressure);
         }
 
@@ -701,6 +715,7 @@ namespace BuildATower
 
                 if (room.Type.id == "service_treatment" && !room.IsBroken && room.Powered)
                     supply += CleanlinessSystem.TreatmentSupply(room.UtilityLevel);
+                supply += BuildingLogistics.RecyclingSupply(room);
 
                 if (RoomAddsSewage(room))
                     sewage++;
@@ -1259,8 +1274,8 @@ namespace BuildATower
             foreach (var room in grid.Rooms)
             {
                 if (room?.Type?.id != CrimeSystem.FireStationId) continue;
-                if (room.IsBroken) continue;
-                total++;
+                if (room.IsBroken || !room.Powered) continue;
+                total += room.StaffedWorkers;
             }
 
             return total;

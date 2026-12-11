@@ -100,6 +100,7 @@ namespace BuildATower
         int _nextId = 1;
         int _lastTotalMinutes = int.MinValue;
         float _nowTotalMinutes;
+        int _marketingMinute = DaycareMarketing.Noon;
         int _streetSpawnMinuteAccumulator;
         int _lastEventVisitorSpawnDay = int.MinValue;
         int _eventVisitorsSpawnedToday;
@@ -231,7 +232,7 @@ namespace BuildATower
         {
             if (_health == null || grid == null) return 1f;
             var tenants = HealthSystem.CountTenants(grid.Rooms, out var sick);
-            return HealthSystem.FillMultiplier(HealthSystem.SickShare(sick, tenants), threshold);
+            return HealthSystem.FillMultiplier(HealthSystem.SickShare(sick, tenants), threshold, Population);
         }
 
         public void SyncHomes(
@@ -793,7 +794,7 @@ namespace BuildATower
             chance = Mathf.Clamp01(chance +
                                    AtriumMarketing.CondoDemandBonusFor(grid) +
                                    PrestigeLeisureMarketing.CondoDemandBonusFor(grid) +
-                                   DaycareMarketing.CondoDemandBonusFor(grid));
+                                   DaycareMarketing.CondoDemandBonusFor(grid, _marketingMinute));
 
             if (chance >= 1f) return true;
             if (chance <= 0f) return false;
@@ -815,6 +816,7 @@ namespace BuildATower
             ConferenceSystem conference = null)
         {
             if (grid == null || clock == null) return;
+            _marketingMinute = clock.MinuteOfDay;
             if (climate != null)
                 _climate = climate;
             _crime = crime;
@@ -838,7 +840,7 @@ namespace BuildATower
                 ApplyCrimeStressDaily(agent, _crime, clock.DayIndex);
                 ApplyHealthStressDaily(agent, grid, clock.DayIndex);
                 ApplyUpperWaterStressDaily(agent, clock.DayIndex);
-                AmenitySystem.TryApplyDailyRelief(agent, grid, clock.DayIndex);
+                AmenitySystem.TryApplyDailyRelief(agent, grid, clock.DayIndex, clock.MinuteOfDay);
                 if (agent.Phase == AgentPhase.Working && advanced > 0)
                     agent.WorkedMinutes += advanced;
 
@@ -1018,6 +1020,7 @@ namespace BuildATower
 
         static bool IsDoctorCareSite(string roomId) =>
             roomId is ClinicId or MedicalCenterId;
+
         void RemoveOneStaffAgent(RoomInstance home, AgentRole role)
         {
             var removeIndex = -1;
@@ -3364,6 +3367,7 @@ namespace BuildATower
 
             agent.Path.Clear();
             agent.PathIndex = 0;
+            ReleaseStairsOccupancy(agent);
             agent.ElevatorDestFloor = leg.ExitFloor;
             agent.ElevatorEntryFloor = leg.EntryFloor;
             agent.ElevatorQueueSide = QueueSideFor(agent, leg);
@@ -3750,6 +3754,8 @@ namespace BuildATower
 
         void ReplanTrip(Agent agent, bool allowReplan)
         {
+            ReleaseStairsOccupancy(agent);
+            _elevators.RemoveFromQueues(agent.Id);
             ClearElevatorTripState(agent);
             if (!agent.GoalCell.HasValue)
             {
@@ -3787,13 +3793,17 @@ namespace BuildATower
         }
 
         /// <summary>No route available: hold position and let stress build until stuck replan.</summary>
-        static void StallInPlace(Agent agent)
+        void StallInPlace(Agent agent)
         {
+            ReleaseStairsOccupancy(agent);
+            _elevators.RemoveFromQueues(agent.Id);
+            ClearElevatorTripState(agent);
             agent.TripLegs = new List<TransitLeg>();
             agent.TripLegIndex = 0;
             agent.Path = new List<Vector2Int>();
             agent.PathIndex = 0;
             agent.Phase = AgentPhase.Moving;
+            agent.WorldPosition = new Vector2(agent.Cell.x + 0.5f, agent.Cell.y + 0.5f);
             // Keep PathStuckMinutes so an immediate prior replan failure still counts toward the next GC.
         }
 

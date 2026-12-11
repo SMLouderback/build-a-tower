@@ -5,7 +5,8 @@ namespace BuildATower
     public enum HeatmapColorScale
     {
         Risk = 0,
-        Profit = 1
+        Profit = 1,
+        Traffic = 2
     }
 
     /// <summary>

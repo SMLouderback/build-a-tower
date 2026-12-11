@@ -9,6 +9,7 @@ namespace BuildATower
         readonly List<SpriteRenderer> _renderers = new();
         readonly ElevatorShaftFloorLabels _floorLabels = new();
         ElevatorSystem _elevators;
+        TowerMapController _maps;
         Sprite _carSprite;
         int _starRating = -1;
 
@@ -52,7 +53,7 @@ namespace BuildATower
                 var renderer = go.AddComponent<SpriteRenderer>();
                 renderer.sprite = _carSprite;
                 renderer.color = Color.white;
-                renderer.sortingOrder = 30;
+                renderer.sortingOrder = CutawayPresentation.ShaftSort;
                 _renderers.Add(renderer);
             }
 
@@ -68,16 +69,30 @@ namespace BuildATower
                 var shaft = shafts[i];
                 renderer.enabled = true;
                 renderer.sprite = _carSprite;
+                renderer.sortingOrder = CutawayPresentation.ShaftSort;
                 var carCenterX = shaft.Width > 1
                     ? shaft.X + shaft.Width * 0.5f
                     : shaft.X + 0.5f;
-                renderer.transform.position =
-                    new Vector3(carCenterX, shaft.Car.Floor + 0.5f, 0f);
+                if (_maps == null)
+                    _maps = FindAnyObjectByType<TowerMapController>();
+                var trafficLens = _maps != null && _maps.Mode == TowerMapMode.Traffic;
+                var visualFloor = ElevatorTrafficAnimator.VisualFloor(shaft);
+                var sway = CutawayPresentation.CableSway(Time.time, visualFloor);
+                renderer.color = ElevatorTrafficAnimator.LensTint(
+                    shaft.Kind,
+                    shaft.AvgWaitToday,
+                    trafficLens);
+                renderer.transform.position = new Vector3(
+                    carCenterX + sway,
+                    visualFloor + 0.5f,
+                    CutawayPresentation.ShaftZ);
                 // Real cars run inches from the shaft walls — fill nearly the full cell.
                 var b = _carSprite != null ? _carSprite.bounds.size : Vector3.one;
                 var cellWidth = shaft.Width > 1 ? shaft.Width * 0.98f : 0.98f;
+                var door = CutawayPresentation.DoorOpenAmount(shaft.Car);
                 var sx = b.x > 0.01f ? cellWidth / b.x : 1f;
                 var sy = b.y > 0.01f ? 0.94f / b.y : 1f;
+                sx *= 1f - 0.16f * door;
                 renderer.transform.localScale = new Vector3(sx, sy, 1f);
             }
         }

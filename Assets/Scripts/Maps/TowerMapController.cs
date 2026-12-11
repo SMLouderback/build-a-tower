@@ -104,7 +104,9 @@ namespace BuildATower
             var roomCells = CollectRoomCells(build.Grid);
             var scale = Mode == TowerMapMode.Economic && EconomicView == EconomicMapView.Profit
                 ? HeatmapColorScale.Profit
-                : HeatmapColorScale.Risk;
+                : Mode == TowerMapMode.Traffic
+                    ? HeatmapColorScale.Traffic
+                    : HeatmapColorScale.Risk;
             view.PaintHeatmap(roomCells, Analytics.EnumerateScores(Mode, EconomicView), scale);
         }
 
@@ -151,6 +153,7 @@ namespace BuildATower
             }
 
             var profit = new Dictionary<Vector2Int, float>();
+            var maintenance = new Dictionary<Vector2Int, float>();
 
             foreach (var room in grid.Rooms)
             {
@@ -185,12 +188,17 @@ namespace BuildATower
 
                     profit[cell] = p;
                     demand[cell] = d;
+                    maintenance[cell] = CutawayPresentation.MaintenanceScore(
+                        room.IsBroken,
+                        room.Dirty,
+                        !room.Powered);
                 }
             }
 
             Analytics.SetCrimeScores(crimeMap);
             Analytics.SetNoiseScores(noiseMap);
             Analytics.SetEconomicScores(profit, demand);
+            Analytics.SetMaintenanceScores(maintenance);
         }
 
         static List<Vector2Int> CollectRoomCells(TowerGrid grid)

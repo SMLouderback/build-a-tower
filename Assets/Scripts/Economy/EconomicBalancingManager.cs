@@ -40,6 +40,8 @@ namespace BuildATower
                 * climateSpendMult
                 * pulseMult
                 * floorFit01;
+            if (type.incomeModel == IncomeModel.UpfrontSale)
+                scaled *= VpsfCatalog.CondoSaleToRent;
 
             if (scaled <= 0f) return 0;
             return Math.Max(0, (int)Math.Round(scaled));

@@ -101,7 +101,7 @@ namespace BuildATower
                     sr.transform.position = new Vector3(
                         position.x,
                         floorY - footLift - AgentSpriteArt.ExtraFootSinkWorld,
-                        0f);
+                        CutawayPresentation.AgentZ + CutawayPresentation.AgentLane(agent.Id));
                 }
                 else
                 {
@@ -109,7 +109,10 @@ namespace BuildATower
                     sr.color = PlayZoomContrast(ColorFor(agent.Role));
                     sr.flipX = false;
                     sr.transform.localScale = Vector3.one * 0.35f;
-                    sr.transform.position = new Vector3(position.x, floorY, 0f);
+                    sr.transform.position = new Vector3(
+                        position.x,
+                        floorY,
+                        CutawayPresentation.AgentZ + CutawayPresentation.AgentLane(agent.Id));
                 }
 
                 state.SheetKey = sheetKey;

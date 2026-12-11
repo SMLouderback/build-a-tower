@@ -7,6 +7,7 @@ namespace BuildATower
         Crime = 2,
         Noise = 3,
         Traffic = 4,
-        Economic = 5
+        Economic = 5,
+        Maintenance = 6
     }
 }

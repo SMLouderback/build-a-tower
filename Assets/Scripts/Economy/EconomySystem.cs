@@ -11,6 +11,11 @@ namespace BuildATower
         public const int SecurityGuardWagePerDay = 250;
         public const int ResearchWagePerDay = 350;
         public const int DoctorWagePerDay = 400;
+        public const int FirefighterWagePerDay = 280;
+        public const int DaycareWagePerDay = 180;
+        public const int MailClerkWagePerDay = 160;
+        public const int RecyclerWagePerDay = 190;
+        public const int DockhandWagePerDay = 210;
         public const string ResearchId = "service_research";
 
         const string HousekeepingId = "service_housekeeping";
@@ -417,6 +422,11 @@ namespace BuildATower
                 SecurityId => room.StaffedWorkers * SecurityGuardWagePerDay,
                 ResearchId => room.StaffedWorkers * ResearchWagePerDay,
                 ClinicId or AgentSystem.MedicalCenterId => room.StaffedWorkers * DoctorWagePerDay,
+                CrimeSystem.FireStationId => room.StaffedWorkers * FirefighterWagePerDay,
+                DaycareMarketing.DaycareId => room.StaffedWorkers * DaycareWagePerDay,
+                ParkingStalls.MailId => room.StaffedWorkers * MailClerkWagePerDay,
+                ParkingStalls.RecyclingId => room.StaffedWorkers * RecyclerWagePerDay,
+                ParkingStalls.LoadingDockId => room.StaffedWorkers * DockhandWagePerDay,
                 _ => 0
             };
         }

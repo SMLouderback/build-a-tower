@@ -52,6 +52,17 @@ namespace BuildATower
             return 0.25f + 0.75f * (pressurePercent / 100f);
         }
 
+        /// <summary>
+        /// Illness per minute on sewage floors when pressure is under 100%.
+        /// Full pressure and negative garbage input contribute nothing.
+        /// </summary>
+        public static float LowPressureIllnessPerMinute(float pressurePercent)
+        {
+            if (pressurePercent >= 100f) return 0f;
+            if (pressurePercent < 0f) pressurePercent = 0f;
+            return 0.03f * (1f - pressurePercent / 100f);
+        }
+
         public static int UpperStressGain(float pressurePercent)
         {
             if (pressurePercent >= 100f)

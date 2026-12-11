@@ -127,6 +127,14 @@ namespace BuildATower
                     if (!shaft.Serves(shaft.Car.Floor))
                         shaft.Car.Floor = InitialCarFloor(room.Type, shaft.MinFloor, shaft.MaxFloor, grid, shaft);
                 }
+
+                if (shaft.Car.State == ElevatorCarState.Moving && shaft.Car.LegTravelMinutes > 0f)
+                    PublishMotion(shaft, shaft.Car.LegTravelMinutes);
+                else
+                {
+                    shaft.Car.LegTravelMinutes = 0f;
+                    shaft.Car.ContinuousFloor = shaft.Car.Floor;
+                }
                 SyncQueues(shaft.UpQueues, shaft.MinFloor, shaft.MaxFloor);
                 SyncQueues(shaft.DownQueues, shaft.MinFloor, shaft.MaxFloor);
                 ElevatorShaftRuntime.SyncMaintenanceFromRoom(room, shaft);
@@ -565,7 +573,7 @@ namespace BuildATower
         {
             foreach (var shaft in _shafts)
             {
-                if (!shaft.MatchesColumn(x) || !shaft.Serves(floorA) || !shaft.Serves(floorB))
+                if (shaft.MatchesColumn(x) && shaft.Serves(floorA) && shaft.Serves(floorB))
                     return shaft;
             }
 
@@ -581,7 +589,10 @@ namespace BuildATower
                 {
                     case ElevatorCarState.Idle:
                         if (!TryChooseTarget(shaft, out var idleTarget))
+                        {
+                            shaft.Car.ContinuousFloor = shaft.Car.Floor;
                             return;
+                        }
 
                         if (idleTarget == shaft.Car.Floor)
                         {
@@ -592,14 +603,23 @@ namespace BuildATower
                         shaft.Car.Direction = DirectionTo(shaft.Car.Floor, idleTarget);
                         shaft.Car.State = ElevatorCarState.Moving;
                         shaft.Car.StateMinutes = 0f;
+                        shaft.Car.LegTravelMinutes = TravelMinutesForNextFloor(shaft);
+                        shaft.Car.ContinuousFloor = shaft.Car.Floor;
                         continue;
 
                     case ElevatorCarState.Moving:
-                        var travelMinutes = TravelMinutesForNextFloor(shaft);
+                        var travelMinutes = shaft.Car.LegTravelMinutes;
+                        if (travelMinutes <= 0f)
+                        {
+                            travelMinutes = TravelMinutesForNextFloor(shaft);
+                            shaft.Car.LegTravelMinutes = travelMinutes;
+                        }
+
                         var travelRemaining = travelMinutes - shaft.Car.StateMinutes;
                         if (remaining + TimeEpsilon < travelRemaining)
                         {
                             shaft.Car.StateMinutes += remaining;
+                            PublishMotion(shaft, travelMinutes);
                             return;
                         }
 
@@ -617,6 +637,12 @@ namespace BuildATower
 
                         if (ShouldStop(shaft))
                             OpenDoors(shaft);
+                        else
+                        {
+                            shaft.Car.LegTravelMinutes = TravelMinutesForNextFloor(shaft);
+                            PublishMotion(shaft, shaft.Car.LegTravelMinutes);
+                        }
+
                         break;
 
                     case ElevatorCarState.DoorsOpen:
@@ -735,11 +761,30 @@ namespace BuildATower
                     (shaft.DownQueues.TryGetValue(floor, out var down) && down.Count > 0));
         }
 
+        static void PublishMotion(ElevatorShaftRuntime shaft, float travelMinutes)
+        {
+            var car = shaft?.Car;
+            if (car == null) return;
+            if (car.State != ElevatorCarState.Moving || travelMinutes <= 0f)
+            {
+                car.ContinuousFloor = car.Floor;
+                return;
+            }
+
+            var t = CutawayPresentation.EaseInOutQuad(car.StateMinutes / travelMinutes);
+            if (t < 0f) t = 0f;
+            if (t > 1f) t = 1f;
+            var step = car.Direction == ElevatorDirection.Down ? -t : t;
+            car.ContinuousFloor = car.Floor + step;
+        }
+
         void OpenDoors(ElevatorShaftRuntime shaft)
         {
             var previous = shaft.Car.State;
             shaft.Car.State = ElevatorCarState.DoorsOpen;
             shaft.Car.StateMinutes = 0f;
+            shaft.Car.LegTravelMinutes = 0f;
+            shaft.Car.ContinuousFloor = shaft.Car.Floor;
             Alight(shaft);
 
             var boardingDirection = ChooseBoardingDirection(shaft);

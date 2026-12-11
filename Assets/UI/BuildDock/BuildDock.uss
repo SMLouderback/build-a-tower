@@ -1,0 +1,74 @@
+.dock {
+    width: 280px;
+    padding: 8px;
+    background-color: rgba(28, 24, 20, 0.92);
+    border-width: 1px;
+    border-color: rgba(196, 164, 122, 0.85);
+}
+
+.title {
+    color: rgb(236, 220, 196);
+    font-size: 14px;
+    margin-bottom: 6px;
+    -unity-font-style: bold;
+}
+
+.tabs {
+    flex-direction: row;
+    margin-bottom: 6px;
+}
+
+.tab {
+    flex-grow: 1;
+    margin-right: 4px;
+    background-color: rgba(72, 62, 48, 0.95);
+    color: rgb(236, 220, 196);
+    border-width: 0;
+}
+
+.tab-on {
+    background-color: rgb(176, 122, 62);
+    color: rgb(28, 20, 12);
+}
+
+.room-list {
+    height: 160px;
+    margin-bottom: 6px;
+}
+
+.room-button {
+    margin-bottom: 2px;
+    background-color: rgba(48, 42, 34, 0.9);
+    color: rgb(236, 220, 196);
+    border-width: 0;
+    unity-text-align: middle-left;
+}
+
+.room-button-on {
+    background-color: rgba(90, 70, 42, 0.95);
+}
+
+.compare {
+    padding: 6px;
+    background-color: rgba(18, 16, 14, 0.85);
+}
+
+.compare-title {
+    color: rgb(214, 196, 168);
+    font-size: 12px;
+    margin-bottom: 4px;
+}
+
+.badge-row {
+    flex-direction: row;
+}
+
+.badge {
+    flex-grow: 1;
+    margin-right: 4px;
+    padding: 4px;
+    background-color: rgba(62, 78, 70, 0.95);
+    color: rgb(232, 236, 220);
+    font-size: 11px;
+    white-space: normal;
+}

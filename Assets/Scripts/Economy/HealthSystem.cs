@@ -6,15 +6,31 @@ namespace BuildATower
     public sealed class HealthSystem
     {
         public const float MaxIllness = 100f;
-        public const float GuestRaisePerMinute = 0.04f;
-        public const float SickRoomRaisePerMinute = 0.15f;
+        public const float GuestRaisePerMinute = 0.02f;
+        public const float SickRoomRaisePerMinute = 0.08f;
+        /// <summary>Illness gains use the full rates at this population and above.</summary>
+        public const int FullPressurePopulation = 200;
+        /// <summary>Share of the full gain rates used when the tower is empty.</summary>
+        public const float SmallTowerGainFloor = 0.55f;
         public const float NaturalDecayPerMinute = 0.05f;
         public const float ClinicBaselinePerMinute = 0.04f;
         public const float ClinicProximityPerMinute = 0.20f;
         public const int ClinicProximityFloors = 8;
-        public const float MedicalBaselinePerMinute = 0.08f;
-        public const float MedicalProximityPerMinute = 0.35f;
-        public const int MedicalProximityFloors = 12;
+        public const float MedicalBaselinePerMinute = TowerBalance.MedicalBaselinePerMinute;
+        public const float MedicalProximityPerMinute = TowerBalance.MedicalProximityPerMinute;
+        public const int MedicalProximityFloors = TowerBalance.MedicalProximityFloors;
+        /// <summary>Each doctor after the first adds this much of the published medical rates.</summary>
+        public const float MedicalExtraDoctorScale = TowerBalance.MedicalExtraDoctorScale;
+        /// <summary>Up to 10 doctors: 1 + 0.15 * 9 = 2.35x baseline and proximity decay.</summary>
+        public const float MedicalStaffScaleCap = TowerBalance.MedicalStaffScaleCap;
+
+        /// <summary>One doctor matches the published rates. Zero doctors do not treat.</summary>
+        public static float MedicalStaffScale(int staffed)
+        {
+            if (staffed <= 0) return 0f;
+            var scale = 1f + MedicalExtraDoctorScale * (staffed - 1);
+            return scale > MedicalStaffScaleCap ? MedicalStaffScaleCap : scale;
+        }
 
         public const float QuarantineOn = 0.25f;
         public const float QuarantineOff = 0.22f;
@@ -23,7 +39,7 @@ namespace BuildATower
         public const float CondoFillThreshold = 0.20f;
 
         public const float IllnessMarkThreshold = 40f;
-        public const float IllnessMarkMinutes = 360f;
+        public const float IllnessMarkMinutes = 720f;
         public const float DoctorIllnessDrop = 18f;
         public const int DoctorMinMinutes = 24 * 60;
         public const int DoctorMaxMinutes = 48 * 60;
@@ -61,11 +77,14 @@ namespace BuildATower
             int towerFloorCount,
             IReadOnlyCollection<int> sewageFloors = null,
             float waterIllnessPerMinute = 0f,
-            IReadOnlyList<int> workingMedicalFloors = null)
+            int population = FullPressurePopulation,
+            IReadOnlyList<int> workingMedicalFloors = null,
+            IReadOnlyList<float> medicalStaffScales = null)
         {
             if (deltaGameMinutes <= 0f)
                 return;
 
+            var gain = GainScale(population);
             var decayingFloors = new List<int>(_illness.Keys);
 
             if (hotelGuestsByFloor != null)
@@ -76,7 +95,7 @@ namespace BuildATower
                         continue;
                     if (IsTrashCovered(trashCoveredByFloor, kv.Key))
                         continue;
-                    Add(kv.Key, GuestRaisePerMinute * kv.Value * deltaGameMinutes);
+                    Add(kv.Key, GuestRaisePerMinute * kv.Value * deltaGameMinutes * gain);
                 }
             }
 
@@ -86,19 +105,24 @@ namespace BuildATower
                 {
                     if (kv.Value <= 0)
                         continue;
-                    Add(kv.Key, SickRoomRaisePerMinute * kv.Value * deltaGameMinutes);
+                    Add(kv.Key, SickRoomRaisePerMinute * kv.Value * deltaGameMinutes * gain);
                 }
             }
 
             if (waterIllnessPerMinute > 0f && sewageFloors != null)
             {
-                var waterDelta = waterIllnessPerMinute * deltaGameMinutes;
+                var waterDelta = waterIllnessPerMinute * deltaGameMinutes * gain;
                 foreach (var floor in sewageFloors)
                     Add(floor, waterDelta);
             }
 
             foreach (var floor in decayingFloors)
-                Add(floor, -DecayPerFloor(floor, deltaGameMinutes, workingClinicFloors, workingMedicalFloors));
+                Add(floor, -DecayPerFloor(
+                    floor,
+                    deltaGameMinutes,
+                    workingClinicFloors,
+                    workingMedicalFloors,
+                    medicalStaffScales));
 
             _towerFloorCount = towerFloorCount;
             AverageIllness = ComputeAverage(towerFloorCount);
@@ -115,7 +139,8 @@ namespace BuildATower
             int floor,
             float deltaGameMinutes,
             IReadOnlyList<int> workingClinicFloors,
-            IReadOnlyList<int> workingMedicalFloors)
+            IReadOnlyList<int> workingMedicalFloors,
+            IReadOnlyList<float> medicalStaffScales)
         {
             var decay = NaturalDecayPerMinute * deltaGameMinutes;
             decay += CareDecayPerFloor(
@@ -124,14 +149,16 @@ namespace BuildATower
                 workingClinicFloors,
                 ClinicBaselinePerMinute,
                 ClinicProximityPerMinute,
-                ClinicProximityFloors);
+                ClinicProximityFloors,
+                null);
             decay += CareDecayPerFloor(
                 floor,
                 deltaGameMinutes,
                 workingMedicalFloors,
                 MedicalBaselinePerMinute,
                 MedicalProximityPerMinute,
-                MedicalProximityFloors);
+                MedicalProximityFloors,
+                medicalStaffScales);
 
             return decay;
         }
@@ -142,7 +169,8 @@ namespace BuildATower
             IReadOnlyList<int> careFloors,
             float baselinePerMinute,
             float proximityPerMinute,
-            int proximityFloors)
+            int proximityFloors,
+            IReadOnlyList<float> scales)
         {
             if (careFloors == null)
                 return 0f;
@@ -150,11 +178,13 @@ namespace BuildATower
             var decay = 0f;
             for (var i = 0; i < careFloors.Count; i++)
             {
-                decay += baselinePerMinute * deltaGameMinutes;
+                var scale = scales == null ? 1f : i < scales.Count ? scales[i] : 1f;
+                if (scale <= 0f) continue;
+                decay += baselinePerMinute * deltaGameMinutes * scale;
                 var distance = Math.Abs(floor - careFloors[i]);
                 if (distance > proximityFloors)
                     continue;
-                decay += proximityPerMinute * (1f - distance / (float)proximityFloors) * deltaGameMinutes;
+                decay += proximityPerMinute * (1f - distance / (float)proximityFloors) * deltaGameMinutes * scale;
             }
 
             return decay;
@@ -311,13 +341,38 @@ namespace BuildATower
             return room.Type.category is RoomCategory.Hotel or RoomCategory.Office or RoomCategory.Condo;
         }
 
-        public static float FillMultiplier(float sickShare, float threshold)
+        /// <summary>1 at an empty tower, 0 once population reaches <see cref="FullPressurePopulation"/>.</summary>
+        public static float PopulationRelief(int population)
         {
-            if (sickShare < threshold)
+            if (population >= FullPressurePopulation)
+                return 0f;
+            if (population <= 0)
+                return 1f;
+            return 1f - population / (float)FullPressurePopulation;
+        }
+
+        /// <summary>Scales illness gains. Empty towers use <see cref="SmallTowerGainFloor"/>; 200 people and up use the full rate.</summary>
+        public static float GainScale(int population) =>
+            SmallTowerGainFloor + (1f - SmallTowerGainFloor) * (1f - PopulationRelief(population));
+
+        public static float QuarantineOnFor(int population) =>
+            QuarantineOn + 0.25f * PopulationRelief(population);
+
+        public static float QuarantineOffFor(int population) =>
+            QuarantineOnFor(population) - (QuarantineOn - QuarantineOff);
+
+        public static float FillMultiplier(float sickShare, float threshold, int population = FullPressurePopulation)
+        {
+            var relief = PopulationRelief(population);
+            var start = threshold + 0.15f * relief;
+            var zeroAt = 0.25f + 0.25f * relief;
+            if (sickShare < start)
                 return 1f;
 
-            var span = 0.25f - threshold;
-            var t = (sickShare - threshold) / span;
+            var span = zeroAt - start;
+            if (span <= 0.0001f)
+                return 0f;
+            var t = (sickShare - start) / span;
             if (t < 0f)
                 t = 0f;
             else if (t > 1f)
@@ -325,16 +380,16 @@ namespace BuildATower
             return 0.85f * (1f - t);
         }
 
-        public static bool EvaluateQuarantine(bool currentlyOn, float sickShare)
+        public static bool EvaluateQuarantine(bool currentlyOn, float sickShare, int population = FullPressurePopulation)
         {
             if (currentlyOn)
             {
-                if (sickShare <= QuarantineOff)
+                if (sickShare <= QuarantineOffFor(population))
                     return false;
                 return true;
             }
 
-            return sickShare >= QuarantineOn;
+            return sickShare >= QuarantineOnFor(population);
         }
 
         public HealthSnapshotV1 CaptureSnapshot()

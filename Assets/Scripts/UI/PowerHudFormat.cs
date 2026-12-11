@@ -17,7 +17,7 @@ namespace BuildATower
         public static string FormatRoomCost(int cost) => $"Power {cost}";
 
         public static string FormatPlant(int level, int output) =>
-            $"Power plant {LevelLabel(level)} · {output}";
+            $"Breaker {LevelLabel(level)} · {output}";
 
         public static string FormatPump(int level, int supply) =>
             $"Pump {LevelLabel(level)} · {supply}";
@@ -27,6 +27,21 @@ namespace BuildATower
 
         public static string FormatUpgrade(int nextLevel, int days, int fee) =>
             $"Upgrade to {LevelLabel(nextLevel)} · {days} days · ${fee:N0}";
+
+        public static string FormatUpgradeProgress(int nextLevel, float minutesRemaining)
+        {
+            var minutes = Mathf.Max(0f, minutesRemaining);
+            if (minutes >= 1440f)
+            {
+                var days = Mathf.CeilToInt(minutes / 1440f);
+                var dayWord = days == 1 ? "day" : "days";
+                return $"Upgrading to {LevelLabel(nextLevel)} · {days} {dayWord} left";
+            }
+
+            var hours = Mathf.Max(1, Mathf.CeilToInt(minutes / 60f));
+            var hourWord = hours == 1 ? "hour" : "hours";
+            return $"Upgrading to {LevelLabel(nextLevel)} · {hours} {hourWord} left";
+        }
 
         static string LevelLabel(int level)
         {

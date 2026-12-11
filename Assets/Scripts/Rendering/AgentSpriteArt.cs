@@ -50,7 +50,7 @@ namespace BuildATower
             if (!TryRoleSlug(role, out var roleSlug))
                 return null;
 
-            if (role is AgentRole.Maid or AgentRole.Handyman or AgentRole.Security)
+            if (role is AgentRole.Maid or AgentRole.Handyman or AgentRole.Security or AgentRole.Doctor)
                 return $"{roleSlug}_{genderSlug}_uniform";
 
             var tier = DressTierSlug(DressTierFromWealth(wealth));
@@ -146,6 +146,7 @@ namespace BuildATower
                 AgentRole.Maid => "maid",
                 AgentRole.Handyman => "handyman",
                 AgentRole.Security => "security",
+                AgentRole.Doctor => "doctor",
                 _ => null
             };
             return slug != null;

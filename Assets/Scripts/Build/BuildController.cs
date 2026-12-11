@@ -263,14 +263,15 @@ namespace BuildATower
         }
 
         /// <summary>
-        /// Housekeeping, Maintenance, Security, Research, and medical services start with one hired worker on place.
+        /// Staffed services start with a crew on place. Fire stations start with two
+        /// firefighters so the crime cap is reachable without an extra click.
         /// </summary>
         public static void ApplyAutoHireOnPlace(RoomInstance room)
         {
             if (room?.Type == null) return;
-            if (room.Type.id is "service_housekeeping" or "service_maintenance" or "service_security"
-                or "service_research" or AgentSystem.ClinicId or AgentSystem.MedicalCenterId)
-                room.SetStaffedWorkers(1);
+            var count = room.Type.id == CrimeSystem.FireStationId ? 2 : IsStaffedServiceRoom(room.Type) ? 1 : 0;
+            if (count > 0)
+                room.SetStaffedWorkers(count);
         }
 
         public void SetRoomType(RoomTypeSO type)
@@ -443,7 +444,11 @@ namespace BuildATower
                 $"Size {room.Size.x}×{room.Size.y}  Floors {floors}\n" +
                 $"Condition {room.Condition}  {flags}";
             if (IsStaffedServiceRoom(room.Type))
-                summary += $"\nStaff {room.StaffedWorkers}/4";
+            {
+                summary += $"\n{HealthHudFormat.StaffLabel(room.Type.id, room.StaffedWorkers)}";
+                if (room.StaffedWorkers <= 0 || room.IsBroken || !room.Powered)
+                    summary += "\nCoverage: off until it is staffed, powered, and intact.";
+            }
             if (room.Type.id == "service_security")
                 summary += $"\nGuards on patrol: {CountSecurityAgentsForHome(room)}";
             if (room.Type.id == EconomySystem.ResearchId)
@@ -480,7 +485,9 @@ namespace BuildATower
 
         public static bool IsStaffedServiceRoom(RoomTypeSO type) =>
             type != null && type.id is "service_housekeeping" or "service_maintenance" or "service_security"
-                or "service_research" or AgentSystem.ClinicId or AgentSystem.MedicalCenterId;
+                or "service_research" or AgentSystem.ClinicId or AgentSystem.MedicalCenterId
+                or CrimeSystem.FireStationId or DaycareMarketing.DaycareId
+                or ParkingStalls.MailId or ParkingStalls.RecyclingId or ParkingStalls.LoadingDockId;
 
         public string GetElevatorStatusText()
         {

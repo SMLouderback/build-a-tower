@@ -36,5 +36,14 @@ namespace BuildATower
 
         /// <summary>Elapsed minutes in the current <see cref="State"/> (tests and tick logic).</summary>
         public float StateMinutes;
+
+        /// <summary>
+        /// Sim-owned floor, including the fraction of the current move.
+        /// Renderers read this. They do not keep a second travel clock.
+        /// </summary>
+        public float ContinuousFloor;
+
+        /// <summary>Game minutes for the leg that started at <see cref="Floor"/>.</summary>
+        public float LegTravelMinutes;
     }
 }
