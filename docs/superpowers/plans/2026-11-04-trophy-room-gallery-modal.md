@@ -391,7 +391,7 @@ git commit --only Assets/Scripts/UI/TowerHudController.cs Assets/Scripts/UI/Trop
 
 **Files:** none required unless fixes
 
-- [ ] **Step 1: Run EditMode filter**
+- [x] **Step 1: Run EditMode filter**
 
 `TrophyRoom|TrophyRoomOpenPolicy|TrophyRoomGallery|RewardTutorial|RewardBook`
 
@@ -404,7 +404,7 @@ Expected: all PASS.
 3. Info **View trophies** opens modal.  
 4. Metal upgrade still bursts from room anchors.
 
-- [ ] **Step 3: Commit any fixes**; stop when green.
+- [x] **Step 3: Commit any fixes**; stop when green.
 
 ---
 
