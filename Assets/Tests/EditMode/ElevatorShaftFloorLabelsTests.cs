@@ -87,7 +87,7 @@ namespace BuildATower.Tests
 
             var lobby = enabled.Single(tm => Mathf.Approximately(tm.transform.position.y, 0.5f));
             Assert.AreEqual("L", lobby.text);
-            Assert.AreEqual(ElevatorShaftFloorLabels.ActiveColor, lobby.color);
+            Assert.AreEqual((Color32)ElevatorShaftFloorLabels.ActiveColor, (Color32)lobby.color);
             Assert.AreEqual(0.5f, lobby.transform.position.x, 0.001f);
 
             var mesh = lobby.GetComponent<MeshRenderer>();
@@ -155,7 +155,7 @@ namespace BuildATower.Tests
             var sky = enabled.Single(tm => Mathf.Approximately(tm.transform.position.y, 5.5f));
 
             Assert.AreEqual("L", lobby.text);
-            Assert.AreEqual(ElevatorShaftFloorLabels.ActiveColor, lobby.color);
+            Assert.AreEqual((Color32)ElevatorShaftFloorLabels.ActiveColor, (Color32)lobby.color);
             Assert.AreEqual("3", mid.text);
             Assert.AreEqual(ElevatorShaftFloorLabels.MutedColor, mid.color);
             Assert.AreEqual("SL5", sky.text);

@@ -19,11 +19,12 @@ namespace BuildATower.Tests
             return so;
         }
 
-        static RoomTypeSO Shop(int pay)
+        static RoomTypeSO Shop(int width = 8)
         {
             var so = ScriptableObject.CreateInstance<RoomTypeSO>();
+            so.category = RoomCategory.Commercial;
             so.incomeModel = IncomeModel.TrafficVariable;
-            so.baseIncome = pay;
+            so.size = new Vector2Int(width, 1);
             return so;
         }
 
@@ -214,29 +215,35 @@ namespace BuildATower.Tests
         [Test]
         public void CanAfford_uses_soft_gate_not_full_list_price()
         {
-            var restaurant = Shop(120);
-            // Gate = min(120, max(25, 60)) = 60
-            Assert.IsTrue(AgentWealth.CanAfford(120, restaurant));
-            Assert.IsTrue(AgentWealth.CanAfford(60, restaurant));
-            Assert.IsFalse(AgentWealth.CanAfford(59, restaurant));
-            Assert.IsFalse(AgentWealth.CanAfford(30, restaurant));
+            var restaurant = Shop(10);
+            var price = ShopVisitRules.PayPerVisit(restaurant);
+            Assert.Greater(price, 0);
+            var gate = System.Math.Min(price, System.Math.Max(25, price / 2));
+            Assert.IsTrue(AgentWealth.CanAfford(price, restaurant));
+            Assert.IsTrue(AgentWealth.CanAfford(gate, restaurant));
+            if (gate > 1)
+                Assert.IsFalse(AgentWealth.CanAfford(gate - 1, restaurant));
+            Assert.IsFalse(AgentWealth.CanAfford(0, restaurant));
         }
 
         [Test]
         public void RollSpend_is_between_one_and_min_price_remaining()
         {
-            var retail = Shop(80);
+            var retail = Shop(8);
+            var price = ShopVisitRules.PayPerVisit(retail);
+            Assert.Greater(price, 1);
+            var half = System.Math.Max(1, price / 2);
             var rng = new System.Random(99);
             for (var i = 0; i < 30; i++)
             {
-                var spent = AgentWealth.RollSpend(50, retail, rng);
-                Assert.That(spent, Is.InRange(1, 50));
+                var spent = AgentWealth.RollSpend(half, retail, rng);
+                Assert.That(spent, Is.InRange(1, half));
             }
 
             for (var i = 0; i < 30; i++)
             {
-                var spent = AgentWealth.RollSpend(200, retail, rng);
-                Assert.That(spent, Is.InRange(1, 80));
+                var spent = AgentWealth.RollSpend(price + 100, retail, rng);
+                Assert.That(spent, Is.InRange(1, price));
             }
         }
 
