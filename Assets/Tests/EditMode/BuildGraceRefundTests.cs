@@ -99,7 +99,7 @@ namespace BuildATower.Tests
             var economy = new EconomySystem();
             var wallet = new FundsWallet(0);
             Assert.IsTrue(economy.TrySellCondo(room, wallet));
-            Assert.AreEqual(108, room.LifetimeIncome); // street Mid fit
+            Assert.AreEqual(6998, room.LifetimeIncome); // street Mid fit (108 * CondoSaleToRent)
         }
 
         [Test]

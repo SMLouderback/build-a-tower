@@ -56,9 +56,11 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(2, 1), out var lowerShaft));
             TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(lowerShaft, 1, 30, out _));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(6, 30), out var upperShaft));
             TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(upperShaft, 30, 45, out _));
+            TestPower.Energize(grid);
 
             var stairs = new StairsPathfinder();
             var elevators = new ElevatorSystem();

@@ -654,6 +654,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(types.Elevator, new Vector2Int(14, 1), out var shaft));
             TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(shaft, 1, 4, out _));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryPlace(types.Office, new Vector2Int(10, 1), out _));
             Assert.IsTrue(grid.TryPlace(types.Parking, new Vector2Int(4, -1), out _));
             Assert.IsTrue(grid.TryPlace(types.Ramp, new Vector2Int(0, -1), out _));

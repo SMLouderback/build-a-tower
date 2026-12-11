@@ -86,6 +86,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out var elevator));
             TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(elevator, 0, 2, out _));
+            TestPower.Energize(grid);
 
             var system = new ElevatorSystem();
             system.SyncFromGrid(grid);
@@ -119,6 +120,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out var elevator));
             TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(elevator, 0, 2, out _));
+            TestPower.Energize(grid);
 
             var system = new ElevatorSystem();
             system.SyncFromGrid(grid);

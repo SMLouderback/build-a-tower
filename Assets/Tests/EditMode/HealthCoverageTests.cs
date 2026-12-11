@@ -138,8 +138,12 @@ namespace BuildATower.Tests
 
         static List<RoomInstance> Combine(params RoomInstance[] rooms) => new(rooms);
 
-        static RoomInstance Room(int id, RoomTypeSO type, Vector2Int origin, Vector2Int size) =>
-            new(id, type, origin, size);
+        static RoomInstance Room(int id, RoomTypeSO type, Vector2Int origin, Vector2Int size)
+        {
+            var r = new RoomInstance(id, type, origin, size);
+            r.Powered = true;
+            return r;
+        }
 
         static RoomTypeSO TrashType()
         {

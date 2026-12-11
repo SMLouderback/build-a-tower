@@ -74,6 +74,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(ExpressElevator(), new Vector2Int(2, 1), out var shaft));
             TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(shaft, 1, 45, out _));
+            TestPower.Energize(grid);
 
             var elevators = new ElevatorSystem();
             elevators.SyncFromGrid(grid);
@@ -96,9 +97,11 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(ExpressElevator(), new Vector2Int(0, 1), out var expressRoom));
             TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(expressRoom, 1, 16, out _));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryPlace(NormalElevator(), new Vector2Int(6, 1), out var localRoom));
             TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(localRoom, 1, 16, out _));
+            TestPower.Energize(grid);
 
             var elevators = new ElevatorSystem();
             elevators.SyncFromGrid(grid);
@@ -116,6 +119,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(onlyGrid.TryPlace(NormalElevator(), new Vector2Int(6, 1), out var onlyRoom));
             TestPower.Energize(onlyGrid);
             Assert.IsTrue(onlyGrid.TryExtendElevator(onlyRoom, 1, 16, out _));
+            TestPower.Energize(onlyGrid);
             alone.SyncFromGrid(onlyGrid);
             Assert.AreEqual(onlyRoom.InstanceId, alone.FindShaftAt(onlyRoom.Origin.x, 16, 0).RoomInstanceId);
         }
@@ -132,6 +136,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(ExpressElevator(), new Vector2Int(2, 1), out var expressRoom));
             TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(expressRoom, 1, 45, out _));
+            TestPower.Energize(grid);
 
             var stairs = new StairsPathfinder();
             var elevators = new ElevatorSystem();
@@ -156,9 +161,11 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(NormalElevator(), new Vector2Int(3, 1), out var normalRoom));
             TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(normalRoom, 1, 12, out _));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryPlace(ServiceElevator(), new Vector2Int(7, 1), out var serviceRoom));
             TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(serviceRoom, 1, 12, out _));
+            TestPower.Energize(grid);
 
             var stairs = new StairsPathfinder();
             var elevators = new ElevatorSystem();
@@ -190,6 +197,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(ExpressElevator(), new Vector2Int(2, 1), out var shaft));
             TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(shaft, 1, 20, out _));
+            TestPower.Energize(grid);
 
             Assert.IsTrue(grid.TryGetRoomAt(new Vector2Int(2, 20), out var atTop));
             Assert.IsTrue(atTop.Type.isElevatorShaft);
@@ -213,6 +221,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(service, new Vector2Int(4, -4), out var shaft));
             TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(shaft, -5, -1, out _));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryGetRoomAt(new Vector2Int(4, -5), out var updated));
             Assert.AreEqual(-5, updated.Origin.y);
             Assert.AreEqual(-1, updated.Origin.y + updated.Size.y - 1);
