@@ -49,12 +49,15 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 10, 0, out _);
+            TestPower.Energize(grid);
             BuildSupportBand(grid, 0, 10, 45);
             Assert.IsTrue(grid.TryPlaceSkyLobby(SkyLobby(), 0, 10, 30, out _));
 
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(2, 1), out var lowerShaft));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(lowerShaft, 1, 30, out _));
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(6, 30), out var upperShaft));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(upperShaft, 30, 45, out _));
 
             var stairs = new StairsPathfinder();

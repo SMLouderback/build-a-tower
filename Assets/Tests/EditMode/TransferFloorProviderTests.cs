@@ -14,6 +14,7 @@ namespace BuildATower.Tests
             var lobby = ScriptableObject.CreateInstance<RoomTypeSO>();
             lobby.isLobby = true;
             grid.TryPlaceLobby(lobby, 0, 5, 0, out _);
+            TestPower.Energize(grid);
 
             for (var y = 1; y <= 44; y++)
             for (var x = 0; x <= 5; x++)

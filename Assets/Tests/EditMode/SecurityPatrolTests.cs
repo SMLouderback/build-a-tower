@@ -236,18 +236,22 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 24, 0, out _));
+            TestPower.Energize(grid);
             // Stacked stairs: floors 0–1, 1–2, 2–3 (one-floor overlap).
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(12, 0), out _));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(12, 1), out _));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(12, 2), out _));
+            TestPower.Energize(grid);
             // Left of stairs: stacked hotels — floor 2 is the idle high-crime target.
             Assert.IsTrue(grid.TryPlace(Hotel(), new Vector2Int(3, 1), out _));
             Assert.IsTrue(grid.TryPlace(Hotel(), new Vector2Int(3, 2), out hotel));
+            TestPower.Energize(grid);
             // Right of stairs: security on 1; shop stacked so busy floor is 3 (≠ hotel).
             Assert.IsTrue(grid.TryPlace(SecurityPost(), new Vector2Int(14, 1), out security));
             Assert.IsTrue(grid.TryPlace(Shop(), new Vector2Int(16, 1), out _));
             Assert.IsTrue(grid.TryPlace(Shop(), new Vector2Int(16, 2), out _));
             Assert.IsTrue(grid.TryPlace(Shop(), new Vector2Int(16, 3), out shop));
+            TestPower.Energize(grid);
             return grid;
         }
 
@@ -261,6 +265,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 24, 0, out _));
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(12, 0), out var shaft));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(shaft, 0, 3, out _));
             // Stacked hotel column for support; top floor is the initial patrol target.
             Assert.IsTrue(grid.TryPlace(Hotel(), new Vector2Int(3, 1), out _));
@@ -269,6 +274,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(SecurityPost(), new Vector2Int(13, 1), out security));
             Assert.IsTrue(grid.TryPlace(Shop(), new Vector2Int(15, 1), out _));
             Assert.IsTrue(grid.TryPlace(Shop(), new Vector2Int(15, 2), out decoy));
+            TestPower.Energize(grid);
 
             elevators = new ElevatorSystem();
             var router = new TransitRouter(new StairsPathfinder(), elevators);

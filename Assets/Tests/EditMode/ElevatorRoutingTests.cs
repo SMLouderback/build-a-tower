@@ -61,8 +61,10 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _);
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out var a));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(a, 0, 4, out _));
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(5, 0), out var b));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(b, 0, 4, out _));
 
             var system = new ElevatorSystem();
@@ -79,16 +81,20 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _);
+            TestPower.Energize(grid);
             for (var floor = 1; floor <= 4; floor++)
             {
                 var office = Office();
                 office.maxOccupants = floor == 4 ? 1 : 0;
                 Assert.IsTrue(grid.TryPlace(office, new Vector2Int(0, floor), out _));
+                TestPower.Energize(grid);
             }
 
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out var a));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(a, 0, 4, out _));
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(5, 0), out var b));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(b, 0, 4, out _));
 
             elevators = new ElevatorSystem();
@@ -111,16 +117,20 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _);
+            TestPower.Energize(grid);
             for (var floor = 1; floor <= 4; floor++)
             {
                 var office = Office();
                 office.maxOccupants = floor == 4 ? 1 : 0;
                 Assert.IsTrue(grid.TryPlace(office, new Vector2Int(0, floor), out _));
+                TestPower.Energize(grid);
             }
 
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out var a));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(a, 0, 4, out _));
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(20, 0), out var b));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(b, 0, 4, out _));
 
             elevators = new ElevatorSystem();
@@ -308,6 +318,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(Office(), new Vector2Int(0, 1), out _));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(0, 0), out _));
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(5, 0), out var elevator));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(elevator, 0, 2, out _));
 
             var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
@@ -329,13 +340,16 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _);
+            TestPower.Energize(grid);
             for (var floor = 1; floor <= 11; floor++)
                 Assert.IsTrue(grid.TryPlace(Office(), new Vector2Int(0, floor), out _));
 
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out var elevator));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(elevator, 0, 10, out _));
             // 2×2 stairs beside the shaft: floors 10–11 at x=1..2 (no elevator overlap).
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(1, 10), out _));
+            TestPower.Energize(grid);
 
             elevators = new ElevatorSystem();
             elevators.SyncFromGrid(grid);
@@ -391,16 +405,19 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _);
+            TestPower.Energize(grid);
             for (var floor = 1; floor <= 4; floor++)
                 Assert.IsTrue(grid.TryPlace(Office(), new Vector2Int(0, floor), out _));
 
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out var elevator));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(elevator, 0, 4, out _));
             // Continuous stairs 0–4 beside offices (x=8..9), empty elevator queues.
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(8, 0), out _));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(8, 1), out _));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(8, 2), out _));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(8, 3), out _));
+            TestPower.Energize(grid);
 
             var elevators = new ElevatorSystem();
             elevators.SyncFromGrid(grid);

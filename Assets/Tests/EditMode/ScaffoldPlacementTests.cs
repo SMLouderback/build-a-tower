@@ -12,6 +12,7 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _);
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.CanPlaceScaffold(new Vector2Int(0, 1)));
             Assert.IsTrue(grid.TryPlaceScaffold(new Vector2Int(0, 1), out var stud));
             Assert.IsTrue(stud.Type.isScaffolding);
@@ -24,6 +25,7 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _);
+            TestPower.Energize(grid);
             Assert.IsFalse(grid.CanPlaceScaffold(new Vector2Int(0, 0)));
             Assert.IsFalse(grid.CanPlaceScaffold(new Vector2Int(0, 2)));
         }
@@ -34,6 +36,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _);
             Assert.IsTrue(grid.TryPlace(Office(), new Vector2Int(0, 1), out _));
+            TestPower.Energize(grid);
             Assert.IsFalse(grid.CanPlaceScaffold(new Vector2Int(0, 1)));
         }
 
@@ -43,6 +46,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _);
             Assert.IsTrue(grid.TryPlace(Office(), new Vector2Int(0, 1), out _));
+            TestPower.Energize(grid);
             Assert.IsFalse(grid.CanPlace(Office(), new Vector2Int(10, 2)));
             Assert.IsTrue(grid.TryPlaceScaffold(new Vector2Int(10, 1), out _));
             Assert.IsTrue(grid.CanPlace(Office(), new Vector2Int(10, 2)));
@@ -54,10 +58,12 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _);
             Assert.IsTrue(grid.TryPlace(OfficeNarrow(), new Vector2Int(0, 1), out var left));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryPlaceScaffold(new Vector2Int(3, 1), out _));
             Assert.IsTrue(grid.TryPlaceScaffold(new Vector2Int(4, 1), out _));
             Assert.IsTrue(grid.TryPlace(OfficeNarrow(), new Vector2Int(5, 1), out var right));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, 0), out _));
+            TestPower.Energize(grid);
 
             var pf = new StairsPathfinder();
             pf.Rebuild(grid);
@@ -70,8 +76,10 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _);
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryPlaceScaffold(new Vector2Int(0, 1), out _));
             Assert.IsTrue(grid.TryPlace(Office(), new Vector2Int(0, 2), out _));
+            TestPower.Energize(grid);
             Assert.IsFalse(grid.TryDemolishAt(new Vector2Int(0, 1), out _));
             Assert.IsTrue(grid.TryGetRoomAt(new Vector2Int(0, 1), out var still));
             Assert.IsTrue(still.Type.isScaffolding);
@@ -82,6 +90,7 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _);
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryPlaceScaffold(new Vector2Int(0, 1), out _));
             Assert.IsTrue(grid.TryDemolishAt(new Vector2Int(0, 1), out var removed));
             Assert.IsTrue(removed.Type.isScaffolding);
@@ -93,6 +102,7 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _);
+            TestPower.Energize(grid);
             var wallet = new FundsWallet(2_000);
             Assert.IsTrue(grid.CanPlaceScaffold(new Vector2Int(0, 1)));
             Assert.IsTrue(wallet.TrySpend(TowerGrid.ScaffoldBuildCost));

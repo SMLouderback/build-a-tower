@@ -66,6 +66,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _);
             Assert.IsTrue(grid.TryPlace(Office(baseIncome: 3000), new Vector2Int(0, 1), out var office));
+            TestPower.Energize(grid);
             var agents = new List<Agent> { new Agent(1, AgentRole.OfficeWorker, office, office.Origin) };
             var wallet = new FundsWallet(100_000);
             var economy = new EconomySystem();
@@ -89,6 +90,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _);
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out var elevator));
+            TestPower.Energize(grid);
             var wallet = new FundsWallet(50_000);
             var economy = new EconomySystem();
 
@@ -127,6 +129,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _);
             Assert.IsTrue(grid.TryPlace(Office(baseIncome: 3000), new Vector2Int(0, 1), out var office));
+            TestPower.Energize(grid);
             office.PriceTier = PricePricing.TierHigh;
             var agents = new List<Agent> { new Agent(1, AgentRole.OfficeWorker, office, office.Origin) };
             var wallet = new FundsWallet(100_000);
@@ -178,6 +181,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _);
             Assert.IsTrue(grid.TryPlace(FastFoodShop(baseIncome: 50), new Vector2Int(0, 1), out var shop));
+            TestPower.Energize(grid);
             var wallet = new FundsWallet(100_000);
             var economy = new EconomySystem();
 
@@ -197,6 +201,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _);
             Assert.IsTrue(grid.TryPlace(FastFoodShop(baseIncome: 50), new Vector2Int(0, 1), out var shop));
+            TestPower.Energize(grid);
             shop.RecordShopSpend(100);
             shop.Condition = 0;
             var wallet = new FundsWallet(100_000);
@@ -217,6 +222,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _);
             Assert.IsTrue(grid.TryPlace(FastFoodShop(baseIncome: 40), new Vector2Int(0, 1), out var shop));
+            TestPower.Energize(grid);
             shop.RecordVisit();
             shop.RecordShopSpend(30);
             shop.RecordVisit();
@@ -254,6 +260,7 @@ namespace BuildATower.Tests
                 var grid = new TowerGrid();
                 grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _);
                 Assert.IsTrue(grid.TryPlace(FastFoodShop(baseIncome: 40), new Vector2Int(0, 1), out var shop));
+                TestPower.Energize(grid);
                 shop.RecordShopSpend(101);
                 var wallet = new FundsWallet(100_000);
 
@@ -276,6 +283,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _);
             Assert.IsTrue(grid.TryPlace(Office(baseIncome: 3000), new Vector2Int(0, 1), out var office));
+            TestPower.Energize(grid);
             office.PriceTier = PricePricing.TierMax;
             var agents = new List<Agent> { new Agent(1, AgentRole.OfficeWorker, office, office.Origin) };
             var wallet = new FundsWallet(100_000);
@@ -442,6 +450,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 8, 0, out var lobby);
             Assert.IsTrue(grid.TryPlace(Office(baseIncome: 3000), new Vector2Int(0, 1), out var office));
+            TestPower.Energize(grid);
             Assert.AreEqual(100, office.Condition);
             Assert.AreEqual(100, lobby.Condition);
 
@@ -457,6 +466,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _);
             Assert.IsTrue(grid.TryPlace(Office(baseIncome: 3000), new Vector2Int(0, 1), out var office));
+            TestPower.Energize(grid);
             office.Condition = 39;
             var agents = new List<Agent> { new Agent(1, AgentRole.OfficeWorker, office, office.Origin) };
             var wallet = new FundsWallet(100_000);
@@ -481,6 +491,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _);
             Assert.IsTrue(grid.TryPlace(FastFoodShop(baseIncome: 40), new Vector2Int(0, 1), out var shop));
+            TestPower.Energize(grid);
             shop.RecordVisit();
             shop.RecordShopSpend(80);
             shop.Condition = 20;
@@ -505,6 +516,7 @@ namespace BuildATower.Tests
             grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _);
             Assert.IsTrue(grid.TryPlace(Housekeeping(), new Vector2Int(0, 1), out var hk));
             Assert.IsTrue(grid.TryPlace(Maintenance(), new Vector2Int(1, 1), out var maint));
+            TestPower.Energize(grid);
             hk.SetStaffedWorkers(2);
             maint.SetStaffedWorkers(1);
             var wallet = new FundsWallet(100_000);
@@ -527,11 +539,13 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _);
+            TestPower.Energize(grid);
             var security = ScriptableObject.CreateInstance<RoomTypeSO>();
             security.id = "service_security";
             security.size = new Vector2Int(2, 1);
             security.allowAboveGround = true;
             Assert.IsTrue(grid.TryPlace(security, new Vector2Int(0, 1), out var room));
+            TestPower.Energize(grid);
             room.SetStaffedWorkers(2);
             var wallet = new FundsWallet(50_000);
             var economy = new EconomySystem();
@@ -547,6 +561,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _);
             Assert.IsTrue(grid.TryPlace(Office(baseIncome: 3000), new Vector2Int(0, 1), out var office));
+            TestPower.Energize(grid);
             var agents = new List<Agent> { new Agent(1, AgentRole.OfficeWorker, office, office.Origin) };
             var wallet = new FundsWallet(100_000);
             var economy = new EconomySystem();
@@ -602,6 +617,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _);
             Assert.IsTrue(grid.TryPlace(ResearchLab(), new Vector2Int(0, 1), out var lab));
+            TestPower.Energize(grid);
             lab.SetStaffedWorkers(2);
             var wallet = new FundsWallet(50_000);
             var economy = new EconomySystem();
@@ -622,6 +638,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _);
             Assert.IsTrue(grid.TryPlace(ResearchLab(), new Vector2Int(0, 1), out var lab));
+            TestPower.Energize(grid);
             lab.SetStaffedWorkers(1);
             var research = new ResearchSystem();
             Assert.IsTrue(research.TryStart(ResearchBranch.Marketing, 1));
@@ -644,6 +661,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _);
             Assert.IsTrue(grid.TryPlace(ResearchLab(), new Vector2Int(0, 1), out var lab));
+            TestPower.Energize(grid);
             lab.SetStaffedWorkers(1);
             var research = new ResearchSystem();
             Assert.IsTrue(research.TryStart(ResearchBranch.Elevator, 1));
@@ -666,6 +684,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _);
             Assert.IsTrue(grid.TryPlace(ResearchLab(), new Vector2Int(0, 1), out var lab));
+            TestPower.Energize(grid);
             lab.SetStaffedWorkers(0);
 
             var researchRecession = new ResearchSystem();
@@ -701,6 +720,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _);
             Assert.IsTrue(grid.TryPlace(ResearchLab(), new Vector2Int(0, 1), out var lab));
+            TestPower.Energize(grid);
             lab.SetStaffedWorkers(1);
             var research = new ResearchSystem();
             Assert.IsTrue(research.TryStart(ResearchBranch.Housekeeping, 1));
@@ -723,6 +743,7 @@ namespace BuildATower.Tests
             grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _);
             Assert.IsTrue(grid.TryPlace(ResearchLab(), new Vector2Int(0, 1), out var labA));
             Assert.IsTrue(grid.TryPlace(ResearchLab(), new Vector2Int(3, 1), out var labB));
+            TestPower.Energize(grid);
             labA.SetStaffedWorkers(2);
             labB.SetStaffedWorkers(3);
             labB.Condition = 0;
@@ -738,6 +759,7 @@ namespace BuildATower.Tests
             grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _);
             Assert.IsTrue(grid.TryPlace(FastFoodShop(), new Vector2Int(0, 1), out var a));
             Assert.IsTrue(grid.TryPlace(FastFoodShop(), new Vector2Int(10, 1), out var b));
+            TestPower.Energize(grid);
             for (var i = 0; i < 5; i++) a.RecordVisit();
             for (var i = 0; i < 3; i++) b.RecordVisit();
 

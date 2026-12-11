@@ -295,9 +295,11 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(Office(), new Vector2Int(0, 1), out _));
             Assert.IsTrue(grid.TryPlace(Restaurant(), new Vector2Int(9, 1), out var restaurant));
+            TestPower.Energize(grid);
             restaurant.Type.requiredStars = 5;
             Assert.IsTrue(grid.TryPlace(Retail(), new Vector2Int(10, 1), out var retail));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(0, 0), out _));
+            TestPower.Energize(grid);
 
             var demand = new ShopDemandSystem();
             demand.BeginDay(new List<Agent>(), stars: 0, climateMultiplier: 1f);
@@ -341,6 +343,7 @@ namespace BuildATower.Tests
                 new Vector2Int(10, 1),
                 out var nativeTier));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(0, 0), out _));
+            TestPower.Energize(grid);
 
             var demandAgents = Enumerable.Range(0, 20)
                 .Select(i => new Agent(i, AgentRole.OfficeWorker, null, Vector2Int.zero)
@@ -383,6 +386,7 @@ namespace BuildATower.Tests
             retailType.requiredStars = 1;
             Assert.IsTrue(grid.TryPlace(retailType, new Vector2Int(10, 1), out var retail));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(0, 0), out _));
+            TestPower.Energize(grid);
 
             var demandAgents = Enumerable.Range(0, 20)
                 .Select(i => new Agent(i, AgentRole.OfficeWorker, null, Vector2Int.zero)
@@ -432,6 +436,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(Condo(), new Vector2Int(0, 1), out var condo));
+            TestPower.Energize(grid);
             condo.CondoSold = true;
 
             var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
@@ -457,6 +462,7 @@ namespace BuildATower.Tests
             var gridWithoutOffice = new TowerGrid();
             Assert.IsTrue(gridWithoutOffice.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(gridWithoutOffice.TryPlace(FastFood(), new Vector2Int(9, 1), out _));
+            TestPower.Energize(gridWithoutOffice);
 
             agents.SyncHomes(gridWithoutOffice);
 
@@ -470,6 +476,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(FastFood(), new Vector2Int(9, 1), out var shop));
+            TestPower.Energize(grid);
 
             shop.TryOccupyVisitorSlot();
             shop.TryOccupyVisitorSlot();
@@ -490,6 +497,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(FastFood(), new Vector2Int(9, 1), out var shop));
+            TestPower.Energize(grid);
 
             // Two visits spent 25 + 40; list price is $40 so visits×price would be 80.
             shop.RecordVisit();
@@ -537,12 +545,15 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
+            TestPower.Energize(grid);
             // Floor plate so shops at x=9/10 are reachable from stairs (same as office setups).
             Assert.IsTrue(grid.TryPlace(Office(), new Vector2Int(0, 1), out _));
+            TestPower.Energize(grid);
             // Fast Food (4) + Restaurant (6) = 10 slots so the street cap (8) is the binding limit.
             Assert.IsTrue(grid.TryPlace(FastFood(), new Vector2Int(9, 1), out var fast));
             Assert.IsTrue(grid.TryPlace(Restaurant(), new Vector2Int(10, 1), out var restaurant));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(0, 0), out _));
+            TestPower.Energize(grid);
 
             var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
             router.Rebuild(grid);
@@ -564,6 +575,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(Office(), new Vector2Int(0, 1), out _));
             Assert.IsTrue(grid.TryPlace(FastFood(), new Vector2Int(9, 1), out var shop));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(0, 0), out _));
+            TestPower.Energize(grid);
 
             var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
             router.Rebuild(grid);
@@ -587,6 +599,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(Office(), new Vector2Int(0, 1), out _));
             Assert.IsTrue(grid.TryPlace(FastFood(), new Vector2Int(9, 1), out var shop));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(0, 0), out _));
+            TestPower.Energize(grid);
 
             var demand = new ShopDemandSystem();
             demand.BeginDay(new List<Agent>(), stars: 0, climateMultiplier: 1f);
@@ -621,6 +634,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(Office(), new Vector2Int(0, 1), out _));
             Assert.IsTrue(grid.TryPlace(Restaurant(), new Vector2Int(9, 1), out var shop));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(0, 0), out _));
+            TestPower.Energize(grid);
 
             var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
             router.Rebuild(grid);
@@ -643,6 +657,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(Hotel(), new Vector2Int(0, 1), out _));
             Assert.IsTrue(grid.TryPlace(FastFood(), new Vector2Int(9, 1), out var shop));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(0, 0), out _));
+            TestPower.Energize(grid);
 
             var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
             router.Rebuild(grid);
@@ -663,12 +678,14 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(Condo(), new Vector2Int(0, 1), out _));
+            TestPower.Energize(grid);
             var plate = Office();
             plate.size = new Vector2Int(8, 1);
             plate.maxOccupants = 0;
             Assert.IsTrue(grid.TryPlace(plate, new Vector2Int(1, 1), out _));
             Assert.IsTrue(grid.TryPlace(FastFood(), new Vector2Int(9, 1), out var shop));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, 0), out _));
+            TestPower.Energize(grid);
 
             var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
             router.Rebuild(grid);

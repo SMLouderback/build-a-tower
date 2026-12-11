@@ -70,6 +70,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _);
             Assert.IsTrue(grid.TryPlace(NormalElevator(), new Vector2Int(0, 0), out var shaftRoom));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(shaftRoom, 0, 4, out _));
 
             var elevators = new ElevatorSystem();
@@ -98,9 +99,11 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 10, 0, out _);
+            TestPower.Energize(grid);
             BuildSupportBand(grid, 0, 10, 6);
 
             Assert.IsTrue(grid.TryPlace(ExpressElevator(), new Vector2Int(2, 1), out var shaftRoom));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(shaftRoom, 1, 5, out _));
 
             var elevators = new ElevatorSystem();
@@ -126,10 +129,12 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 10, 0, out _);
+            TestPower.Energize(grid);
             BuildSupportBand(grid, 0, 10, 10);
             Assert.IsTrue(grid.TryPlaceSkyLobby(SkyLobby(), 0, 10, 5, out _));
 
             Assert.IsTrue(grid.TryPlace(ExpressElevator(), new Vector2Int(2, 0), out var shaftRoom));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(shaftRoom, 0, 8, out _));
 
             var elevators = new ElevatorSystem();
@@ -160,6 +165,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _);
             Assert.IsTrue(grid.TryPlace(NormalElevator(), new Vector2Int(3, 0), out var tall));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(tall, 0, 4, out _));
 
             var elevators = new ElevatorSystem();
@@ -169,6 +175,7 @@ namespace BuildATower.Tests
 
             Assert.IsTrue(grid.TryDemolishAt(new Vector2Int(3, 0), out _));
             Assert.IsTrue(grid.TryPlace(NormalElevator(), new Vector2Int(3, 0), out _));
+            TestPower.Energize(grid);
             elevators.SyncFromGrid(grid);
             _labels.Sync(grid, elevators, _root.transform);
 

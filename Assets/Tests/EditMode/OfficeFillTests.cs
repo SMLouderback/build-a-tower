@@ -50,6 +50,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(MicroOffice(), new Vector2Int(0, 1), out micro));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, 0), out _));
+            TestPower.Energize(grid);
             return grid;
         }
 

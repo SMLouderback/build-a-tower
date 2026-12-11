@@ -14,6 +14,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _));
             Assert.IsTrue(grid.TryPlace(Condo(), new Vector2Int(0, 1), out var condo));
+            TestPower.Energize(grid);
             var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
             router.Rebuild(grid);
             var agents = new AgentSystem(router);
@@ -40,8 +41,10 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(Condo(), new Vector2Int(0, 1), out var condo));
+            TestPower.Energize(grid);
             // Stairs beside condo (not overlapping its cell) so lobby→home is reachable.
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(1, 0), out _));
+            TestPower.Energize(grid);
             var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
             router.Rebuild(grid);
             var agents = new AgentSystem(router);
@@ -210,6 +213,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _));
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(4, 0), out var elevator));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(elevator, 0, 4, out _));
 
             var elevators = new ElevatorSystem();
@@ -253,6 +257,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(Office(true), new Vector2Int(0, 1), out _));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, 0), out _));
+            TestPower.Energize(grid);
 
             var elevators = new ElevatorSystem();
             var router = new TransitRouter(new StairsPathfinder(), elevators);
@@ -310,6 +315,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(Office(true), new Vector2Int(0, 1), out _));
+            TestPower.Energize(grid);
             var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
             router.Rebuild(grid);
             var agents = new AgentSystem(router);
@@ -333,6 +339,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(AgentSystem.IsMovementStuck(agent));
 
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(8, 0), out _));
+            TestPower.Energize(grid);
             router.Rebuild(grid);
             agent.Phase = AgentPhase.Moving;
             agent.GoalCell = new Vector2Int(4, 1);
@@ -349,9 +356,11 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _));
+            TestPower.Energize(grid);
             for (var floor = 1; floor <= 4; floor++)
                 Assert.IsTrue(grid.TryPlace(Office(floor == 4), new Vector2Int(0, floor), out _));
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out var elevator));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(elevator, 0, 4, out _));
             return grid;
         }

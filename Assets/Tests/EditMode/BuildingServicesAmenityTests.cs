@@ -120,12 +120,14 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _));
+            TestPower.Energize(grid);
             return grid;
         }
 
         static RoomInstance Place(TowerGrid grid, RoomTypeSO type, Vector2Int origin)
         {
             Assert.IsTrue(grid.TryPlace(type, origin, out var room), $"{type.id} at {origin}");
+            TestPower.Energize(grid);
             room.Powered = true;
             BuildController.ApplyAutoHireOnPlace(room);
             return room;

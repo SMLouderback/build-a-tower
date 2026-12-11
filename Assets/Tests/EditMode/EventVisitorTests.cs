@@ -121,6 +121,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(EventHall(40), new Vector2Int(0, 1), out var hall));
             Assert.IsTrue(grid.TryPlace(Hotel(2), new Vector2Int(12, 1), out _));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(8, 0), out _));
+            TestPower.Energize(grid);
 
             var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
             router.Rebuild(grid);
@@ -141,6 +142,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 24, 0, out _));
             Assert.IsTrue(grid.TryPlace(EventHall(120), new Vector2Int(0, 1), out var hall));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(12, 0), out _));
+            TestPower.Energize(grid);
 
             var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
             router.Rebuild(grid);

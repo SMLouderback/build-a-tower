@@ -39,6 +39,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(MidCondo(3), new Vector2Int(0, 1), out var condo));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, 0), out _));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, 1), out _));
+            TestPower.Energize(grid);
 
             var agents = CreateAgents(grid);
             // Stars 2 keeps Mid band healthy in the mix.
@@ -61,6 +62,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(StudioCondo(), new Vector2Int(0, 1), out studio));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, 0), out _));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, 1), out _));
+            TestPower.Energize(grid);
             return grid;
         }
 

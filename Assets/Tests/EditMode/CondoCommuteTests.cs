@@ -20,8 +20,10 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(Condo(), new Vector2Int(0, 4), out _));
             Assert.IsTrue(grid.TryPlace(Condo(), new Vector2Int(0, 5), out _));
             Assert.IsTrue(grid.TryPlace(Condo(), new Vector2Int(0, 6), out _));
+            TestPower.Energize(grid);
             for (var floor = 0; floor <= 5; floor++)
                 Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, floor), out _));
+                TestPower.Energize(grid);
 
             var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
             router.Rebuild(grid);
@@ -271,10 +273,13 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(Office(5), new Vector2Int(0, 1), out var officeA));
             Assert.IsTrue(grid.TryPlace(Office(5), new Vector2Int(0, 2), out var officeB));
+            TestPower.Energize(grid);
             for (var i = 0; i < condoCount; i++)
                 Assert.IsTrue(grid.TryPlace(Condo(), new Vector2Int(0, 3 + i), out _));
+                TestPower.Energize(grid);
             for (var floor = 0; floor <= 2 + condoCount; floor++)
                 Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, floor), out _));
+                TestPower.Energize(grid);
 
             var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
             router.Rebuild(grid);

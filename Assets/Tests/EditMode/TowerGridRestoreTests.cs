@@ -59,6 +59,7 @@ namespace BuildATower.Tests
             var source = new TowerGrid();
             Assert.IsTrue(source.TryPlaceLobby(types.Lobby, 0, 20, TowerGrid.LobbyFloor, out _));
             Assert.IsTrue(source.TryPlace(types.Office, new Vector2Int(0, 1), out var office));
+            TestPower.Energize(source);
             office.Evaluation = 64;
             office.Condition = 41;
             office.QueueCleanWork(25f);
@@ -88,6 +89,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(source.TryPlaceLobby(types.Lobby, 0, 20, TowerGrid.LobbyFloor, out _));
             Assert.IsTrue(source.TryPlace(types.Office, new Vector2Int(0, 1), out var office));
             Assert.IsTrue(source.TryPlace(types.Stairs, new Vector2Int(0, 1), out var stairs));
+            TestPower.Energize(source);
 
             var restored = new TowerGrid();
             Assert.IsTrue(
@@ -113,6 +115,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(source.TryPlaceLobby(types.Lobby, 0, 20, TowerGrid.LobbyFloor, out var lobby));
             Assert.IsTrue(source.TryPlace(types.Elevator, new Vector2Int(5, 0), out var shaft));
             Assert.IsTrue(source.TryPlace(types.Office, new Vector2Int(0, 1), out var office));
+            TestPower.Energize(source);
 
             var restored = new TowerGrid();
             Assert.IsTrue(
@@ -138,9 +141,11 @@ namespace BuildATower.Tests
             var types = new TowerTypes();
             var source = new TowerGrid();
             Assert.IsTrue(source.TryPlaceLobby(types.Lobby, 0, 10, TowerGrid.LobbyFloor, out _));
+            TestPower.Energize(source);
             BuildSupportBand(source, 0, 1, 14);
             Assert.IsTrue(source.TryPlaceSkyLobby(types.SkyLobby, 0, 1, 15, out var skyLobby));
             Assert.IsTrue(source.TryPlace(types.Elevator, new Vector2Int(0, 14), out var shaft));
+            TestPower.Energize(source);
 
             var restored = new TowerGrid();
             Assert.IsTrue(
@@ -171,6 +176,7 @@ namespace BuildATower.Tests
                 restored.RestoreRooms(source.CaptureRooms(0f), types.Registry(source), 0f).Success);
 
             Assert.IsTrue(restored.TryPlace(types.Office, new Vector2Int(10, 2), out var placed));
+            TestPower.Energize(restored);
             Assert.AreEqual(highestId + 1, placed.InstanceId);
         }
 
@@ -180,6 +186,7 @@ namespace BuildATower.Tests
             var types = new TowerTypes();
             var source = new TowerGrid();
             Assert.IsTrue(source.TryPlaceLobby(types.Lobby, 4, 12, TowerGrid.LobbyFloor, out _));
+            TestPower.Energize(source);
 
             var destination = BuildDestination();
             Assert.IsTrue(
@@ -243,6 +250,7 @@ namespace BuildATower.Tests
             var source = new TowerGrid();
             Assert.IsTrue(source.TryPlaceLobby(lobbyType, 0, 20, TowerGrid.LobbyFloor, out _));
             Assert.IsTrue(source.TryPlace(officeType, new Vector2Int(0, 1), out _));
+            TestPower.Energize(source);
             var snapshots = source.CaptureRooms(0f);
             var registry = RoomTypeRegistry.CreateForTests(new[] { lobbyType, officeType });
 
@@ -307,6 +315,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(source.TryPlace(types.Office, new Vector2Int(0, 1), out var office));
             Assert.IsTrue(source.TryPlace(types.Stairs, new Vector2Int(0, 1), out var lower));
             Assert.IsTrue(source.TryPlace(types.Stairs, new Vector2Int(0, 2), out var upper));
+            TestPower.Energize(source);
 
             // The stacked pair above is legal; shifting the upper flight to (1, 2) puts its
             // bottom-left corner on the lower flight's top-right corner, which placement rejects.
@@ -537,6 +546,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(types.Parking, new Vector2Int(0, -1), out var parking));
             Assert.IsTrue(grid.TryPlace(types.Ramp, new Vector2Int(0, -1), out var ramp));
             Assert.IsTrue(grid.TryPlace(types.Stairs, new Vector2Int(0, -1), out var stairs));
+            TestPower.Energize(grid);
 
             stack = new TransitStack
             {
@@ -616,6 +626,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlaceLobby(LobbyType(), 0, 25, TowerGrid.LobbyFloor, out _));
             Assert.IsTrue(grid.TryPlace(OfficeType(), new Vector2Int(0, 1), out _));
             Assert.IsTrue(grid.TryPlace(StairsType(), new Vector2Int(0, 1), out _));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryPlaceScaffold(new Vector2Int(15, 1), out _));
             return grid;
         }
@@ -629,6 +640,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(types.Elevator, new Vector2Int(14, 1), out _));
             Assert.IsTrue(grid.TryPlace(types.Ramp, new Vector2Int(0, -1), out _));
             Assert.IsTrue(grid.TryPlace(types.Stairs, new Vector2Int(0, 2), out _));
+            TestPower.Energize(grid);
             return grid;
         }
 
@@ -640,10 +652,12 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(types.Stairs, new Vector2Int(0, 1), out _));
             Assert.IsTrue(grid.TryPlace(types.Stairs, new Vector2Int(0, 2), out _));
             Assert.IsTrue(grid.TryPlace(types.Elevator, new Vector2Int(14, 1), out var shaft));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(shaft, 1, 4, out _));
             Assert.IsTrue(grid.TryPlace(types.Office, new Vector2Int(10, 1), out _));
             Assert.IsTrue(grid.TryPlace(types.Parking, new Vector2Int(4, -1), out _));
             Assert.IsTrue(grid.TryPlace(types.Ramp, new Vector2Int(0, -1), out _));
+            TestPower.Energize(grid);
             BuildSupportBand(grid, 20, 21, 14);
             Assert.IsTrue(grid.TryPlaceSkyLobby(types.SkyLobby, 20, 21, 15, out _));
             return grid;

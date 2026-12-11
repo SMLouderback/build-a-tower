@@ -52,6 +52,7 @@ namespace BuildATower.Tests
             grid.TryPlaceLobby(Lobby(), 0, 16, 0, out _);
             Assert.IsTrue(grid.TryPlace(Conference(40), new Vector2Int(0, 1), out _));
             Assert.IsTrue(grid.TryPlace(Conference(40), new Vector2Int(8, 1), out _));
+            TestPower.Energize(grid);
 
             var system = new ConferenceSystem();
             // two equal halls → full raw 150 split as 75+75
@@ -65,6 +66,7 @@ namespace BuildATower.Tests
             grid.TryPlaceLobby(Lobby(), 0, 16, 0, out _);
             Assert.IsTrue(grid.TryPlace(Conference(40), new Vector2Int(0, 1), out var a));
             Assert.IsTrue(grid.TryPlace(Conference(40), new Vector2Int(8, 1), out var b));
+            TestPower.Energize(grid);
 
             var system = new ConferenceSystem();
             system.BookedHallInstanceIds.Add(a.InstanceId);
@@ -83,6 +85,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(Conference(40), new Vector2Int(0, 1), out var conf));
             Assert.IsTrue(grid.TryPlace(EventHall(120), new Vector2Int(8, 1), out _));
             Assert.IsTrue(grid.TryPlace(Conference(40), new Vector2Int(0, 2), out var broken));
+            TestPower.Energize(grid);
             broken.Condition = 0;
 
             var system = new ConferenceSystem();
@@ -96,9 +99,11 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 16, 0, out _);
+            TestPower.Energize(grid);
             var type = Conference(0);
             type.size = new Vector2Int(4, 1); // fallback 4*1*5 = 20
             Assert.IsTrue(grid.TryPlace(type, new Vector2Int(0, 1), out _));
+            TestPower.Energize(grid);
 
             var system = new ConferenceSystem();
             Assert.AreEqual(150, system.ComputeDailyMeetings(grid, 10, 0, 1f));
@@ -110,6 +115,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 16, 0, out _);
             Assert.IsTrue(grid.TryPlace(Conference(40), new Vector2Int(0, 1), out var hall));
+            TestPower.Energize(grid);
 
             // Workers without rent-paying homes so LastIncome is meetings-only.
             var agents = new List<Agent>();
@@ -280,6 +286,7 @@ namespace BuildATower.Tests
             grid.TryPlaceLobby(Lobby(), 0, 24, 0, out _);
             Assert.IsTrue(grid.TryPlace(Conference(40), new Vector2Int(0, 1), out _));
             Assert.IsTrue(grid.TryPlace(EventHall(120), new Vector2Int(8, 1), out var hall));
+            TestPower.Energize(grid);
 
             var system = new ConferenceSystem();
             var news = new TowerNews();
@@ -328,6 +335,7 @@ namespace BuildATower.Tests
             grid.TryPlaceLobby(Lobby(), 0, 28, 0, out _);
             Assert.IsTrue(grid.TryPlace(EventHall(100), new Vector2Int(0, 1), out low));
             Assert.IsTrue(grid.TryPlace(EventHall(200), new Vector2Int(12, 1), out high));
+            TestPower.Energize(grid);
             return grid;
         }
 

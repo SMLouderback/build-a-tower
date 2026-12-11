@@ -21,8 +21,10 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _));
+            TestPower.Energize(grid);
             var parking = Parking();
             Assert.IsTrue(grid.TryPlace(parking, new Vector2Int(0, -1), out _));
+            TestPower.Energize(grid);
 
             Assert.IsFalse(DirtBand.ShouldRestore(new Vector2Int(0, -1), grid));
             Assert.IsTrue(DirtBand.ShouldRestore(new Vector2Int(10, -1), grid));
@@ -35,6 +37,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 12, 0, out _));
             Assert.IsTrue(grid.TryPlace(Valet(), new Vector2Int(0, -1), out _));
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(4, -1), out _));
+            TestPower.Energize(grid);
 
             Assert.AreEqual(6, ParkingStalls.TotalStalls(grid));
             Assert.IsTrue(ParkingStalls.HasOperationalValet(grid));
@@ -55,6 +58,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 12, 0, out _));
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(0, -1), out _));
+            TestPower.Energize(grid);
 
             var a = new Agent(1, AgentRole.OfficeWorker, null, Vector2Int.zero);
             Assert.IsFalse(ParkingStalls.TryClaim(a, grid, new List<Agent>()));
@@ -67,9 +71,11 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(Valet(), new Vector2Int(0, -1), out _));
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(4, -1), out _));
+            TestPower.Energize(grid);
             // B2 needs B1 support in the same columns; place beside the ramp columns.
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(10, -1), out _));
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(10, -2), out var deep));
+            TestPower.Energize(grid);
 
             Assert.IsTrue(ParkingStalls.IsParkingFloorAccessible(grid, -1));
             Assert.IsFalse(ParkingStalls.IsParkingFloorAccessible(grid, -2));
@@ -79,6 +85,7 @@ namespace BuildATower.Tests
             // Stack-to-lobby: B2 requires exact-X ramp on B1 first.
             Assert.IsTrue(grid.TryPlace(Ramp(), new Vector2Int(0, -1), out _));
             Assert.IsTrue(grid.TryPlace(Ramp(), new Vector2Int(0, -2), out _));
+            TestPower.Energize(grid);
             // Ramp at x0–2 does not touch parking at x10–15 — still inaccessible.
             Assert.IsTrue(ParkingStalls.IsParkingFloorAccessible(grid, -2));
             Assert.IsFalse(ParkingStalls.IsParkingAccessible(grid, deep));
@@ -90,6 +97,7 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 30, 0, out _));
+            TestPower.Energize(grid);
             // Support row on B1 for deep lots.
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(3, -1), out _));
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(9, -1), out _));
@@ -113,10 +121,12 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 24, 0, out _));
+            TestPower.Energize(grid);
             // Support columns for deep parking beside ramp stack (x0–2).
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(3, -1), out _));
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(3, -2), out _));
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(3, -3), out _));
+            TestPower.Energize(grid);
 
             Assert.AreEqual(6, ParkingStalls.TotalStalls(grid)); // B1 only
 
@@ -133,8 +143,10 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.CanPlace(Ramp(), new Vector2Int(2, -1)));
             Assert.IsTrue(grid.TryPlace(Ramp(), new Vector2Int(2, -1), out var ramp));
+            TestPower.Energize(grid);
             Assert.IsTrue(ramp.Type.isParkingRamp);
             Assert.AreEqual(new Vector2Int(3, 1), ramp.Size);
             // B1 lobby-attach: ramp occupies basement only; Floor G stays lobby.
@@ -151,6 +163,7 @@ namespace BuildATower.Tests
             var lobbyType = Lobby();
             Assert.IsTrue(grid.TryPlaceLobby(lobbyType, 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(Ramp(), new Vector2Int(2, -1), out var ramp));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryGetRoomAt(new Vector2Int(2, -1), out var atB1));
             Assert.AreSame(ramp, atB1);
             Assert.IsTrue(grid.TryGetRoomAt(new Vector2Int(2, 0), out var atLobby));
@@ -175,6 +188,7 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 50, 0, out _));
+            TestPower.Energize(grid);
             // B1 supports for four B2 lots.
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(3, -1), out _));
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(9, -1), out _));
@@ -187,6 +201,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(9, -2), out var b));
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(15, -2), out var c));
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(21, -2), out var d));
+            TestPower.Energize(grid);
 
             Assert.IsTrue(ParkingStalls.IsParkingAccessible(grid, a));
             Assert.IsTrue(ParkingStalls.IsParkingAccessible(grid, b));
@@ -205,6 +220,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(3, -1), out var near));
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(9, -1), out var mid));
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(15, -1), out var far));
+            TestPower.Energize(grid);
 
             Assert.IsTrue(ParkingStalls.IsParkingAccessible(grid, near));
             Assert.IsTrue(ParkingStalls.IsParkingAccessible(grid, mid));

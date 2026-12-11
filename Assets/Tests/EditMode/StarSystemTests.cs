@@ -40,6 +40,7 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 0, TowerGrid.LobbyFloor, out _));
+            TestPower.Energize(grid);
             return grid;
         }
 
@@ -48,6 +49,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 5, TowerGrid.LobbyFloor, out _));
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out _));
+            TestPower.Energize(grid);
             return grid;
         }
 
@@ -120,6 +122,7 @@ namespace BuildATower.Tests
             var stars = new StarSystem();
             var grid = GridWithLobby();
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out _));
+            TestPower.Energize(grid);
             stars.TryPromote(grid, averageStress: 10f, population: 10);
 
             stars.TryPromote(grid, averageStress: 25f, population: 30);
@@ -297,6 +300,7 @@ namespace BuildATower.Tests
             var stars = new StarSystem();
             var grid = GridReadyForTwoStars();
             Assert.IsTrue(grid.TryPlace(Service("service_housekeeping"), new Vector2Int(2, 1), out _));
+            TestPower.Energize(grid);
             // Missing maintenance
             stars.ForceStars(2);
 
@@ -372,6 +376,7 @@ namespace BuildATower.Tests
             Assert.AreEqual(3, stars.CurrentStars);
 
             Assert.IsTrue(grid.TryPlace(Service("service_security"), new Vector2Int(1, 1), out var security));
+            TestPower.Energize(grid);
             Assert.IsFalse(stars.TryPromote(grid, averageStress: 10f, population: 100));
             Assert.AreEqual(3, stars.CurrentStars);
 
@@ -387,6 +392,7 @@ namespace BuildATower.Tests
             stars.ForceStars(3);
             var grid = GridReadyForThreeStars();
             Assert.IsTrue(grid.TryPlace(Service("service_security"), new Vector2Int(1, 1), out var security));
+            TestPower.Energize(grid);
             security.SetStaffedWorkers(1);
             security.Condition = 0;
 
@@ -401,6 +407,7 @@ namespace BuildATower.Tests
             stars.ForceStars(3);
             var grid = GridReadyForThreeStars();
             Assert.IsTrue(grid.TryPlace(Service("service_security"), new Vector2Int(1, 1), out var security));
+            TestPower.Energize(grid);
             security.SetStaffedWorkers(1);
 
             Assert.IsFalse(stars.TryPromote(grid, averageStress: 10f, population: 99));
@@ -433,9 +440,11 @@ namespace BuildATower.Tests
             Assert.AreEqual(4, stars.CurrentStars);
 
             Assert.IsTrue(grid.TryPlace(Valet(), new Vector2Int(0, -1), out _));
+            TestPower.Energize(grid);
             Assert.IsFalse(stars.TryPromote(grid, averageStress: 10f, population: 150));
 
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(4, -1), out _));
+            TestPower.Energize(grid);
             Assert.IsTrue(stars.TryPromote(grid, averageStress: 10f, population: 150));
             Assert.AreEqual(5, stars.CurrentStars);
         }
@@ -471,6 +480,7 @@ namespace BuildATower.Tests
         {
             var grid = GridReadyForThreeStars();
             Assert.IsTrue(grid.TryPlace(Service("service_security"), new Vector2Int(1, 1), out var security));
+            TestPower.Energize(grid);
             security.SetStaffedWorkers(1);
             return grid;
         }
@@ -480,6 +490,7 @@ namespace BuildATower.Tests
             var grid = GridReadyForFourStars();
             Assert.IsTrue(grid.TryPlace(Valet(), new Vector2Int(0, -1), out _));
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(4, -1), out _));
+            TestPower.Energize(grid);
             return grid;
         }
 

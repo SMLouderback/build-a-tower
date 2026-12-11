@@ -287,10 +287,12 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(ClinicType(), new Vector2Int(0, 1), out var clinic));
             Assert.IsTrue(grid.TryPlace(MaintenanceType(), new Vector2Int(3, 1), out _));
             Assert.IsTrue(grid.TryPlace(WideSupportHotelType(), new Vector2Int(6, 1), out _));
+            TestPower.Energize(grid);
             for (var x = 6; x < 15; x++)
                 Assert.IsTrue(grid.TryPlaceScaffold(new Vector2Int(x, 2), out _));
             Assert.IsTrue(grid.TryPlace(HotelType(), new Vector2Int(6, 3), out var unreachable));
             Assert.IsTrue(grid.TryPlace(OfficeType(), new Vector2Int(15, 1), out var reachable));
+            TestPower.Energize(grid);
             unreachable.SetSick(true);
             reachable.SetSick(true);
             Assert.Less(unreachable.InstanceId, reachable.InstanceId);
@@ -312,6 +314,7 @@ namespace BuildATower.Tests
         {
             var grid = Tower(out var hotel, out _, out _);
             Assert.IsTrue(grid.TryPlace(PublicRestroomType(), new Vector2Int(0, 2), out var restroom));
+            TestPower.Energize(grid);
             hotel.MarkDirty();
             restroom.QueueCleanWork(10f);
 
@@ -330,6 +333,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(HotelType(), new Vector2Int(0, 1), out hotel));
             Assert.IsTrue(grid.TryPlace(OfficeType(), new Vector2Int(10, 1), out office));
             Assert.IsTrue(grid.TryPlace(ClinicType(), new Vector2Int(14, 1), out clinic));
+            TestPower.Energize(grid);
             return grid;
         }
 
@@ -341,6 +345,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(HousekeepingType(), new Vector2Int(0, 1), out hk));
             Assert.IsTrue(grid.TryPlace(MaintenanceType(), new Vector2Int(3, 1), out _));
             Assert.IsTrue(grid.TryPlace(HotelType(), new Vector2Int(6, 1), out hotel));
+            TestPower.Energize(grid);
             return grid;
         }
 

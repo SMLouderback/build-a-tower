@@ -20,13 +20,16 @@ namespace BuildATower.Tests
         {
             var grid = NewGridWithLobby();
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(10, -1), out _));
+            TestPower.Energize(grid);
             var recycling = Recycling();
             Assert.IsFalse(grid.CanPlace(recycling, new Vector2Int(10, -2)));
 
             Assert.IsTrue(grid.TryPlace(Ramp(), new Vector2Int(0, -1), out _));
             Assert.IsTrue(grid.TryPlace(Ramp(), new Vector2Int(0, -2), out _));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.CanPlace(Recycling(), new Vector2Int(3, -2)));
             Assert.IsTrue(grid.TryPlace(Recycling(), new Vector2Int(3, -2), out var nearRamp));
+            TestPower.Energize(grid);
             Assert.IsTrue(ParkingStalls.IsVehicleAccessible(grid, nearRamp));
 
             Assert.IsFalse(grid.CanPlace(recycling, new Vector2Int(10, -2)));
@@ -41,6 +44,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(Ramp(), new Vector2Int(0, -1), out _));
             Assert.IsTrue(grid.TryPlace(Ramp(), new Vector2Int(0, -2), out _));
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(3, -2), out var bridgeLot));
+            TestPower.Energize(grid);
             Assert.IsTrue(ParkingStalls.IsParkingAccessible(grid, bridgeLot));
 
             var dock = LoadingDock();
@@ -53,6 +57,7 @@ namespace BuildATower.Tests
         {
             var grid = NewGridWithLobby();
             Assert.IsTrue(grid.TryPlace(Parking(), new Vector2Int(10, -1), out _));
+            TestPower.Energize(grid);
             var mail = Mail();
             Assert.IsFalse(ParkingStalls.RequiresVehicleAccess(mail));
             Assert.IsTrue(grid.CanPlace(mail, new Vector2Int(10, -2)));
@@ -67,6 +72,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(ParkingStalls.WouldBeVehicleAccessible(grid, recycling, new Vector2Int(0, 1)));
             Assert.IsTrue(grid.CanPlace(recycling, new Vector2Int(0, 1)));
             Assert.IsTrue(grid.TryPlace(Recycling(), new Vector2Int(0, 1), out var above));
+            TestPower.Energize(grid);
             Assert.IsTrue(ParkingStalls.IsVehicleAccessible(grid, above));
 
             var dock = LoadingDock();
@@ -80,6 +86,7 @@ namespace BuildATower.Tests
             var grid = NewGridWithLobby();
             Assert.IsTrue(grid.TryPlace(Recycling(), new Vector2Int(0, -1), out var seed));
             Assert.IsTrue(grid.TryPlace(Recycling(), new Vector2Int(6, -1), out var neighbor));
+            TestPower.Energize(grid);
             Assert.IsTrue(ParkingStalls.IsVehicleAccessible(grid, neighbor));
 
             seed.Condition = 0;
@@ -91,8 +98,10 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(Ramp(), new Vector2Int(0, -1), out _));
             Assert.IsTrue(grid.TryPlace(Ramp(), new Vector2Int(0, -2), out _));
             Assert.IsTrue(grid.TryPlace(Recycling(), new Vector2Int(3, -2), out var deepSeed));
+            TestPower.Energize(grid);
             Assert.IsTrue(ParkingStalls.IsVehicleAccessible(grid, deepSeed));
             Assert.IsTrue(grid.TryPlace(Recycling(), new Vector2Int(9, -2), out var deepPeer));
+            TestPower.Energize(grid);
             Assert.IsTrue(ParkingStalls.IsVehicleAccessible(grid, deepPeer));
             deepSeed.Condition = 0;
             Assert.IsFalse(ParkingStalls.IsVehicleAccessible(grid, deepPeer));
@@ -102,6 +111,7 @@ namespace BuildATower.Tests
         {
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _));
+            TestPower.Energize(grid);
             return grid;
         }
 

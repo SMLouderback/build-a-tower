@@ -271,6 +271,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(living, new Vector2Int(0, 1), out room));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, 0), out _));
+            TestPower.Energize(grid);
             return grid;
         }
 

@@ -124,6 +124,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _);
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out var shaft));
+            TestPower.Energize(grid);
             shaft.RecordConstructionSpend(20_000, nowRealtime: 100f, isInitialPlace: true);
             shaft.RecordLifetimeIncome(1_000);
             shaft.RecordLifetimeExpense(500);
