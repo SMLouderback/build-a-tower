@@ -19,6 +19,8 @@ namespace BuildATower.Tests
             var type = Type("office_micro", BuildFamily.Office);
             var baseSprite = SpriteWithLeftWindowBand();
             var window = Pixel(baseSprite, 0, 4);
+            // Force face-leaf miss so this asserts bake (not Resource face plates).
+            RoomDollhouseArt.LoadSpriteForTests = _ => null;
 
             var baked = DollhouseContextArt.GetSprite(
                 type,
@@ -32,10 +34,11 @@ namespace BuildATower.Tests
         }
 
         [Test]
-        public void Exterior_flags_do_not_change_baked_pixels()
+        public void Exterior_flags_do_not_change_baked_pixels_when_face_leaves_missing()
         {
             var type = Type("office_micro", BuildFamily.Office);
             var baseSprite = SpriteWithLeftWindowBand();
+            RoomDollhouseArt.LoadSpriteForTests = _ => null;
 
             var open = DollhouseContextArt.GetSprite(
                 type,
@@ -63,6 +66,7 @@ namespace BuildATower.Tests
             var type = Type("office_micro", BuildFamily.Office);
             var baseSprite = SpriteWithLeftFurnitureInBand();
             var before = Pixel(baseSprite, 1, 4);
+            RoomDollhouseArt.LoadSpriteForTests = _ => null;
 
             var baked = DollhouseContextArt.GetSprite(
                 type,
@@ -81,6 +85,7 @@ namespace BuildATower.Tests
             var type = Type("condo_base", BuildFamily.Condo);
             var baseSprite = SpriteWithAccentPatch();
             var beforeAccent = Pixel(baseSprite, 8, 5);
+            RoomDollhouseArt.LoadSpriteForTests = _ => null;
 
             var withFamily = DollhouseContextArt.GetSprite(
                 type,
@@ -109,6 +114,7 @@ namespace BuildATower.Tests
         {
             var type = Type("hotel_base", BuildFamily.Hotel);
             var baseSprite = SpriteWithAccentPatch();
+            RoomDollhouseArt.LoadSpriteForTests = _ => null;
 
             var hotel = DollhouseContextArt.GetSprite(
                 type,
@@ -133,6 +139,7 @@ namespace BuildATower.Tests
         {
             var type = Type("hotel_base", BuildFamily.Hotel);
             var baseSprite = SpriteWithAccentPatch();
+            RoomDollhouseArt.LoadSpriteForTests = _ => null;
 
             var first = DollhouseContextArt.GetSprite(
                 type,
@@ -157,6 +164,7 @@ namespace BuildATower.Tests
         {
             var type = Type("hotel_base", BuildFamily.Hotel);
             var baseSprite = SpriteWithAccentPatch();
+            RoomDollhouseArt.LoadSpriteForTests = _ => null;
 
             var first = DollhouseContextArt.GetSprite(
                 type,
@@ -178,7 +186,7 @@ namespace BuildATower.Tests
         }
 
         [Test]
-        public void ResolveSourceSprite_uses_base_sprite_when_provided()
+        public void ResolveSourceSprite_uses_base_sprite_when_face_leaf_missing()
         {
             var type = Type("office_micro", BuildFamily.Office);
             var baseSprite = SolidSprite(new Color(0.12f, 0.34f, 0.56f, 1f));
@@ -214,6 +222,54 @@ namespace BuildATower.Tests
                 baseSprite: null);
 
             Assert.Less(ColorDistance(Pixel(baked, 4, 4), Pixel(legacySprite, 4, 4)), 0.001f);
+        }
+
+        [Test]
+        public void ResolveSourceSprite_prefers_face_leaf_over_legacy_and_base()
+        {
+            var type = Type("office_micro", BuildFamily.Office);
+            var baseSprite = SolidSprite(new Color(0.92f, 0.11f, 0.08f, 1f));
+            var legacySprite = SolidSprite(new Color(0.45f, 0.38f, 0.30f, 1f));
+            var faceSprite = SolidSprite(new Color(0.12f, 0.34f, 0.56f, 1f));
+            RoomDollhouseArt.LoadSpriteForTests = path =>
+            {
+                if (path == "Art/Dollhouse/micro_office_3x1_L") return faceSprite;
+                if (path == "Art/Dollhouse/micro_office_3x1") return legacySprite;
+                return null;
+            };
+
+            var baked = DollhouseContextArt.GetSprite(
+                type,
+                leftExterior: true,
+                rightExterior: false,
+                AtriumStackRole.Solo,
+                BuildFamily.Office,
+                baseSprite);
+
+            Assert.Less(ColorDistance(Pixel(baked, 4, 4), Pixel(faceSprite, 4, 4)), 0.001f);
+        }
+
+        [Test]
+        public void GetSprite_caches_separately_per_face_pair()
+        {
+            var type = Type("office_micro", BuildFamily.Office);
+            var ext = SolidSprite(new Color(0.12f, 0.34f, 0.56f, 1f));
+            var interior = SolidSprite(new Color(0.92f, 0.11f, 0.08f, 1f));
+            RoomDollhouseArt.LoadSpriteForTests = path =>
+            {
+                if (path == "Art/Dollhouse/micro_office_3x1_ext") return ext;
+                if (path == "Art/Dollhouse/micro_office_3x1_int") return interior;
+                return null;
+            };
+
+            var a = DollhouseContextArt.GetSprite(
+                type, true, true, AtriumStackRole.Solo, BuildFamily.Office);
+            var b = DollhouseContextArt.GetSprite(
+                type, false, false, AtriumStackRole.Solo, BuildFamily.Office);
+
+            Assert.AreNotSame(a, b);
+            Assert.Less(ColorDistance(Pixel(a, 4, 4), Pixel(ext, 4, 4)), 0.001f);
+            Assert.Less(ColorDistance(Pixel(b, 4, 4), Pixel(interior, 4, 4)), 0.001f);
         }
 
         [Test]

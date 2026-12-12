@@ -4,8 +4,8 @@ using UnityEngine;
 namespace BuildATower
 {
     /// <summary>
-    /// Caches per-room dollhouse sprites. Uses a single plate per room type
-    /// (no exterior-face switching / side sealing).
+    /// Caches per-room dollhouse sprites. Prefers authored face leaves
+    /// (<c>_ext</c>/<c>_L</c>/<c>_R</c>/<c>_int</c>), then base/legacy single plate.
     /// </summary>
     public static class DollhouseContextArt
     {
@@ -20,14 +20,12 @@ namespace BuildATower
             Sprite baseSprite = null)
         {
             _ = family;
-            _ = leftExterior;
-            _ = rightExterior;
             var typeId = type == null ? null : type.id;
-            var key = new CacheKey(typeId, atriumRole);
+            var key = new CacheKey(typeId, atriumRole, leftExterior, rightExterior);
             if (Cache.TryGetValue(key, out var cached) && cached != null)
                 return cached;
 
-            var source = ResolveSourceSprite(type, atriumRole, baseSprite);
+            var source = ResolveSourceSprite(type, leftExterior, rightExterior, atriumRole, baseSprite);
             if (source == null)
                 return null;
 
@@ -43,6 +41,8 @@ namespace BuildATower
 
         static Sprite ResolveSourceSprite(
             RoomTypeSO type,
+            bool leftExterior,
+            bool rightExterior,
             AtriumStackRole atriumRole,
             Sprite baseSprite)
         {
@@ -53,12 +53,24 @@ namespace BuildATower
 
             if (IsAtrium(type) && atriumRole == AtriumStackRole.Mid)
             {
+                var midFacePath = RoomDollhouseArt.ResourcePathForFaces(
+                    type.id, leftExterior, rightExterior, atriumRole);
+                var midFace = RoomDollhouseArt.LoadSpriteAtResourcePath(midFacePath, cells);
+                if (midFace != null)
+                    return midFace;
+
                 var midPath = RoomDollhouseArt.ResourcePathForContext(type.id, atriumRole);
                 var mid = RoomDollhouseArt.LoadSpriteAtResourcePath(midPath, cells);
                 if (mid != null)
                     return mid;
                 return baseSprite;
             }
+
+            var facePath = RoomDollhouseArt.ResourcePathForFaces(
+                type.id, leftExterior, rightExterior, atriumRole);
+            var face = RoomDollhouseArt.LoadSpriteAtResourcePath(facePath, cells);
+            if (face != null)
+                return face;
 
             if (baseSprite != null)
                 return baseSprite;
@@ -259,25 +271,40 @@ namespace BuildATower
         {
             readonly string TypeId;
             readonly AtriumStackRole AtriumRole;
+            readonly bool LeftExterior;
+            readonly bool RightExterior;
 
-            public CacheKey(string typeId, AtriumStackRole atriumRole)
+            public CacheKey(
+                string typeId,
+                AtriumStackRole atriumRole,
+                bool leftExterior,
+                bool rightExterior)
             {
                 TypeId = typeId ?? "";
                 AtriumRole = atriumRole;
+                LeftExterior = leftExterior;
+                RightExterior = rightExterior;
             }
 
             public override int GetHashCode()
             {
                 unchecked
                 {
-                    return (TypeId.GetHashCode() * 397) ^ (int)AtriumRole;
+                    var hash = TypeId.GetHashCode();
+                    hash = (hash * 397) ^ (int)AtriumRole;
+                    hash = (hash * 397) ^ (LeftExterior ? 1 : 0);
+                    hash = (hash * 397) ^ (RightExterior ? 1 : 0);
+                    return hash;
                 }
             }
 
             public override bool Equals(object obj) => obj is CacheKey other && Equals(other);
 
             bool Equals(CacheKey other) =>
-                TypeId == other.TypeId && AtriumRole == other.AtriumRole;
+                TypeId == other.TypeId &&
+                AtriumRole == other.AtriumRole &&
+                LeftExterior == other.LeftExterior &&
+                RightExterior == other.RightExterior;
         }
     }
 }
