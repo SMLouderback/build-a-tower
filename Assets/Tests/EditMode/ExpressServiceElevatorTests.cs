@@ -212,7 +212,11 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 10, 0, out _);
             TestPower.Energize(grid);
-            for (var y = -5; y <= 5; y++)
+            // Basement scaffolds need the cell above already filled — place upward from B1.
+            for (var y = -1; y >= -5; y--)
+            for (var x = 0; x <= 10; x++)
+                Assert.IsTrue(grid.TryPlaceScaffold(new Vector2Int(x, y), out _));
+            for (var y = 1; y <= 5; y++)
             for (var x = 0; x <= 10; x++)
                 Assert.IsTrue(grid.TryPlaceScaffold(new Vector2Int(x, y), out _));
 

@@ -987,9 +987,10 @@ namespace BuildATower.Tests
         {
             Assert.IsTrue(build.Grid.TryPlaceLobby(LobbyType(), 0, 4, TowerGrid.LobbyFloor, out _));
             var condoType = ScriptableObject.CreateInstance<RoomTypeSO>();
-            condoType.id = "condo_test";
+            condoType.id = CondoLuxury.MidStandardId;
             condoType.displayName = "Condo";
             condoType.category = RoomCategory.Condo;
+            condoType.luxuryBand = LuxuryBand.Mid;
             condoType.size = Vector2Int.one;
             condoType.allowAboveGround = true;
             condoType.incomeModel = IncomeModel.UpfrontSale;

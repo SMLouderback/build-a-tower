@@ -46,6 +46,8 @@ namespace BuildATower
         float _grassTileW = 24f;
         float _treeTileW = 24f;
         float _treeScale = 1f;
+        float[] _treeWindPhase;
+        float _treeWindTime;
         TowerSimulation _sim;
         Season _treeSeason = Season.Summer;
         readonly Dictionary<Season, Sprite> _treeSprites = new();
@@ -127,6 +129,9 @@ namespace BuildATower
             {
                 _treeSprites[Season.Summer] = _treeRenderers[0].sprite;
                 _treeScale = _treeRenderers[0].transform.localScale.x;
+                _treeWindPhase = new float[_treeRenderers.Length];
+                for (var i = 0; i < _treeWindPhase.Length; i++)
+                    _treeWindPhase[i] = i * 1.7f + 0.35f;
             }
 
             _treeSeason = CurrentSeason();
@@ -164,6 +169,53 @@ namespace BuildATower
             }
 
             ApplyDaylightTint();
+            ApplyTreeWind();
+        }
+
+        /// <summary>
+        /// Peak lean in degrees for near-tree plates. Clear days keep a light breeze;
+        /// precip / severe weather uses <see cref="WeatherFx.ProfileFor"/> wind.
+        /// </summary>
+        public static float TreeWindAmplitudeDegrees(WeatherKind kind)
+        {
+            var precip = WeatherFx.ProfileFor(kind);
+            var calm = kind switch
+            {
+                WeatherKind.Clear => 0.9f,
+                WeatherKind.PartlyCloudy => 1.2f,
+                WeatherKind.Cloudy => 1.6f,
+                WeatherKind.Rain => 2.8f,
+                WeatherKind.Snow => 2.4f,
+                WeatherKind.Thunderstorm => 5.5f,
+                WeatherKind.Blizzard => 6.5f,
+                _ => 1f
+            };
+            return calm + Mathf.Abs(precip.Wind) * 5f;
+        }
+
+        /// <summary>Signed Z lean for one tree tile; phase keeps the strip from moving in lockstep.</summary>
+        public static float TreeWindLeanDegrees(float time, float phase, float amplitudeDegrees) =>
+            Mathf.Sin(time * (1.15f + phase * 0.08f) + phase) * amplitudeDegrees;
+
+        void ApplyTreeWind()
+        {
+            if (_treeRenderers == null || _treeWindPhase == null) return;
+
+            var sim = Sim();
+            var kind = sim?.Weather != null ? sim.Weather.Kind : WeatherKind.Clear;
+            var amplitude = TreeWindAmplitudeDegrees(kind);
+            // Match precip drift direction so trees lean into the weather wind.
+            var sign = WeatherFx.ProfileFor(kind).Wind < 0f ? -1f : 1f;
+            _treeWindTime += Time.deltaTime;
+
+            for (var i = 0; i < _treeRenderers.Length; i++)
+            {
+                var sr = _treeRenderers[i];
+                if (sr == null) continue;
+                var phase = i < _treeWindPhase.Length ? _treeWindPhase[i] : i;
+                var lean = TreeWindLeanDegrees(_treeWindTime, phase, amplitude) * sign;
+                sr.transform.localRotation = Quaternion.Euler(0f, 0f, lean);
+            }
         }
 
         TowerSimulation Sim()

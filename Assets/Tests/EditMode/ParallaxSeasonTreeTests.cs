@@ -34,5 +34,30 @@ namespace BuildATower.Tests
                 Assert.Greater(ta.bytes.Length, 32, key);
             }
         }
+
+        [Test]
+        public void TreeWindAmplitude_grows_from_clear_to_blizzard()
+        {
+            Assert.Less(
+                ParallaxBackdrop.TreeWindAmplitudeDegrees(WeatherKind.Clear),
+                ParallaxBackdrop.TreeWindAmplitudeDegrees(WeatherKind.Rain));
+            Assert.Less(
+                ParallaxBackdrop.TreeWindAmplitudeDegrees(WeatherKind.Rain),
+                ParallaxBackdrop.TreeWindAmplitudeDegrees(WeatherKind.Thunderstorm));
+            Assert.Greater(
+                ParallaxBackdrop.TreeWindAmplitudeDegrees(WeatherKind.Blizzard),
+                ParallaxBackdrop.TreeWindAmplitudeDegrees(WeatherKind.Cloudy));
+        }
+
+        [Test]
+        public void TreeWindLean_stays_within_amplitude()
+        {
+            const float amp = 4f;
+            for (var t = 0f; t < 20f; t += 0.37f)
+            {
+                var lean = ParallaxBackdrop.TreeWindLeanDegrees(t, phase: 1.2f, amp);
+                Assert.LessOrEqual(Mathf.Abs(lean), amp + 0.001f);
+            }
+        }
     }
 }

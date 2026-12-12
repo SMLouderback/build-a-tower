@@ -76,7 +76,8 @@ namespace BuildATower.Tests
             Assert.AreEqual(1, agents.Agents[1].HomeSlot);
             Assert.AreNotEqual(agents.Agents[0].Cell, agents.Agents[1].Cell);
             Assert.AreEqual(hotel.Origin.x, agents.Agents[0].Cell.x);
-            Assert.AreEqual(hotel.Origin.x + 1, agents.Agents[1].Cell.x);
+            // Two guests in a 9-wide room spread to opposite ends, not adjacent left cells.
+            Assert.AreEqual(hotel.Origin.x + hotel.Size.x - 1, agents.Agents[1].Cell.x);
         }
 
         [Test]

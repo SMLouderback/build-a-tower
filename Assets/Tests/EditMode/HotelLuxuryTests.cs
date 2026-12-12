@@ -122,7 +122,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(BaseHotel(), new Vector2Int(0, 1), out _));
-            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(3, 0), out _));
+            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(5, 0), out _));
             TestPower.Energize(grid);
             var agents = CreateAgents(grid);
 
@@ -139,10 +139,12 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(BaseHotel(), new Vector2Int(0, 1), out baseHotel));
             Assert.IsTrue(grid.TryPlace(UpperHotel(), new Vector2Int(0, 2), out upperHotel));
-            // Base hotel is 3 wide, upper is 5 wide — stairs sit just past the wider upper unit.
+            // Base hotel is 5 wide, upper is 5 wide — stairs sit just past both units.
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(5, 0), out _));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(5, 2), out _));
             TestPower.Energize(grid);
+            Assert.IsTrue(baseHotel.Powered);
+            Assert.IsTrue(upperHotel.Powered);
             return grid;
         }
 
@@ -180,7 +182,8 @@ namespace BuildATower.Tests
             so.id = "hotel_base";
             so.category = RoomCategory.Hotel;
             so.luxuryBand = LuxuryBand.Base;
-            so.size = new Vector2Int(3, 1);
+            // Match upper width so stairs at x=5 stay connected on every hotel floor.
+            so.size = new Vector2Int(5, 1);
             so.maxOccupants = 2;
             so.allowAboveGround = true;
             return so;

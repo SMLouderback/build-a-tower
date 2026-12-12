@@ -298,7 +298,7 @@ namespace BuildATower
             Bind(doc.rootVisualElement);
         }
 
-        void ShowAbout()
+        public void ShowAbout()
         {
             if (_aboutVersion != null)
                 _aboutVersion.text = $"Version {Application.version}";
@@ -349,6 +349,12 @@ namespace BuildATower
 #endif
             Application.Quit();
         }
+
+        public void ShowDifficultyPanel() => ShowOnly(_panelDifficulty);
+
+        public void ShowContactPanel() => ShowOnly(_panelContact);
+
+        public void ShowRootPanel() => ShowOnly(_panelRoot);
 
         void ShowOnly(VisualElement panel)
         {

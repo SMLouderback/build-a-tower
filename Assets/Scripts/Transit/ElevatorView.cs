@@ -77,13 +77,13 @@ namespace BuildATower
                     _maps = FindAnyObjectByType<TowerMapController>();
                 var trafficLens = _maps != null && _maps.Mode == TowerMapMode.Traffic;
                 var visualFloor = ElevatorTrafficAnimator.VisualFloor(shaft);
-                var sway = CutawayPresentation.CableSway(Time.time, visualFloor);
                 renderer.color = ElevatorTrafficAnimator.LensTint(
                     shaft.Kind,
                     shaft.AvgWaitToday,
                     trafficLens);
+                // Cars ride rigid rails — no cable sway (it shimmered and looked wrong).
                 renderer.transform.position = new Vector3(
-                    carCenterX + sway,
+                    carCenterX,
                     visualFloor + 0.5f,
                     CutawayPresentation.ShaftZ);
                 // Real cars run inches from the shaft walls — fill nearly the full cell.

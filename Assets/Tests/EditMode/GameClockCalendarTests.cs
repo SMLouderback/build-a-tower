@@ -48,7 +48,9 @@ namespace BuildATower.Tests
         {
             var clock = ClockOnJan31At2359();
             var climate = new MarketClimate();
-            var rng = new ScriptedRandom(DeltaPlus2Roll);
+            // Delta roll then mean-reversion roll (>= MeanReversionChancePercent skips the soft pull).
+            // Extra rolls cover any future OnMonthRolled samples without exhausting the script.
+            var rng = new ScriptedRandom(DeltaPlus2Roll, 99, 99, 99, 99);
             var offsetAtDayRolled = int.MinValue;
             clock.MonthRolled += () => climate.OnMonthRolled(rng);
             clock.DayRolled += () => offsetAtDayRolled = climate.ComfortTierOffset;

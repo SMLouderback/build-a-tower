@@ -156,6 +156,9 @@ namespace BuildATower
         bool _infoDragging;
         Vector2 _dockDragOffset;
         Vector2 _infoDragOffset;
+        string _bulkOpsStatus;
+        float _bulkOpsStatusUntil;
+        const float BulkOpsStatusSeconds = 5f;
         Vector2 _infoScroll;
         float _lastBuildInfoTopY = 64f;
         TowerMapController _mapController;
@@ -516,7 +519,10 @@ namespace BuildATower
 
         void FitDockHeightToContent()
         {
-            var needed = BuildMenuLayoutDefaults.DockContentHeight(BuildToolIconCount, _catalog.Count);
+            var showStatus = !string.IsNullOrEmpty(_bulkOpsStatus) &&
+                             Time.realtimeSinceStartup <= _bulkOpsStatusUntil;
+            var needed = BuildMenuLayoutDefaults.DockContentHeight(BuildToolIconCount, _catalog.Count)
+                         + TowerBulkOpsHudLayout.ExtraDockHeight(showStatus);
             if (_dockRect.height + 0.5f >= needed)
                 return;
             _dockRect.height = needed;
@@ -949,6 +955,7 @@ namespace BuildATower
             var buildInfoTopY = gap + newsStripHeight + topBarHeight + 6f;
             EnsureBuildMenuLayout(buildInfoTopY);
             DrawBuildDock(iconStyle, title, label);
+            SyncClassTierBuildDock();
             DrawFamilyPopout(iconStyle, title, label, stars);
             DrawBuildInfoPanel(title, label, stars, agents, row, btnH);
             DrawBottomStatusBar(gap, barLabel, population, economyUnlocked);
@@ -987,6 +994,8 @@ namespace BuildATower
             simulation?.SetSpeedPreset(_speedBeforePause, paused: true);
             _pauseSaveMessage = null;
             _pauseUi = PauseUiState.Paused;
+            if (_classTierDock != null && _classTierDock.Visible)
+                _classTierDock.Visible = false;
         }
 
         void ResumeFromPause()
@@ -1004,6 +1013,8 @@ namespace BuildATower
             ClearMapsMode();
             _pauseSaveMessage = null;
             _pauseUi = PauseUiState.Playing;
+            if (_classTierDock != null && _classTierDock.Visible)
+                _classTierDock.Visible = false;
             UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
         }
 
@@ -3049,7 +3060,65 @@ namespace BuildATower
             var cy = _dockRect.y + BuildDockGripHeight + BuildPanelPad;
             cy = DrawToolIcons(cx, cy, iconStyle);
             cy += 2f;
-            DrawFamilyIcons(cx, cy, iconStyle);
+            cy = DrawFamilyIcons(cx, cy, iconStyle);
+            cy += TowerBulkOpsHudLayout.SectionGap;
+            DrawBulkOpsStrip(cx, cy, _dockRect.width - BuildPanelPad * 2f, label);
+        }
+
+        void DrawBulkOpsStrip(float cx, float cy, float inner, GUIStyle label)
+        {
+            if (build?.Grid == null)
+                return;
+
+            var enabled = GUI.enabled;
+            GUI.enabled = build.Grid.HasLobby;
+
+            const float gap = 3f;
+            var labels = new[] { "Staff", "Repair", "Off Hi", "Hot Hi", "Con Hi" };
+            var bw = (inner - gap * (labels.Length - 1)) / labels.Length;
+            for (var i = 0; i < labels.Length; i++)
+            {
+                var rect = new Rect(cx + i * (bw + gap), cy, bw, TowerBulkOpsHudLayout.ButtonRowHeight);
+                if (!GUI.Button(rect, labels[i]))
+                    continue;
+
+                TowerBulkOpsHudResult result = i switch
+                {
+                    0 => TowerBulkOpsHudActions.AutoStaff(build.Grid),
+                    1 => TowerBulkOpsHudActions.RepairAll(build.Grid, build.Wallet),
+                    2 => TowerBulkOpsHudActions.SetCategoryHigh(build.Grid, RoomCategory.Office),
+                    3 => TowerBulkOpsHudActions.SetCategoryHigh(build.Grid, RoomCategory.Hotel),
+                    4 => TowerBulkOpsHudActions.SetCategoryHigh(build.Grid, RoomCategory.Condo),
+                    _ => TowerBulkOpsHudResult.Empty(string.Empty)
+                };
+
+                if (result.RoomsAffected > 0 || result.DollarsSpent > 0)
+                    build.NotifyHudBulkMutation();
+
+                ShowBulkOpsStatus(result.Summary);
+            }
+
+            GUI.enabled = enabled;
+
+            if (string.IsNullOrEmpty(_bulkOpsStatus) || Time.realtimeSinceStartup > _bulkOpsStatusUntil)
+                return;
+
+            cy += TowerBulkOpsHudLayout.ButtonRowHeight + 2f;
+            var statusStyle = new GUIStyle(label)
+            {
+                fontSize = 11,
+                wordWrap = true,
+                normal = { textColor = new Color(0.75f, 0.72f, 0.65f, 1f) }
+            };
+            GUI.Label(new Rect(cx, cy, inner, TowerBulkOpsHudLayout.StatusRowHeight), _bulkOpsStatus, statusStyle);
+        }
+
+        void ShowBulkOpsStatus(string message)
+        {
+            if (string.IsNullOrEmpty(message))
+                return;
+            _bulkOpsStatus = message;
+            _bulkOpsStatusUntil = Time.realtimeSinceStartup + BulkOpsStatusSeconds;
         }
 
         void DrawFamilyPopout(GUIStyle iconStyle, GUIStyle title, GUIStyle label, StarSystem stars)
@@ -3121,8 +3190,34 @@ namespace BuildATower
         ClassTierBuildDock _classTierDock;
         RoomTypeSO[] _cachedTierRooms;
 
+        void SyncClassTierBuildDock()
+        {
+            if (_classTierDock == null) return;
+
+            if (_pauseUi != PauseUiState.Playing)
+            {
+                if (_classTierDock.Visible)
+                    _classTierDock.Visible = false;
+                return;
+            }
+
+            if (!_classTierDock.Visible)
+                return;
+
+            var rect = BuildChromeLayout.PlaceTierDock(
+                _dockRect,
+                ClassTierBuildDock.PreferredPanelSize,
+                new Vector2(Screen.width, Screen.height),
+                BuildPopoutGap);
+            _classTierDock.SetPanelScreenRect(rect);
+            _classTierDock.SyncSelection(build?.SelectedRoomType);
+        }
+
         void ToggleClassTierDock()
         {
+            if (_pauseUi != PauseUiState.Playing)
+                return;
+
             if (_classTierDock == null)
             {
                 var go = new GameObject("ClassTierBuildDock");
@@ -3139,6 +3234,8 @@ namespace BuildATower
             _classTierDock.SetRooms(_cachedTierRooms);
             _classTierDock.SyncSelection(build?.SelectedRoomType);
             _classTierDock.Visible = !_classTierDock.Visible;
+            if (_classTierDock.Visible)
+                SyncClassTierBuildDock();
         }
 
         static bool FamilyUsesSubgroups(BuildFamily family) =>

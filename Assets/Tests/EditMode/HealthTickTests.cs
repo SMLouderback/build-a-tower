@@ -48,12 +48,18 @@ namespace BuildATower.Tests
             health.SetIllness(2, 10f);
             Assert.IsFalse(health.AdvanceSickMarkTimer(2, 100f));
             health.SetIllness(2, 45f);
-            Assert.IsFalse(health.AdvanceSickMarkTimer(2, 300f), "Timer restarted from zero after dipping below 40.");
+            Assert.IsFalse(
+                health.AdvanceSickMarkTimer(2, HealthSystem.IllnessMarkMinutes - 1f),
+                "Timer restarted from zero after dipping below 40.");
 
             hotel.SetSick(true);
-            Assert.IsFalse(health.TryMarkSickRoom(2, 60f, rooms), "No eligible room.");
+            Assert.IsFalse(
+                health.TryMarkSickRoom(2, 2f, rooms),
+                "No eligible room.");
             hotel.SetSick(false);
-            Assert.IsTrue(health.TryMarkSickRoom(2, 0.01f, rooms), "Minutes were put back when nothing could be marked.");
+            Assert.IsTrue(
+                health.TryMarkSickRoom(2, 0.01f, rooms),
+                "Minutes were put back when nothing could be marked.");
         }
 
         [Test]

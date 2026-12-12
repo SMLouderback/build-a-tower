@@ -64,5 +64,27 @@ namespace BuildATower.Tests
 
             Object.DestroyImmediate(type);
         }
+
+        [Test]
+        public void BuildChromeLayout_PlaceTierDock_prefers_right_with_build_popout_gap()
+        {
+            var dock = new Rect(500f, 100f, 100f, 300f);
+            var tierSize = ClassTierBuildDock.PreferredPanelSize;
+            var rect = BuildChromeLayout.PlaceTierDock(dock, tierSize, new Vector2(1200f, 600f), gap: 4f);
+            Assert.AreEqual(604f, rect.x, 0.01f);
+            Assert.AreEqual(100f, rect.y, 0.01f);
+            Assert.AreEqual(tierSize.x, rect.width, 0.01f);
+            Assert.AreEqual(tierSize.y, rect.height, 0.01f);
+        }
+
+        [Test]
+        public void BuildChromeLayout_PlaceTierDock_flips_left_when_right_clips()
+        {
+            var dock = new Rect(700f, 100f, 100f, 300f);
+            var tierSize = ClassTierBuildDock.PreferredPanelSize;
+            var rect = BuildChromeLayout.PlaceTierDock(dock, tierSize, new Vector2(800f, 600f), gap: 4f);
+            Assert.AreEqual(416f, rect.x, 0.01f);
+            Assert.AreEqual(100f, rect.y, 0.01f);
+        }
     }
 }

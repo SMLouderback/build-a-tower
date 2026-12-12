@@ -117,9 +117,11 @@ namespace BuildATower
             if (FootLiftCache.TryGetValue(key, out var cached))
                 return cached;
 
-            var lift = frameSprite.bounds.min.y;
+            // Prefer a readable pixel scan: Unity sprite meshes for sparse test / keyed
+            // art often report a tiny non-zero bounds.min.y that is not the foot row.
+            var lift = ComputeFootLiftFromPixels(frameSprite);
             if (lift <= 0.001f)
-                lift = ComputeFootLiftFromPixels(frameSprite);
+                lift = frameSprite.bounds.min.y;
             if (lift <= 0.001f)
                 lift = DefaultFootLift;
             FootLiftCache[key] = lift;
@@ -265,13 +267,25 @@ namespace BuildATower
             var x1 = Mathf.FloorToInt(rect.xMax);
             var y0 = Mathf.FloorToInt(rect.yMin);
             var y1 = Mathf.FloorToInt(rect.yMax);
+            if (x1 <= x0 || y1 <= y0) return 0f;
 
+            Color32[] pixels;
+            try
+            {
+                pixels = tex.GetPixels32();
+            }
+            catch (UnityException)
+            {
+                return 0f;
+            }
+
+            var width = tex.width;
             var footRow = y0;
             for (var y = y0; y < y1; y++)
             {
                 for (var x = x0; x < x1; x++)
                 {
-                    if (tex.GetPixel(x, y).a <= 32) continue;
+                    if (pixels[y * width + x].a <= 32) continue;
                     footRow = y;
                     goto foundFoot;
                 }
@@ -279,7 +293,10 @@ namespace BuildATower
 
             foundFoot:
             var liftPixels = footRow - y0;
-            return liftPixels / frameSprite.pixelsPerUnit;
+            var ppu = frameSprite.pixelsPerUnit > 0.01f
+                ? frameSprite.pixelsPerUnit
+                : PixelsPerUnit;
+            return liftPixels / ppu;
         }
 
         static Texture2D CopyTexture(Texture2D srcTex)

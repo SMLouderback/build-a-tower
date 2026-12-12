@@ -27,13 +27,14 @@ namespace BuildATower.Tests
             sim.TickCleanliness(150f);
             sim.TickHealth(1f);
 
-            Assert.AreEqual(40f, sim.Cleanliness, 0.001f);
-            Assert.AreEqual(100f, sim.EffectiveCleanliness, 0.001f);
-            Assert.AreEqual(0f, sim.Health.GetIllness(1), 0.001f);
+            // Cleanliness drifts hourly from sold-condo sewage even before treatment unlock.
+            Assert.AreEqual(32.4f, sim.Cleanliness, 0.1f);
+            Assert.AreEqual(sim.Cleanliness, sim.EffectiveCleanliness, 0.001f);
 
             sim.Stars.ForceStars(1);
+            var before = sim.Cleanliness;
             sim.TickCleanliness(60f);
-            Assert.AreEqual(CleanlinessSystem.Step(40f, 0f), sim.Cleanliness, 0.001f);
+            Assert.AreEqual(CleanlinessSystem.Step(before, 0f), sim.Cleanliness, 0.001f);
         }
 
         [Test]

@@ -956,6 +956,7 @@ namespace BuildATower
             agent.TripLegs?.Clear();
             agent.TripLegIndex = 0;
             ClearElevatorTripState(agent);
+            ApplyIdleStandingPose(agent);
             return true;
         }
 
@@ -1003,6 +1004,7 @@ namespace BuildATower
                         Wealth = AgentWealth.ResolveBand(role, room.Type, _rng),
                         Gender = RollGender(_rng)
                     };
+                    ApplyIdleStandingPose(agent);
                     _agents.Add(agent);
                     existing++;
                 }
@@ -1142,11 +1144,9 @@ namespace BuildATower
             ClearElevatorTripState(agent);
             _elevators.RemoveFromQueues(agent.Id);
             ReleaseStairsOccupancy(agent);
-            var home = HomeCell(agent.HomeRoom, agent.HomeSlot);
-            agent.Cell = home;
-            agent.WorldPosition = new Vector2(home.x + 0.5f, home.y + 0.5f);
             agent.Phase = AgentPhase.AtHome;
             agent.PhaseAfterMove = AgentPhase.AtHome;
+            ApplyIdleStandingPose(agent);
             agent.GoalCell = null;
             agent.Path?.Clear();
             agent.PathIndex = 0;
@@ -2815,6 +2815,8 @@ namespace BuildATower
                 if (other == null || ReferenceEquals(other, checkingOut)) continue;
                 if (!ReferenceEquals(other.HomeRoom, checkingOut.HomeRoom)) continue;
                 if (other.Role is not (AgentRole.HotelGuest or AgentRole.EventVisitor)) continue;
+                // Already started checkout this morning — do not block Dirty for the last leaver.
+                if (other.CheckedOutToday) continue;
                 if (other.Phase == AgentPhase.Outside) continue;
                 return true;
             }
@@ -3534,6 +3536,10 @@ namespace BuildATower
                 agent.ParkingRoom = null;
                 agent.ParkingSlot = 0;
             }
+
+            if (agent.Phase is AgentPhase.AtHome or AgentPhase.Working
+                or AgentPhase.Staying or AgentPhase.VisitingShop)
+                ApplyIdleStandingPose(agent);
         }
 
         /// <summary>
@@ -3953,10 +3959,106 @@ namespace BuildATower
                 _ => AgentRole.CondoResident
             };
 
-        static Vector2Int HomeCell(RoomInstance room, int slot)
+        /// <summary>
+        /// Occupant standing cell inside a room. Slots are spaced across the full footprint
+        /// (not packed into the left edge) so visible people look like they are talking or
+        /// using different furniture instead of clumping in one corner.
+        /// </summary>
+        public static Vector2Int HomeCell(RoomInstance room, int slot)
         {
-            var x = room.Origin.x + Mathf.Min(slot, Mathf.Max(0, room.Size.x - 1));
-            return new Vector2Int(x, room.Origin.y);
+            if (room == null) return Vector2Int.zero;
+            var w = Mathf.Max(1, room.Size.x);
+            var h = Mathf.Max(1, room.Size.y);
+            var cells = w * h;
+            var capacity = room.Type != null
+                ? Mathf.Max(1, room.Type.maxOccupants)
+                : cells;
+            var index = SpreadSlotAcrossCells(slot, capacity, cells);
+            var col = index % w;
+            var row = index / w;
+            if (row >= h) row = h - 1;
+            return new Vector2Int(room.Origin.x + col, room.Origin.y + row);
+        }
+
+        /// <summary>
+        /// Maps slot 0..capacity-1 onto distinct-ish cells in a room of <paramref name="cells"/>
+        /// tiles. Two people in a wide room take opposite ends; a full office fills left→right.
+        /// </summary>
+        public static int SpreadSlotAcrossCells(int slot, int capacity, int cells)
+        {
+            cells = Mathf.Max(1, cells);
+            capacity = Mathf.Max(1, capacity);
+            if (slot < 0) slot = 0;
+            slot %= capacity;
+            if (cells == 1 || capacity == 1) return 0;
+            if (capacity <= cells)
+                return Mathf.RoundToInt(slot * (cells - 1f) / (capacity - 1f));
+            return slot % cells;
+        }
+
+        /// <summary>
+        /// Small deterministic offset inside a cell so two people sharing a tile still read
+        /// as a pair (conversation / object use) rather than a stacked sprite.
+        /// </summary>
+        public static Vector2 IdleStandingOffset(RoomInstance room, int slot)
+        {
+            if (room == null) return Vector2.zero;
+            var seed = unchecked(room.InstanceId * 37 + slot * 17 + 11);
+            if (seed < 0) seed = -seed;
+            var ox = ((seed % 7) - 3) * 0.07f;
+            var oy = (((seed / 7) % 5) - 2) * 0.05f;
+            return new Vector2(ox, oy);
+        }
+
+        public static Vector2 HomeWorldPosition(RoomInstance room, int slot)
+        {
+            var cell = HomeCell(room, slot);
+            var offset = IdleStandingOffset(room, slot);
+            return new Vector2(cell.x + 0.5f + offset.x, cell.y + 0.5f + offset.y);
+        }
+
+        static void ApplyIdleStandingPose(Agent agent)
+        {
+            if (agent == null) return;
+
+            RoomInstance room = null;
+            var slot = 0;
+            if (IsServiceRole(agent.Role) &&
+                agent.Phase == AgentPhase.Working &&
+                agent.ServiceTarget != null)
+            {
+                // Working a job site — stand inside the claimed room, not back at ops.
+                room = agent.ServiceTarget;
+                slot = agent.Id;
+            }
+            else if (agent.Phase == AgentPhase.Working && agent.WorkplaceRoom != null)
+            {
+                room = agent.WorkplaceRoom;
+                slot = agent.WorkplaceSlot;
+            }
+            else if (agent.Phase == AgentPhase.Working &&
+                     agent.Role == AgentRole.OfficeWorker &&
+                     agent.HomeRoom != null)
+            {
+                // Office desks use HomeRoom/HomeSlot (no separate WorkplaceRoom).
+                room = agent.HomeRoom;
+                slot = agent.HomeSlot;
+            }
+            else if (agent.Phase is AgentPhase.VisitingShop && agent.VisitTarget != null)
+            {
+                room = agent.VisitTarget;
+                slot = agent.Id;
+            }
+            else if (agent.HomeRoom != null &&
+                     agent.Phase is AgentPhase.AtHome or AgentPhase.Staying)
+            {
+                room = agent.HomeRoom;
+                slot = agent.HomeSlot;
+            }
+
+            if (room == null) return;
+            agent.Cell = HomeCell(room, slot);
+            agent.WorldPosition = HomeWorldPosition(room, slot);
         }
 
         public static Vector2Int LobbyExitCell(TowerGrid grid) =>

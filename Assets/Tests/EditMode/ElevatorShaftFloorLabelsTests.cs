@@ -132,19 +132,20 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 10, 0, out _);
             TestPower.Energize(grid);
-            BuildSupportBand(grid, 0, 10, 10);
-            Assert.IsTrue(grid.TryPlaceSkyLobby(SkyLobby(), 0, 10, 5, out _));
+            const int skyFloor = TowerGrid.MinSkyLobbySpacing; // 15 above ground lobby
+            BuildSupportBand(grid, 0, 10, skyFloor + 2);
+            Assert.IsTrue(grid.TryPlaceSkyLobby(SkyLobby(), 0, 10, skyFloor, out _));
 
             Assert.IsTrue(grid.TryPlace(ExpressElevator(), new Vector2Int(2, 0), out var shaftRoom));
             TestPower.Energize(grid);
-            Assert.IsTrue(grid.TryExtendElevator(shaftRoom, 0, 8, out _));
+            Assert.IsTrue(grid.TryExtendElevator(shaftRoom, 0, skyFloor + 1, out _));
             TestPower.Energize(grid);
 
             var elevators = new ElevatorSystem();
             elevators.SyncFromGrid(grid);
             var shaft = elevators.Shafts.Single(s => s.Kind == ElevatorShaftKind.Express);
             Assert.IsTrue(shaft.Serves(0));
-            Assert.IsTrue(shaft.Serves(5));
+            Assert.IsTrue(shaft.Serves(skyFloor));
             Assert.IsFalse(shaft.Serves(3));
 
             _labels.Sync(grid, elevators, _root.transform);
@@ -152,14 +153,14 @@ namespace BuildATower.Tests
             var enabled = EnabledLabels(_root.transform);
             var lobby = enabled.Single(tm => Mathf.Approximately(tm.transform.position.y, 0.5f));
             var mid = enabled.Single(tm => Mathf.Approximately(tm.transform.position.y, 3.5f));
-            var sky = enabled.Single(tm => Mathf.Approximately(tm.transform.position.y, 5.5f));
+            var sky = enabled.Single(tm => Mathf.Approximately(tm.transform.position.y, skyFloor + 0.5f));
 
             Assert.AreEqual("L", lobby.text);
-            Assert.AreEqual((Color32)ElevatorShaftFloorLabels.ActiveColor, (Color32)lobby.color);
+            AssertLabelColor(ElevatorShaftFloorLabels.ActiveColor, lobby.color);
             Assert.AreEqual("3", mid.text);
-            Assert.AreEqual((Color32)ElevatorShaftFloorLabels.MutedColor, (Color32)mid.color);
-            Assert.AreEqual("SL5", sky.text);
-            Assert.AreEqual((Color32)ElevatorShaftFloorLabels.ActiveColor, (Color32)sky.color);
+            AssertLabelColor(ElevatorShaftFloorLabels.MutedColor, mid.color);
+            Assert.AreEqual("SL" + skyFloor, sky.text);
+            AssertLabelColor(ElevatorShaftFloorLabels.ActiveColor, sky.color);
         }
 
         [Test]
@@ -190,6 +191,17 @@ namespace BuildATower.Tests
 
             _labels.Clear();
             Assert.AreEqual(0, EnabledLabels(_root.transform).Length);
+        }
+
+        static void AssertLabelColor(Color expected, Color actual)
+        {
+            // TextMesh stores Color32; float Color→byte can off-by-one vs a second cast.
+            var e = (Color32)expected;
+            var a = (Color32)actual;
+            Assert.AreEqual(e.r, a.r, 1, "color.r");
+            Assert.AreEqual(e.g, a.g, 1, "color.g");
+            Assert.AreEqual(e.b, a.b, 1, "color.b");
+            Assert.AreEqual(e.a, a.a, 1, "color.a");
         }
     }
 }

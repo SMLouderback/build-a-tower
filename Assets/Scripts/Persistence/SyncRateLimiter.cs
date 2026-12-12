@@ -51,5 +51,16 @@ namespace BuildATower
             _consecutiveFailures = 0;
             _nextAllowedTime = 0d;
         }
+
+        public int RemainingBackoffSecondsCeil(double nowSeconds)
+        {
+            if (IsBudgetExhausted)
+                return 0;
+
+            if (nowSeconds >= _nextAllowedTime)
+                return 0;
+
+            return (int)Math.Ceiling(_nextAllowedTime - nowSeconds);
+        }
     }
 }

@@ -11,6 +11,9 @@ namespace BuildATower
     {
         public const string LayoutResource = "UI/BuildDock/BuildDock";
 
+        /// <summary>Matches BuildDock.uss fixed width and stacked content height.</summary>
+        public static readonly Vector2 PreferredPanelSize = new(280f, 316f);
+
         readonly List<RoomTypeSO> _rooms = new();
         UIDocument _document;
         ClassTier _tier = ClassTier.Lower;
@@ -21,9 +24,15 @@ namespace BuildATower
 
         public void SyncSelection(RoomTypeSO activeRoom)
         {
+            var nextTier = activeRoom != null
+                ? RoomStateVisuals.TierFor(activeRoom.luxuryBand)
+                : _tier;
+            if (ReferenceEquals(_selected, activeRoom) && _tier == nextTier)
+                return;
+
             _selected = activeRoom;
             if (activeRoom != null)
-                _tier = RoomStateVisuals.TierFor(activeRoom.luxuryBand);
+                _tier = nextTier;
             if (Visible) Rebuild();
         }
 
@@ -79,12 +88,25 @@ namespace BuildATower
             if (sheet != null)
                 root.styleSheets.Add(sheet);
             root.style.position = Position.Absolute;
-            root.style.left = 16;
-            root.style.bottom = 16;
             BindTab("tab-lower", ClassTier.Lower);
             BindTab("tab-mid", ClassTier.Mid);
             BindTab("tab-upper", ClassTier.Upper);
             Rebuild();
+        }
+
+        /// <summary>Position the UITK panel in screen space (IMGUI top-left origin).</summary>
+        public void SetPanelScreenRect(Rect screenRect)
+        {
+            EnsureDocument();
+            if (_document?.rootVisualElement == null) return;
+            var root = _document.rootVisualElement;
+            root.style.position = Position.Absolute;
+            root.style.left = screenRect.x;
+            root.style.top = screenRect.y;
+            root.style.width = screenRect.width;
+            root.style.height = screenRect.height;
+            root.style.right = StyleKeyword.Initial;
+            root.style.bottom = StyleKeyword.Initial;
         }
 
         void BindTab(string name, ClassTier tier)

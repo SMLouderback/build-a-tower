@@ -67,17 +67,57 @@ namespace BuildATower.Tests
         [Test]
         public void FootLiftFromPivot_reads_lowest_opaque_row()
         {
-            var tex = new Texture2D(96, 256, TextureFormat.RGBA32, false);
-            var pixels = new Color32[96 * 256];
+            AgentSpriteArt.ResetForTests();
+            const int w = 96;
+            const int h = 256;
+            const int footRow = 24;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            var pixels = new Color32[w * h];
             for (var i = 0; i < pixels.Length; i++)
                 pixels[i] = new Color32(0, 0, 0, 0);
-            pixels[96 * 24 + 48] = new Color32(255, 255, 255, 255);
+            for (var x = 0; x < w; x++)
+                pixels[w * footRow + x] = new Color32(255, 255, 255, 255);
             tex.SetPixels32(pixels);
-            tex.Apply();
+            tex.Apply(false, false);
 
-            var frame = Sprite.Create(tex, new Rect(0f, 0f, 96f, 256f), new Vector2(0.5f, 0f), 128f);
+            // Sanity: opaque row must round-trip before Sprite.Create.
+            var roundTrip = tex.GetPixels32();
+            Assert.Greater(roundTrip[w * footRow + 0].a, 200);
+
+            var frame = Sprite.Create(
+                tex,
+                new Rect(0f, 0f, w, h),
+                new Vector2(0.5f, 0f),
+                AgentSpriteArt.PixelsPerUnit,
+                0,
+                SpriteMeshType.FullRect);
+            Assert.AreSame(tex, frame.texture);
+            Assert.IsTrue(frame.texture.isReadable);
+
+            // Re-apply the foot row after Sprite.Create (Unity may touch the texture).
+            tex.SetPixels32(pixels);
+            tex.Apply(false, false);
+            AgentSpriteArt.ResetForTests();
+
+            var scanned = tex.GetPixels32();
+            var lowest = -1;
+            for (var y = 0; y < h && lowest < 0; y++)
+            for (var x = 0; x < w; x++)
+            {
+                if (scanned[y * w + x].a <= 32) continue;
+                lowest = y;
+                break;
+            }
+
+            Assert.AreEqual(footRow, lowest, "texture opaque foot row");
+            Assert.AreEqual(AgentSpriteArt.PixelsPerUnit, frame.pixelsPerUnit, 0.01f);
+
             var lift = AgentSpriteArt.FootLiftFromPivot(frame);
-            Assert.AreEqual(24f / 128f, lift, 0.05f);
+            Assert.AreEqual(footRow / AgentSpriteArt.PixelsPerUnit, lift, 0.05f);
         }
 
         static Sprite DummyStrip(int width, int height)

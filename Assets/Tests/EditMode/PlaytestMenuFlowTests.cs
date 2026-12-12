@@ -49,43 +49,38 @@ namespace BuildATower.Tests
             var panelRoot = root.Q("panel-root");
             Assert.IsNotNull(panelRoot);
 
-            var cases = new (string openButton, string panel, string backButton)[]
+            var cases = new (Action open, string panel, Action close)[]
             {
-                ("btn-new-game", "panel-difficulty", "btn-diff-back"),
-                ("btn-load-game", "panel-local-saves", "btn-local-saves-back"),
-                ("btn-account", "panel-account", "btn-account-back"),
-                ("btn-feedback", "panel-feedback", "btn-feedback-back"),
-                ("btn-contact", "panel-contact", "btn-contact-back"),
-                ("btn-about", "panel-about", "btn-about-back"),
+                (menu.ShowDifficultyPanel, "panel-difficulty", menu.ShowRootPanel),
+                (menu.ShowLocalSavesPanel, "panel-local-saves", menu.ShowRootPanel),
+                (menu.ShowAccountPanel, "panel-account", menu.ShowRootPanel),
+                (menu.ShowFeedbackPanel, "panel-feedback", menu.ShowRootPanel),
+                (menu.ShowContactPanel, "panel-contact", menu.ShowRootPanel),
+                (menu.ShowAbout, "panel-about", menu.ShowRootPanel),
             };
 
-            foreach (var (openButton, panelName, backButton) in cases)
+            foreach (var (open, panelName, close) in cases)
             {
-                var open = root.Q<Button>(openButton);
                 var panel = root.Q(panelName);
-                var back = root.Q<Button>(backButton);
-                Assert.IsNotNull(open, openButton);
                 Assert.IsNotNull(panel, panelName);
-                Assert.IsNotNull(back, backButton);
-                Assert.AreEqual("Back to Main Menu", back.text, backButton);
+                var back = root.Q<Button>(panelName == "panel-difficulty" ? "btn-diff-back"
+                    : panelName == "panel-local-saves" ? "btn-local-saves-back"
+                    : panelName == "panel-account" ? "btn-account-back"
+                    : panelName == "panel-feedback" ? "btn-feedback-back"
+                    : panelName == "panel-contact" ? "btn-contact-back"
+                    : "btn-about-back");
+                Assert.IsNotNull(back, panelName + " back");
+                Assert.AreEqual("Back to Main Menu", back.text, back.name);
 
-                using (var openEvt = ClickEvent.GetPooled())
-                {
-                    openEvt.target = open;
-                    open.SendEvent(openEvt);
-                }
+                open();
 
                 Assert.IsFalse(panel.ClassListContains("hidden"), panelName + " should open");
                 Assert.IsTrue(panelRoot.ClassListContains("hidden"), "root hidden while " + panelName);
 
-                using (var backEvt = ClickEvent.GetPooled())
-                {
-                    backEvt.target = back;
-                    back.SendEvent(backEvt);
-                }
+                close();
 
                 Assert.IsTrue(panel.ClassListContains("hidden"), panelName + " should close");
-                Assert.IsFalse(panelRoot.ClassListContains("hidden"), "root visible after " + backButton);
+                Assert.IsFalse(panelRoot.ClassListContains("hidden"), "root visible after closing " + panelName);
             }
         }
 

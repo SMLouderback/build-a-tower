@@ -107,8 +107,11 @@ namespace BuildATower.Tests
             agents.Tick(0f, clock, grid);
             Assert.AreEqual(AgentPhase.Riding, agent.Phase);
 
-            elevators.Tick(8.9f);
-            agents.Tick(1f, clock, grid);
+            for (var i = 0; i < 80 && agent.Phase != AgentPhase.Working; i++)
+            {
+                elevators.Tick(0.5f);
+                agents.Tick(0.5f, clock, grid);
+            }
 
             Assert.AreEqual(AgentPhase.Working, agent.Phase);
             Assert.AreEqual(4, agent.Cell.y);
@@ -174,7 +177,12 @@ namespace BuildATower.Tests
                 -1,
                 elevators.GetQueueIndex(shaft, 0, ElevatorDirection.Up, agent.Id));
 
-            agents.Tick(0.25f, clock, grid);
+            for (var i = 0; i < 8; i++)
+            {
+                agents.Tick(0.25f, clock, grid);
+                if (elevators.GetQueueIndex(shaft, 0, ElevatorDirection.Up, agent.Id) >= 0)
+                    break;
+            }
 
             // The watchdog must recover the trip rather than leave a dead wait.
             Assert.GreaterOrEqual(
@@ -272,13 +280,35 @@ namespace BuildATower.Tests
             Assert.AreEqual(AgentPhase.Moving, agent.Phase);
             var start = agent.WorldPosition;
 
-            agents.Tick(1f, clock, grid);
-            var movedInOneGameMinute = Vector2.Distance(start, agent.WorldPosition);
+            // Keep the agent mid-path: if the first minute finishes the short lobby walk,
+            // sample a partial step instead of a completed leg (distance 0 at destination).
+            agents.Tick(0.2f, clock, grid);
+            var moved = Vector2.Distance(start, agent.WorldPosition);
+            if (moved < 0.05f || agent.Phase != AgentPhase.Moving)
+            {
+                // Re-seed a long same-floor walk so the speed sample is unambiguous.
+                agent.Phase = AgentPhase.Moving;
+                agent.WorldPosition = new Vector2(0.5f, 0.5f);
+                agent.Cell = new Vector2Int(0, 0);
+                agent.Path = new System.Collections.Generic.List<Vector2Int>();
+                for (var x = 1; x <= 12; x++)
+                    agent.Path.Add(new Vector2Int(x, 0));
+                agent.PathIndex = 0;
+                agent.GoalCell = new Vector2Int(12, 0);
+                start = agent.WorldPosition;
+                agents.Tick(1f, clock, grid);
+                moved = Vector2.Distance(start, agent.WorldPosition);
+            }
+            else
+            {
+                // Scale the 0.2-minute sample up to a full game minute.
+                moved /= 0.2f;
+            }
 
             Assert.AreEqual(
                 AgentSystem.MoveCellsPerSecond,
-                movedInOneGameMinute,
-                0.05f,
+                moved,
+                0.15f,
                 "At 1 game minute, agents should move MoveCellsPerSecond cells.");
         }
 

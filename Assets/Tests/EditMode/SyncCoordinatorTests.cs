@@ -156,6 +156,141 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public async Task Offline_upload_uses_exponential_backoff_for_next_retry_delay()
+        {
+            GameSession.SetCurrentAccountId(AccountId);
+            transport.UploadResult = CloudSlotUploadResult.Failed(CloudError.Offline, "offline");
+            var now = 100d;
+            var limiter = new SyncRateLimiter();
+            var coordinator = new SyncCoordinator(transport, repository, () => now, limiter);
+
+            await coordinator.EnqueueUploadAfterLocalSuccess(
+                SaveWriteResult.Succeeded(),
+                1,
+                Snapshot(10),
+                0);
+            Assert.AreEqual(SyncStatus.Pending, coordinator.Status);
+            Assert.AreEqual(2, coordinator.NextRetryDelaySeconds);
+            Assert.AreEqual(1, transport.Uploads.Count);
+
+            now = 101d;
+            var gated = await coordinator.EnqueueUploadAfterLocalSuccess(
+                SaveWriteResult.Succeeded(),
+                1,
+                Snapshot(11),
+                0);
+            Assert.AreEqual(SyncStatus.Pending, gated.Status);
+            Assert.AreEqual(1, transport.Uploads.Count);
+            Assert.AreEqual(1, coordinator.NextRetryDelaySeconds);
+
+            now = 102d;
+            await coordinator.EnqueueUploadAfterLocalSuccess(
+                SaveWriteResult.Succeeded(),
+                1,
+                Snapshot(12),
+                0);
+            Assert.AreEqual(4, coordinator.NextRetryDelaySeconds);
+            Assert.AreEqual(2, transport.Uploads.Count);
+
+            now = 106d;
+            await coordinator.EnqueueUploadAfterLocalSuccess(
+                SaveWriteResult.Succeeded(),
+                1,
+                Snapshot(13),
+                0);
+            Assert.AreEqual(8, coordinator.NextRetryDelaySeconds);
+            Assert.AreEqual(3, transport.Uploads.Count);
+        }
+
+        [Test]
+        public async Task Successful_upload_resets_rate_limiter_and_allows_immediate_retry()
+        {
+            GameSession.SetCurrentAccountId(AccountId);
+            var now = 0d;
+            var limiter = new SyncRateLimiter();
+            var coordinator = new SyncCoordinator(transport, repository, () => now, limiter);
+            transport.UploadResult = CloudSlotUploadResult.Failed(CloudError.Offline, "offline");
+
+            await coordinator.EnqueueUploadAfterLocalSuccess(
+                SaveWriteResult.Succeeded(),
+                1,
+                Snapshot(10),
+                0);
+            Assert.AreEqual(2, coordinator.NextRetryDelaySeconds);
+
+            now = 0.5d;
+            await coordinator.EnqueueUploadAfterLocalSuccess(
+                SaveWriteResult.Succeeded(),
+                1,
+                Snapshot(11),
+                0);
+            Assert.AreEqual(1, transport.Uploads.Count);
+
+            transport.UploadResult = CloudSlotUploadResult.Succeeded(5);
+            now = 2d;
+            var success = await coordinator.EnqueueUploadAfterLocalSuccess(
+                SaveWriteResult.Succeeded(),
+                1,
+                Snapshot(12),
+                0);
+            Assert.AreEqual(SyncStatus.Synced, success.Status);
+            Assert.AreEqual(0, coordinator.NextRetryDelaySeconds);
+
+            transport.UploadResult = CloudSlotUploadResult.Failed(CloudError.Offline, "offline again");
+            now = 2.1d;
+            await coordinator.EnqueueUploadAfterLocalSuccess(
+                SaveWriteResult.Succeeded(),
+                1,
+                Snapshot(13),
+                0);
+            Assert.AreEqual(2, coordinator.NextRetryDelaySeconds);
+            Assert.AreEqual(3, transport.Uploads.Count);
+        }
+
+        [Test]
+        public async Task Exhausted_retry_budget_skips_transport_and_reports_error()
+        {
+            GameSession.SetCurrentAccountId(AccountId);
+            transport.UploadResult = CloudSlotUploadResult.Failed(CloudError.Offline, "offline");
+            var now = 0d;
+            var limiter = new SyncRateLimiter(maxConsecutiveFailures: 2);
+            var coordinator = new SyncCoordinator(transport, repository, () => now, limiter);
+
+            await coordinator.EnqueueUploadAfterLocalSuccess(
+                SaveWriteResult.Succeeded(),
+                1,
+                Snapshot(10),
+                0);
+            now = 2d;
+            await coordinator.EnqueueUploadAfterLocalSuccess(
+                SaveWriteResult.Succeeded(),
+                1,
+                Snapshot(11),
+                0);
+            Assert.AreEqual(2, transport.Uploads.Count);
+
+            var blocked = await coordinator.EnqueueUploadAfterLocalSuccess(
+                SaveWriteResult.Succeeded(),
+                1,
+                Snapshot(12),
+                0);
+            Assert.AreEqual(SyncStatus.Error, blocked.Status);
+            Assert.AreEqual(SyncStatus.Error, coordinator.Status);
+            Assert.AreEqual(2, transport.Uploads.Count);
+
+            limiter.Reset();
+            now = 100d;
+            transport.UploadResult = CloudSlotUploadResult.Succeeded(3);
+            var afterReset = await coordinator.EnqueueUploadAfterLocalSuccess(
+                SaveWriteResult.Succeeded(),
+                1,
+                Snapshot(14),
+                0);
+            Assert.AreEqual(SyncStatus.Synced, afterReset.Status);
+            Assert.AreEqual(3, transport.Uploads.Count);
+        }
+
+        [Test]
         public async Task Keep_cloud_download_failure_does_not_replace_local_save()
         {
             GameSession.SetCurrentAccountId(AccountId);

@@ -442,7 +442,13 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out var shaft));
             TestPower.Energize(grid);
             Assert.IsTrue(grid.TryResizeElevator(shaft, 0, 2, out _));
-            Assert.IsTrue(grid.TryPlace(Office(), new Vector2Int(0, 2), out var office));
+            // 1-wide office sits only behind the shaft cell (no side support needed).
+            var behind = ScriptableObject.CreateInstance<RoomTypeSO>();
+            behind.id = "office_narrow";
+            behind.category = RoomCategory.Office;
+            behind.size = Vector2Int.one;
+            behind.allowAboveGround = true;
+            Assert.IsTrue(grid.TryPlace(behind, new Vector2Int(0, 2), out var office));
             TestPower.Energize(grid);
             Assert.IsTrue(grid.TryGetRoomAt(new Vector2Int(0, 2), out shaft));
             Assert.IsTrue(grid.TryResizeElevator(shaft, 0, 1, out _));

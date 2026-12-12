@@ -250,14 +250,9 @@ namespace BuildATower.Tests
             clock.AdvanceMinutes(6 * 60);
             agents.Tick(1f, clock, grid);
 
-            var workplaceCell = new Vector2Int(
-                condo.WorkplaceRoom.Origin.x,
-                condo.WorkplaceRoom.Origin.y);
             var headedToWork =
                 condo.Phase == AgentPhase.Working ||
-                (condo.Phase == AgentPhase.Moving &&
-                 condo.GoalCell.HasValue &&
-                 condo.GoalCell.Value == workplaceCell) ||
+                (condo.Phase == AgentPhase.Moving && condo.PhaseAfterMove == AgentPhase.Working) ||
                 (condo.Phase is AgentPhase.WaitingAtElevator or AgentPhase.Riding &&
                  condo.PhaseAfterMove == AgentPhase.Working);
 

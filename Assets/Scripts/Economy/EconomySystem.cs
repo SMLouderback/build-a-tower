@@ -309,6 +309,7 @@ namespace BuildATower
             room.RecordLifetimeIncome(amount);
             _lastIncomeByRoom[room.InstanceId] = amount;
             HasRecordedEconomyEvent = true;
+            GameSession.MarkGameplaySaveDirty();
             return true;
         }
 

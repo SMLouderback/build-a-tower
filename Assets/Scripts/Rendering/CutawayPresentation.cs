@@ -61,9 +61,6 @@ namespace BuildATower
             return EaseInOutQuad(half);
         }
 
-        public static float CableSway(float time, float floor) =>
-            Mathf.Sin(time * 2.2f + floor * 0.35f) * 0.015f;
-
         public static float AgentLane(int agentId) =>
             ((agentId & 3) - 1) * AgentLaneZ;
 

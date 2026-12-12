@@ -565,13 +565,21 @@ namespace BuildATower
                 var restoredSeen = new HashSet<RoomInstance>();
                 foreach (var vacatedCell in vacated)
                 {
-                    // Stacked stairs/ramps may still cover this landing â€” keep the chain.
+                    // Stacked stairs/ramps may still cover this landing — keep the chain.
                     if (IsStairs(room))
                     {
                         var otherStairs = FindStairsCovering(vacatedCell);
                         if (otherStairs != null)
                         {
                             _cells[vacatedCell] = otherStairs;
+                            continue;
+                        }
+
+                        // Stairs often sit on a ramp; prefer the live ramp room over a deeper underlay.
+                        var rampUnderStairs = FindParkingRampCovering(vacatedCell);
+                        if (rampUnderStairs != null)
+                        {
+                            _cells[vacatedCell] = rampUnderStairs;
                             continue;
                         }
                     }
@@ -859,6 +867,16 @@ namespace BuildATower
                 // Keep the original underlay when stacking over another stairs segment.
                 if (IsStairs(occupant))
                     continue;
+
+                // Ramp already bookmarked parking (or lobby). Do not replace that deeper
+                // underlay with the ramp itself — demolish uses FindParkingRampCovering
+                // to resurface the ramp, then underStairs restores the room beneath.
+                if (IsParkingRamp(occupant))
+                {
+                    if (!_underStairs.ContainsKey(cell))
+                        _underStairs[cell] = occupant;
+                    continue;
+                }
 
                 _underStairs[cell] = occupant;
             }
@@ -1476,10 +1494,15 @@ namespace BuildATower
                             $"Room {room.InstanceId} overlaps an elevator at ({cell.x}, {cell.y}).");
 
                     // Stacking onto earlier transit keeps whatever that transit already covered.
-                    if (cells.TryGetValue(cell, out var occupant) &&
-                        !IsStairs(occupant) &&
-                        !IsParkingRamp(occupant))
-                        underStairs[cell] = occupant;
+                    // When stairs land on a ramp, keep the ramp's deeper underlay (parking/lobby)
+                    // instead of bookmarking the ramp (FindParkingRampCovering resurfaces it).
+                    if (cells.TryGetValue(cell, out var occupant))
+                    {
+                        if (!IsStairs(occupant) && !IsParkingRamp(occupant))
+                            underStairs[cell] = occupant;
+                        else if (IsParkingRamp(occupant) && !underStairs.ContainsKey(cell))
+                            underStairs[cell] = occupant;
+                    }
 
                     cells[cell] = room;
                     stairsAndRampCells.Add(cell);

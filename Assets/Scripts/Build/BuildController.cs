@@ -406,6 +406,15 @@ namespace BuildATower
             return true;
         }
 
+        /// <summary>Persistence + view refresh after HUD bulk ops mutate the grid.</summary>
+        public void NotifyHudBulkMutation()
+        {
+            GameSession.MarkGameplaySaveDirty();
+            NotifyGridChanged();
+            RefreshHelpText();
+            StateChanged?.Invoke();
+        }
+
         public bool TrySetSelectedElevatorMaintenance(bool inMaintenance)
         {
             if (SelectedRoom?.Type == null || !SelectedRoom.Type.isElevatorShaft)

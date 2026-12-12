@@ -17,10 +17,11 @@ namespace BuildATower
 
         readonly ICloudSaveTransport transport;
         readonly LocalSaveRepository repository;
+        readonly SyncRateLimiter rateLimiter;
+        readonly Func<double> nowSeconds;
 
         TowerSnapshotV1 pendingSnapshot;
         int pendingSlotId;
-        int consecutiveFailures;
 
         public SyncCoordinator(AccountClient accountClient, LocalSaveRepository repository)
             : this(new AccountClientCloudSaveTransport(accountClient), repository)
@@ -28,9 +29,20 @@ namespace BuildATower
         }
 
         public SyncCoordinator(ICloudSaveTransport transport, LocalSaveRepository repository)
+            : this(transport, repository, null, null)
+        {
+        }
+
+        public SyncCoordinator(
+            ICloudSaveTransport transport,
+            LocalSaveRepository repository,
+            Func<double> nowSeconds,
+            SyncRateLimiter rateLimiter)
         {
             this.transport = transport ?? throw new ArgumentNullException(nameof(transport));
             this.repository = repository ?? throw new ArgumentNullException(nameof(repository));
+            this.nowSeconds = nowSeconds ?? (() => Time.realtimeSinceStartupAsDouble);
+            this.rateLimiter = rateLimiter ?? new SyncRateLimiter();
             Status = SyncStatus.Synced;
         }
 
@@ -38,6 +50,17 @@ namespace BuildATower
         public CloudConflictInfo LastConflict { get; private set; }
         public long CloudRevision { get; private set; }
         public int NextRetryDelaySeconds { get; private set; }
+        string _lastTransportMessage;
+
+        /// <summary>
+        /// Clears backoff/budget (e.g. after sign-in or explicit user retry).
+        /// </summary>
+        public void ResetRateLimit()
+        {
+            rateLimiter.Reset();
+            NextRetryDelaySeconds = 0;
+            _lastTransportMessage = null;
+        }
 
         public async Task<SyncResult> EnqueueUploadAfterLocalSuccess(
             SaveWriteResult localWrite,
@@ -50,7 +73,10 @@ namespace BuildATower
                 return SetStatus(SyncStatus.Error, "Cloud upload skipped because the local save failed.");
 
             if (string.IsNullOrWhiteSpace(GameSession.CurrentAccountId))
+            {
+                ResetRateLimit();
                 return SetStatus(SyncStatus.Synced);
+            }
 
             if (snapshot == null)
                 return SetStatus(SyncStatus.Error, "Cloud upload skipped because the snapshot is missing.");
@@ -58,6 +84,9 @@ namespace BuildATower
             pendingSlotId = slotId;
             pendingSnapshot = snapshot;
             ApplyCloudMetadata(snapshot, slotId, lastSeenRevision);
+
+            if (!TryBeginTransportAttempt(out var blocked))
+                return blocked;
 
             var upload = CreateUpload(snapshot, lastSeenRevision);
             var result = await transport.UploadSlot(slotId, upload, cancellationToken);
@@ -68,6 +97,9 @@ namespace BuildATower
         {
             if (LastConflict == null || pendingSnapshot == null)
                 return SetStatus(SyncStatus.Error, "No cloud conflict is waiting to be resolved.");
+
+            if (!TryBeginTransportAttempt(out var blocked))
+                return blocked;
 
             var expectedRevision = LastConflict.CurrentRevision;
             ApplyCloudMetadata(pendingSnapshot, pendingSlotId, expectedRevision);
@@ -80,6 +112,9 @@ namespace BuildATower
         {
             if (LastConflict == null)
                 return SetStatus(SyncStatus.Error, "No cloud conflict is waiting to be resolved.");
+
+            if (!TryBeginTransportAttempt(out var blocked))
+                return blocked;
 
             var result = await transport.DownloadSlot(pendingSlotId, cancellationToken);
             if (!result.Success)
@@ -102,8 +137,9 @@ namespace BuildATower
             CloudRevision = result.Download.revision;
             pendingSnapshot = null;
             LastConflict = null;
-            consecutiveFailures = 0;
+            rateLimiter.RecordSuccess();
             NextRetryDelaySeconds = 0;
+            _lastTransportMessage = null;
             return SetStatus(SyncStatus.Synced);
         }
 
@@ -135,19 +171,45 @@ namespace BuildATower
 
             pendingSnapshot = null;
             LastConflict = null;
-            consecutiveFailures = 0;
+            rateLimiter.RecordSuccess();
             NextRetryDelaySeconds = 0;
+            _lastTransportMessage = null;
             return SetStatus(SyncStatus.Synced);
+        }
+
+        bool TryBeginTransportAttempt(out SyncResult blocked)
+        {
+            blocked = default;
+            if (rateLimiter.CanAttempt(nowSeconds()))
+                return true;
+
+            RefreshNextRetryDelay();
+            if (rateLimiter.IsBudgetExhausted)
+            {
+                blocked = SetStatus(
+                    SyncStatus.Error,
+                    "Cloud sync paused after too many failures. Sign out and sign in again, or call ResetRateLimit to retry.");
+                return false;
+            }
+
+            var pendingMsg = string.IsNullOrWhiteSpace(_lastTransportMessage)
+                ? "Cloud sync is waiting for the next retry window."
+                : _lastTransportMessage;
+            blocked = SetStatus(SyncStatus.Pending, pendingMsg);
+            return false;
+        }
+
+        void RefreshNextRetryDelay()
+        {
+            NextRetryDelaySeconds = rateLimiter.RemainingBackoffSecondsCeil(nowSeconds());
         }
 
         SyncResult MarkPending(string message)
         {
-            consecutiveFailures++;
-            NextRetryDelaySeconds = consecutiveFailures == 1
-                ? 2
-                : consecutiveFailures == 2
-                    ? 8
-                    : 32;
+            if (!string.IsNullOrWhiteSpace(message))
+                _lastTransportMessage = message;
+            rateLimiter.RecordFailure(nowSeconds());
+            RefreshNextRetryDelay();
             return SetStatus(SyncStatus.Pending, message);
         }
 

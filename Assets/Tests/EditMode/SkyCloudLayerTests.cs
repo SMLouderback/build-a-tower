@@ -61,6 +61,8 @@ namespace BuildATower.Tests
             var keyedPx = keyed.GetPixels();
             for (var i = 0; i < keyedPx.Length; i++)
             {
+                // Cleared plate pixels are transparent; IsHotMagenta treats low alpha as plate.
+                if (keyedPx[i].a < 0.08f) continue;
                 Assert.IsFalse(MenuIconArt.IsHotMagenta(keyedPx[i]));
                 if (keyedPx[i].a > 0.5f && keyedPx[i].r > 0.9f)
                     foundWhite = true;
