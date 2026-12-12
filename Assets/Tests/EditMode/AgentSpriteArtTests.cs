@@ -51,7 +51,8 @@ namespace BuildATower.Tests
             Assert.IsNotNull(frame3);
             Assert.AreEqual(new Rect(0f, 0f, 96f, 256f), frame0.rect);
             Assert.AreEqual(new Rect(288f, 0f, 96f, 256f), frame3.rect);
-            Assert.AreEqual(new Vector2(0.5f, 0f), frame0.pivot);
+            // Sprite.pivot is reported in pixels, not normalized coords.
+            Assert.AreEqual(new Vector2(48f, 0f), frame0.pivot);
         }
 
         [Test]
@@ -76,8 +77,7 @@ namespace BuildATower.Tests
 
             var frame = Sprite.Create(tex, new Rect(0f, 0f, 96f, 256f), new Vector2(0.5f, 0f), 128f);
             var lift = AgentSpriteArt.FootLiftFromPivot(frame);
-            Assert.Greater(lift, 0.1f);
-            Assert.AreEqual(lift, frame.bounds.min.y > 0.001f ? frame.bounds.min.y : 24f / 128f, 0.05f);
+            Assert.AreEqual(24f / 128f, lift, 0.05f);
         }
 
         static Sprite DummyStrip(int width, int height)

@@ -21,9 +21,10 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(Condo(), new Vector2Int(0, 5), out _));
             Assert.IsTrue(grid.TryPlace(Condo(), new Vector2Int(0, 6), out _));
             TestPower.Energize(grid);
+            // Office is 9 wide (x=0..8); stairs must sit on x=9 so floors remain walkable to the column.
             for (var floor = 0; floor <= 5; floor++)
-                Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, floor), out _));
-                TestPower.Energize(grid);
+                Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(9, floor), out _));
+            TestPower.Energize(grid);
 
             var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
             router.Rebuild(grid);
@@ -278,8 +279,8 @@ namespace BuildATower.Tests
                 Assert.IsTrue(grid.TryPlace(Condo(), new Vector2Int(0, 3 + i), out _));
                 TestPower.Energize(grid);
             for (var floor = 0; floor <= 2 + condoCount; floor++)
-                Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, floor), out _));
-                TestPower.Energize(grid);
+                Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(9, floor), out _));
+            TestPower.Energize(grid);
 
             var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
             router.Rebuild(grid);
@@ -341,7 +342,8 @@ namespace BuildATower.Tests
             room.category = RoomCategory.Condo;
             room.luxuryBand = LuxuryBand.Mid;
             room.requiredStars = 2;
-            room.size = Vector2Int.one;
+            // Match office width so stairs at x=9 stay horizontally connected on condo floors.
+            room.size = new Vector2Int(9, 1);
             room.maxOccupants = 1;
             room.allowAboveGround = true;
             room.incomeModel = IncomeModel.UpfrontSale;

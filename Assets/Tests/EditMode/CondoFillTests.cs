@@ -60,8 +60,10 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(StudioCondo(), new Vector2Int(0, 1), out studio));
-            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, 0), out _));
-            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, 1), out _));
+            // TierNormal is overpriced at 0★ (DemandChance 0.4); keep Low so buyer rolls are deterministic.
+            studio.PriceTier = PricePricing.TierLow;
+            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(4, 0), out _));
+            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(4, 1), out _));
             TestPower.Energize(grid);
             return grid;
         }

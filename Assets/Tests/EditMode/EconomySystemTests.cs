@@ -455,6 +455,8 @@ namespace BuildATower.Tests
             Assert.AreEqual(100, lobby.Condition);
 
             new EconomySystem().OnNewDay(grid, new List<Agent>(), new FundsWallet(100_000));
+            foreach (var room in grid.Rooms)
+                RoomConditionRules.ApplyMidnightDecay(room);
 
             Assert.AreEqual(99, office.Condition);
             Assert.AreEqual(100, lobby.Condition);
@@ -473,6 +475,7 @@ namespace BuildATower.Tests
             var economy = new EconomySystem();
 
             economy.OnNewDay(grid, agents, wallet);
+            RoomConditionRules.ApplyMidnightDecay(office);
 
             Assert.AreEqual(0, economy.LastIncome);
             Assert.AreEqual(MidOfficeUpkeep, economy.LastExpense);

@@ -107,7 +107,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(UpperHotel(), new Vector2Int(0, 1), out _));
-            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, 0), out _));
+            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(5, 0), out _));
             TestPower.Energize(grid);
             var agents = CreateAgents(grid);
             var rng = new System.Random(0);
@@ -122,7 +122,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(BaseHotel(), new Vector2Int(0, 1), out _));
-            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, 0), out _));
+            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(3, 0), out _));
             TestPower.Energize(grid);
             var agents = CreateAgents(grid);
 
@@ -139,8 +139,9 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(BaseHotel(), new Vector2Int(0, 1), out baseHotel));
             Assert.IsTrue(grid.TryPlace(UpperHotel(), new Vector2Int(0, 2), out upperHotel));
-            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, 0), out _));
-            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, 2), out _));
+            // Base hotel is 3 wide, upper is 5 wide — stairs sit just past the wider upper unit.
+            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(5, 0), out _));
+            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(5, 2), out _));
             TestPower.Energize(grid);
             return grid;
         }

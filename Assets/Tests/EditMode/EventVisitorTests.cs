@@ -168,7 +168,8 @@ namespace BuildATower.Tests
             so.id = "stairs";
             so.isStairs = true;
             so.allowAboveGround = true;
-            so.size = Vector2Int.one;
+            so.allowBasement = true;
+            so.size = new Vector2Int(2, 2);
             return so;
         }
 

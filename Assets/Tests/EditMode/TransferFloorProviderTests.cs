@@ -24,7 +24,7 @@ namespace BuildATower.Tests
             sky.isSkyLobby = true;
             grid.TryPlaceSkyLobby(sky, 0, 5, 30, out _);
 
-            var between = new List<int>(TransferFloorProvider.TransferFloorsBetween(45, 5, grid));
+            var between = new List<int>(TransferFloorProvider.TransferFloorsBetween(0, 45, grid));
             CollectionAssert.AreEqual(new[] { 0, 30 }, between);
         }
     }

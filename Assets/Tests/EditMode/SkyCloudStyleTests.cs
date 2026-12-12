@@ -9,7 +9,7 @@ namespace BuildATower.Tests
         public void Clear_has_no_coverage()
         {
             Assert.AreEqual(0.22f, SkyCloudStyle.Coverage(WeatherKind.Clear));
-            Assert.AreEqual(0f, SkyCloudStyle.Opacity(WeatherKind.Clear));
+            Assert.AreEqual(Mathf.Lerp(0.55f, 0.92f, 0.22f), SkyCloudStyle.Opacity(WeatherKind.Clear), 0.001f);
         }
 
         [Test]

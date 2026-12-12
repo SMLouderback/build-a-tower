@@ -47,7 +47,7 @@ namespace BuildATower.Tests
         static TowerGrid GridReadyForTwoStars()
         {
             var grid = new TowerGrid();
-            Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 5, TowerGrid.LobbyFloor, out _));
+            Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 12, TowerGrid.LobbyFloor, out _));
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out _));
             TestPower.Energize(grid);
             return grid;

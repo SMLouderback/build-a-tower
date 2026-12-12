@@ -1056,10 +1056,10 @@ namespace BuildATower
                 if (deltaGameMinutes > 0f)
                     agent.ServiceTravelMinutes += deltaGameMinutes;
 
-                var abandonTravel = agent.ServiceTravelMinutes > ServiceTravelAbandonMinutes;
+                var abandonTravel = agent.ServiceTravelMinutes >= ServiceTravelAbandonMinutes;
                 var abandonElevator =
                     (agent.Phase is AgentPhase.WaitingAtElevator or AgentPhase.Riding) &&
-                    agent.ElevatorWaitMinutes > ServiceAbandonWaitMinutes;
+                    agent.ElevatorWaitMinutes >= ServiceAbandonWaitMinutes;
 
                 if (abandonTravel || abandonElevator)
                 {
