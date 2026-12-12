@@ -83,9 +83,10 @@ namespace BuildATower.Tests
         static GameClock ClockOnJan31At2359()
         {
             var clock = new GameClock(startMinuteOfDay: 23 * 60 + 59);
-            // DayIndex 0 Jan 1 → after 30 midnights: DayIndex 30 = 31 Jan
-            clock.AdvanceMinutes(1 + 29 * GameClock.MinutesPerDay);
+            // Jan 1 23:59 + exactly 30 days → Jan 31 23:59 (DayIndex 30).
+            clock.AdvanceMinutes(30 * GameClock.MinutesPerDay);
             Assert.AreEqual(30, clock.DayIndex);
+            Assert.AreEqual(23 * 60 + 59, clock.MinuteOfDay);
             Assert.AreEqual(1, clock.CalendarDate.Month);
             Assert.AreEqual(31, clock.CalendarDate.Day);
             return clock;

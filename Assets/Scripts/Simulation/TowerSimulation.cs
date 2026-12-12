@@ -147,6 +147,9 @@ namespace BuildATower
 
         public void SetSpeedPreset(float minutesPerRealSecond, bool paused)
         {
+            if (_clock == null)
+                InitializeSimulation();
+            if (_clock == null) return;
             _clock.Paused = paused;
             if (!paused)
                 _clock.MinutesPerRealSecond = minutesPerRealSecond;

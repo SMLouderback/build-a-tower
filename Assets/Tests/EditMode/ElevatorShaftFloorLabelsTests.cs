@@ -157,9 +157,9 @@ namespace BuildATower.Tests
             Assert.AreEqual("L", lobby.text);
             Assert.AreEqual((Color32)ElevatorShaftFloorLabels.ActiveColor, (Color32)lobby.color);
             Assert.AreEqual("3", mid.text);
-            Assert.AreEqual(ElevatorShaftFloorLabels.MutedColor, mid.color);
+            Assert.AreEqual((Color32)ElevatorShaftFloorLabels.MutedColor, (Color32)mid.color);
             Assert.AreEqual("SL5", sky.text);
-            Assert.AreEqual(ElevatorShaftFloorLabels.ActiveColor, sky.color);
+            Assert.AreEqual((Color32)ElevatorShaftFloorLabels.ActiveColor, (Color32)sky.color);
         }
 
         [Test]
