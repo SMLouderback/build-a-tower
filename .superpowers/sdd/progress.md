@@ -1,20 +1,18 @@
-﻿# Build-A-Tower Slice #3 — SDD Progress
+﻿# SDD Progress — Ops medical/daycare/fire
 
-Branch: feature/slice-3-elevators
-Plan: docs/superpowers/plans/2026-07-28-build-a-tower-slice3-elevators.md
-Started: 2026-07-28
+**Plan:** `docs/superpowers/plans/2026-11-26-ops-medical-daycare-fire.md`  
+**Branch:** `feature/shop-catalog-expansion`  
+**Ops range:** `f5655a3` → `6cbe336`
 
-Task 1: complete (commits 7848005..7840fff, review clean; minor: ElevatorTests.cs.meta GUID 31 hex)
-Task 2: complete (commits 7840fff..8dda6a4, review clean after fix; minor: extend-to-31 test uses stale shaft ref)
-Task 3: complete (commits ..d64d68f, review clean after meta fix)
-Task 4: complete (commit 795de64, review clean)
-Task 5: complete (commit 2fed862, review approved; minor: enqueue failure dest leak)
-Task 6: complete (commits 9248d19, dba0a7f; HUD/ghost/extend UX + car view + README)
-Task 7: complete (elevator PlayMode smoke test + spec status Done + checklist ticked)
+| Task | Status | Notes |
+|------|--------|-------|
+| 1 Catalog + HUD + subgroups | done `2202e25` | review ✅ |
+| 2 Medical health + care sites | done `7f5fa4f` | review ✅ |
+| 3 Daycare + fire hooks | done `794c5e6` + fix `f821a63` | review ✅ |
+| 4 Art | done `91172f0` | review ✅ |
+| 5 Regression | done (25/25, no commit) | |
+| Final review | changes-requested → fixed `6cbe336` | Medical staffable like clinic |
 
-Verification note: Unity batch-mode test runs (EditMode/PlayMode) cannot execute while the
-project is open in the interactive Editor — every batch launch exits code 1 on the project
-lock. Tests are authored and statically verified; run them from the open Editor's Test Runner
-(EditMode: ElevatorTests, TowerGridTests, StairsPathfinderTests; PlayMode: TowerSandboxBuildSmokeTests).
-Removed stray Assets/_Recovery auto-scene created by a locked batch launch.
+## Minor findings roll-up
 
+(none open)

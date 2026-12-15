@@ -1,54 +1,30 @@
-﻿### Task 1: Bootstrap Unity 2D project in repo root
+### Task 1: Catalog assets + HUD + subgroup fallbacks
 
 **Files:**
-- Create: Unity project files under `Build-A-Tower/` (`Assets/`, `Packages/`, `ProjectSettings/`)
-- Create: `Build-A-Tower/.gitignore` (Unity template)
-- Keep: existing `docs/`, `README.md`, `.git/`
+- Create: `Assets/Resources/Rooms/ServiceDaycare.asset`, `ServiceFireStation.asset`, `ServiceMedicalCenter.asset` (+ `.meta`)
+- Modify: `Assets/Scripts/Data/RoomTypeSO.cs`
+- Modify: `Assets/Scripts/UI/TowerHudController.cs`
+- Create: `Assets/Tests/EditMode/OpsCatalogTests.cs`
+- Modify: `Assets/Tests/EditMode/BuildCatalogUtilitySubgroupTests.cs` (optional coverage)
 
-**Interfaces:**
-- Consumes: none
-- Produces: openable Unity project at repo root with 2D Tilemap package
+**Spec table (author exactly):**
 
-- [ ] **Step 1: Add Unity `.gitignore`**
+| Asset | id | display | size | cost | stars | noise | subgroup enum | basement | above |
+|-------|-----|---------|------|------|-------|-------|---------------|----------|-------|
+| ServiceDaycare | service_daycare | Daycare | 6×1 | 95000 | 2 | 0.25 | HealthSanitation (3) | 1 | 1 |
+| ServiceFireStation | service_fire_station | Fire Station | 8×1 | 180000 | 3 | 0.40 | Services (6) | 1 | 1 |
+| ServiceMedicalCenter | service_medical_center | Medical Center | 10×2 | 320000 | 4 | 0.20 | HealthSanitation (3) | 0 | 1 |
 
-Create `Build-A-Tower/.gitignore` with standard Unity ignores (`[Ll]ibrary/`, `[Tt]emp/`, `[Oo]bj/`, `[Bb]uild/`, `[Ll]ogs/`, `.vs/`, `*.csproj`, `*.sln`, etc.). Keep `Assets/`, `Packages/`, `ProjectSettings/` tracked.
+Mirror `ServiceClinic.asset` / `ServiceMail.asset` YAML: `category: 7`, `incomeModel: 0`, `buildFamily: 5`, script guid `00fe1abdabb23524093ed643f4aca030`.
 
-- [ ] **Step 2: Create the Unity project into the repo folder**
+- [ ] **Step 1: Write failing `OpsCatalogTests`** — load three assets; assert id, size, cost, stars, family Utility, income None, medical basement false / others true; ResolvedBuildSubgroup HealthSanitation / Services / HealthSanitation.
+- [ ] **Step 2: Run EditMode filter `OpsCatalogTests` — expect fail.**
+- [ ] **Step 3: Create three RoomTypeSO assets; set fields per table.**
+- [ ] **Step 4: Extend `ResolvedBuildSubgroup` fallbacks** — `service_daycare` / `service_medical_center` → HealthSanitation; `service_fire_station` → Services.
+- [ ] **Step 5: Add three `TryAddRoomButton` loads** near Clinic / Security in `TowerHudController` Utility block.
+- [ ] **Step 6: Re-run `OpsCatalogTests` (+ subgroup tests if extended) — expect pass.**
+- [ ] **Step 7: Commit named paths only**
 
-Preferred: Unity Hub â†’ New Project â†’ **2D (Built-in Render Pipeline)** or **2D URP**, version **6000.4.7f1**, location parent `Escape`, name `Build-A-Tower` â€” if Hub refuses non-empty folder, create in a temp folder and copy `Assets`, `Packages`, `ProjectSettings` into the existing repo (do not overwrite `docs/` or `.git/`).
-
-CLI alternative (empty Assets only):
-
-```powershell
-& "C:\Program Files\Unity\Hub\Editor\6000.4.7f1\Editor\Unity.exe" `
-  -batchmode -quit -createProject "c:\OldPC\Importaint Docs\Work\Steve\Escape\Build-A-Tower-UnityTmp"
+```bash
+git commit --only ... -m "feat(ops): add daycare/fire/medical center catalog"
 ```
-
-Then merge generated folders into `Build-A-Tower` and delete the temp project.
-
-- [ ] **Step 3: Ensure 2D Tilemap packages**
-
-In `Packages/manifest.json`, ensure at least:
-
-```json
-"com.unity.feature.2d": "2.0.1",
-"com.unity.ugui": "2.0.0",
-"com.unity.modules.uielements": "1.0.0"
-```
-
-(Exact versions may differ by Unity 6 template â€” use Hub template defaults if present. Must include Tilemap support.)
-
-- [ ] **Step 4: Open project once and save empty scene path**
-
-Open the project in Unity Editor, create folder `Assets/Scenes`, save scene as `Assets/Scenes/TowerSandbox.unity`, set it as the first enabled scene in Build Settings.
-
-- [ ] **Step 5: Commit**
-
-```powershell
-cd "c:\OldPC\Importaint Docs\Work\Steve\Escape\Build-A-Tower"
-git add .gitignore Packages ProjectSettings Assets
-git commit -m "chore: bootstrap Unity 2D project for Build-A-Tower"
-```
-
----
-

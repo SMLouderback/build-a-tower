@@ -90,13 +90,16 @@ namespace BuildATower.Tests
         public void Condo_sale_increments_LifetimeIncome()
         {
             var condo = ScriptableObject.CreateInstance<RoomTypeSO>();
+            condo.id = CondoLuxury.BaseId;
+            condo.category = RoomCategory.Condo;
+            condo.luxuryBand = LuxuryBand.Base;
             condo.incomeModel = IncomeModel.UpfrontSale;
-            condo.baseIncome = 150_000;
+            condo.size = Vector2Int.one;
             var room = new RoomInstance(1, condo, Vector2Int.zero, Vector2Int.one);
             var economy = new EconomySystem();
             var wallet = new FundsWallet(0);
             Assert.IsTrue(economy.TrySellCondo(room, wallet));
-            Assert.AreEqual(150_000, room.LifetimeIncome);
+            Assert.AreEqual(6998, room.LifetimeIncome); // street Mid fit (108 * CondoSaleToRent)
         }
 
         [Test]
@@ -121,6 +124,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _);
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out var shaft));
+            TestPower.Energize(grid);
             shaft.RecordConstructionSpend(20_000, nowRealtime: 100f, isInitialPlace: true);
             shaft.RecordLifetimeIncome(1_000);
             shaft.RecordLifetimeExpense(500);

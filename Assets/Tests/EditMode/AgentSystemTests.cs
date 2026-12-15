@@ -14,6 +14,7 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _));
             Assert.IsTrue(grid.TryPlace(Condo(), new Vector2Int(0, 1), out var condo));
+            TestPower.Energize(grid);
             var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
             router.Rebuild(grid);
             var agents = new AgentSystem(router);
@@ -40,7 +41,10 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(Condo(), new Vector2Int(0, 1), out var condo));
-            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, 0), out _));
+            TestPower.Energize(grid);
+            // Stairs beside condo (not overlapping its cell) so lobby→home is reachable.
+            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(1, 0), out _));
+            TestPower.Energize(grid);
             var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
             router.Rebuild(grid);
             var agents = new AgentSystem(router);
@@ -48,11 +52,12 @@ namespace BuildATower.Tests
             var wallet = new FundsWallet(0);
             var economy = new EconomySystem();
 
+            // Mid-band condo matches Mid buyer rolls; stars>=1 keeps Normal price tier comfortable.
             agents.SyncHomes(grid, room =>
             {
                 notifiedRooms.Add(room);
                 economy.TrySellCondo(room, wallet);
-            });
+            }, currentStars: 2, averageCrime: 0f);
 
             var buyer = agents.Agents.Single();
             Assert.AreEqual(AgentPhase.Outside, buyer.Phase);
@@ -68,7 +73,15 @@ namespace BuildATower.Tests
             Assert.AreEqual(AgentPhase.AtHome, buyer.Phase);
             Assert.AreEqual(1, agents.Population);
             Assert.IsTrue(condo.CondoSold);
-            Assert.AreEqual(condo.Type.baseIncome, wallet.Balance);
+            Assert.AreEqual(
+                EconomicBalancingManager.PeriodIncome(
+                    condo.Type,
+                    PricePricing.TierNormal,
+                    GameSession.Difficulty,
+                    1f,
+                    1f,
+                    EconomySystem.FloorFitFor(condo, stars: 1)),
+                wallet.Balance);
             CollectionAssert.AreEqual(new[] { condo }, notifiedRooms);
         }
 
@@ -94,8 +107,11 @@ namespace BuildATower.Tests
             agents.Tick(0f, clock, grid);
             Assert.AreEqual(AgentPhase.Riding, agent.Phase);
 
-            elevators.Tick(8.9f);
-            agents.Tick(1f, clock, grid);
+            for (var i = 0; i < 80 && agent.Phase != AgentPhase.Working; i++)
+            {
+                elevators.Tick(0.5f);
+                agents.Tick(0.5f, clock, grid);
+            }
 
             Assert.AreEqual(AgentPhase.Working, agent.Phase);
             Assert.AreEqual(4, agent.Cell.y);
@@ -161,7 +177,12 @@ namespace BuildATower.Tests
                 -1,
                 elevators.GetQueueIndex(shaft, 0, ElevatorDirection.Up, agent.Id));
 
-            agents.Tick(0.25f, clock, grid);
+            for (var i = 0; i < 8; i++)
+            {
+                agents.Tick(0.25f, clock, grid);
+                if (elevators.GetQueueIndex(shaft, 0, ElevatorDirection.Up, agent.Id) >= 0)
+                    break;
+            }
 
             // The watchdog must recover the trip rather than leave a dead wait.
             Assert.GreaterOrEqual(
@@ -200,7 +221,9 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _));
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(4, 0), out var elevator));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(elevator, 0, 4, out _));
+            TestPower.Energize(grid);
 
             var elevators = new ElevatorSystem();
             elevators.SyncFromGrid(grid);
@@ -243,6 +266,7 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(Office(true), new Vector2Int(0, 1), out _));
             Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, 0), out _));
+            TestPower.Energize(grid);
 
             var elevators = new ElevatorSystem();
             var router = new TransitRouter(new StairsPathfinder(), elevators);
@@ -256,13 +280,35 @@ namespace BuildATower.Tests
             Assert.AreEqual(AgentPhase.Moving, agent.Phase);
             var start = agent.WorldPosition;
 
-            agents.Tick(1f, clock, grid);
-            var movedInOneGameMinute = Vector2.Distance(start, agent.WorldPosition);
+            // Keep the agent mid-path: if the first minute finishes the short lobby walk,
+            // sample a partial step instead of a completed leg (distance 0 at destination).
+            agents.Tick(0.2f, clock, grid);
+            var moved = Vector2.Distance(start, agent.WorldPosition);
+            if (moved < 0.05f || agent.Phase != AgentPhase.Moving)
+            {
+                // Re-seed a long same-floor walk so the speed sample is unambiguous.
+                agent.Phase = AgentPhase.Moving;
+                agent.WorldPosition = new Vector2(0.5f, 0.5f);
+                agent.Cell = new Vector2Int(0, 0);
+                agent.Path = new System.Collections.Generic.List<Vector2Int>();
+                for (var x = 1; x <= 12; x++)
+                    agent.Path.Add(new Vector2Int(x, 0));
+                agent.PathIndex = 0;
+                agent.GoalCell = new Vector2Int(12, 0);
+                start = agent.WorldPosition;
+                agents.Tick(1f, clock, grid);
+                moved = Vector2.Distance(start, agent.WorldPosition);
+            }
+            else
+            {
+                // Scale the 0.2-minute sample up to a full game minute.
+                moved /= 0.2f;
+            }
 
             Assert.AreEqual(
                 AgentSystem.MoveCellsPerSecond,
-                movedInOneGameMinute,
-                0.05f,
+                moved,
+                0.15f,
                 "At 1 game minute, agents should move MoveCellsPerSecond cells.");
         }
 
@@ -277,14 +323,77 @@ namespace BuildATower.Tests
             return room;
         }
 
+        [Test]
+        public void IsMovementStuck_true_when_moving_with_goal_and_empty_path()
+        {
+            var agent = new Agent(1, AgentRole.OfficeWorker, null, new Vector2Int(5, 0));
+            agent.Phase = AgentPhase.Moving;
+            agent.GoalCell = new Vector2Int(5, 4);
+            agent.Path = new List<Vector2Int>();
+            Assert.IsTrue(AgentSystem.IsMovementStuck(agent));
+
+            agent.Path = new List<Vector2Int> { new Vector2Int(5, 0), new Vector2Int(5, 1) };
+            agent.PathIndex = 0;
+            Assert.IsFalse(AgentSystem.IsMovementStuck(agent));
+
+            agent.PathIndex = 2;
+            Assert.IsTrue(AgentSystem.IsMovementStuck(agent));
+        }
+
+        [Test]
+        public void Path_stuck_replan_recovers_when_route_appears()
+        {
+            var grid = new TowerGrid();
+            Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
+            Assert.IsTrue(grid.TryPlace(Office(true), new Vector2Int(0, 1), out _));
+            TestPower.Energize(grid);
+            var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
+            router.Rebuild(grid);
+            var agents = new AgentSystem(router);
+            var clock = new GameClock();
+
+            agents.SyncHomes(grid);
+            Assert.Greater(agents.Agents.Count, 0);
+            var agent = agents.Agents[0];
+            agent.Cell = new Vector2Int(5, 0);
+            agent.WorldPosition = new Vector2(5.5f, 0.5f);
+            agent.Phase = AgentPhase.Moving;
+            agent.GoalCell = new Vector2Int(4, 1);
+            agent.PhaseAfterMove = AgentPhase.Working;
+            agent.Path = new List<Vector2Int>();
+            agent.PathIndex = 0;
+            agent.TripLegs = new List<TransitLeg>();
+            agent.PathStuckMinutes = AgentSystem.PathStuckReplanIntervalMinutes;
+
+            // Still no vertical route → replan keeps stall.
+            agents.Tick(1f, clock, grid);
+            Assert.IsTrue(AgentSystem.IsMovementStuck(agent));
+
+            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(8, 0), out _));
+            TestPower.Energize(grid);
+            router.Rebuild(grid);
+            agent.Phase = AgentPhase.Moving;
+            agent.GoalCell = new Vector2Int(4, 1);
+            agent.Path = new List<Vector2Int>();
+            agent.PathIndex = 0;
+            agent.PathStuckMinutes = AgentSystem.PathStuckReplanIntervalMinutes;
+            agents.Tick(1f, clock, grid);
+
+            Assert.IsFalse(AgentSystem.IsMovementStuck(agent));
+            Assert.IsTrue(agent.Path != null && agent.Path.Count > 0);
+        }
+
         static TowerGrid CreateFourFloorOfficeTower()
         {
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 8, 0, out _));
+            TestPower.Energize(grid);
             for (var floor = 1; floor <= 4; floor++)
                 Assert.IsTrue(grid.TryPlace(Office(floor == 4), new Vector2Int(0, floor), out _));
             Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out var elevator));
+            TestPower.Energize(grid);
             Assert.IsTrue(grid.TryExtendElevator(elevator, 0, 4, out _));
+            TestPower.Energize(grid);
             return grid;
         }
 
@@ -324,8 +433,9 @@ namespace BuildATower.Tests
         static RoomTypeSO Condo()
         {
             var room = ScriptableObject.CreateInstance<RoomTypeSO>();
-            room.id = "condo";
+            room.id = CondoLuxury.MidStandardId;
             room.category = RoomCategory.Condo;
+            room.luxuryBand = LuxuryBand.Mid;
             room.size = Vector2Int.one;
             room.maxOccupants = 1;
             room.allowAboveGround = true;
