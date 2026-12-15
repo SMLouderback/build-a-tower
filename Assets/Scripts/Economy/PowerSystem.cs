@@ -36,7 +36,9 @@ namespace BuildATower
 
         public static int Cost(RoomTypeSO type)
         {
-            if (type.isLobby || type.isSkyLobby || type.isStairs)
+            if (type == null)
+                return 0;
+            if (type.isLobby || type.isSkyLobby || type.isStairs || type.isScaffolding)
                 return 0;
             if (type.id == "service_power")
                 return 0;

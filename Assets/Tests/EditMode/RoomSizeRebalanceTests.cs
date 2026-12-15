@@ -59,13 +59,14 @@ namespace BuildATower.Tests
         {
             AssertFootprint("condo_studio", 4, 1, 1);
             AssertFootprint("condo_alcove", 5, 1, 2);
-            AssertFootprint("condo_base", 8, 1, 3);
-            AssertFootprint("condo_mid_standard", 9, 1, 4);
-            AssertFootprint("condo_mid_loft", 10, 1, 3);
-            AssertFootprint("condo_mid_family", 12, 1, 5);
-            AssertFootprint("condo_upper_standard", 10, 1, 4);
-            AssertFootprint("condo_upper_corner", 12, 1, 5);
-            AssertFootprint("condo_upper_penthouse", 14, 1, 6);
+            AssertFootprint("condo_base", 6, 1, 3);
+            // Mid→penthouse sized to Google art AR (8×1), not padded wider footprints.
+            AssertFootprint("condo_mid_standard", 8, 1, 4);
+            AssertFootprint("condo_mid_loft", 8, 1, 3);
+            AssertFootprint("condo_mid_family", 8, 1, 5);
+            AssertFootprint("condo_upper_standard", 8, 1, 4);
+            AssertFootprint("condo_upper_corner", 8, 1, 5);
+            AssertFootprint("condo_upper_penthouse", 8, 1, 6);
         }
 
         [Test]

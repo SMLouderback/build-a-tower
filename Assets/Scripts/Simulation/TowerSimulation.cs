@@ -638,6 +638,8 @@ namespace BuildATower
             foreach (var room in grid.Rooms)
             {
                 if (room?.Type == null) continue;
+                // Scaffolding is temporary structure — no power/water demand contribution.
+                if (room.Type.isScaffolding) continue;
 
                 var topFloor = room.Origin.y + room.Size.y - 1;
                 if (topFloor >= lobbyFloor && topFloor > highest)

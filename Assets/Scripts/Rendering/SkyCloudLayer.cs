@@ -12,6 +12,11 @@ namespace BuildATower
         public const int SortingOrder = -220;
         public const int CloudCount = 7;
         public const float DriftTilesPerGameMinute = 0.045f;
+        /// <summary>
+        /// Fixed world width for a mid-sized puff. Must NOT track orthographicSize —
+        /// otherwise clouds grow/shrink with camera zoom instead of staying sky-sized.
+        /// </summary>
+        public const float BaseCloudWorldWidth = 12f;
 
         [SerializeField] Camera targetCamera;
         [SerializeField] TowerSimulation simulation;
@@ -100,7 +105,8 @@ namespace BuildATower
                 sr.sprite = _sprite;
                 sr.color = new Color(tint.r, tint.g, tint.b, opacity * (0.75f + 0.25f * _phase[i]));
                 var bounds = _sprite.bounds.size;
-                var targetW = halfW * (0.55f + 0.35f * _scale[i]);
+                // Fixed world size — independent of orthographicSize / zoom.
+                var targetW = BaseCloudWorldWidth * (0.75f + 0.45f * _scale[i]);
                 var sx = bounds.x > 0.01f ? targetW / bounds.x : 1f;
                 // Slightly taller than a flat slab so feathered puffs read round, not squared.
                 var sy = bounds.y > 0.01f ? (targetW * 0.40f) / bounds.y : 1f;

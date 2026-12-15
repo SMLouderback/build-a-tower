@@ -97,6 +97,32 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void ComputeWater_ignores_scaffolding_height()
+        {
+            var go = new GameObject("WaterScaffoldHost");
+            go.SetActive(true);
+            var build = go.AddComponent<BuildController>();
+            build.InitializeTower();
+            var sim = go.GetComponent<TowerSimulation>() ?? go.AddComponent<TowerSimulation>();
+            sim.InitializeSimulation();
+            var grid = build.Grid;
+
+            Assert.IsTrue(grid.TryPlaceLobby(LobbyType(), 0, 20, 0, out _));
+            Assert.IsTrue(grid.TryPlace(FillerType(), new Vector2Int(0, 1), out _));
+            for (var y = 1; y <= 8; y++)
+                Assert.IsTrue(grid.TryPlaceScaffold(new Vector2Int(2, y), out _), $"scaffold y={y}");
+
+            sim.ComputeWater();
+            Assert.AreEqual(
+                2,
+                sim.Water.Height,
+                "Scaffold-only columns must not raise water tower height / demand.");
+            Assert.AreEqual(
+                WaterSystem.Demand(2, 0, 0),
+                sim.Water.Demand);
+        }
+
+        [Test]
         public void Tower_water_pressure_tracks_pump_power_and_upper_fill_multiplier()
         {
             var (sim, pump) = CreateFifteenFloorUpperTower();

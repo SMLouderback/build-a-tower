@@ -15,11 +15,11 @@ MonoBehaviour:
   id: condo_mid_family
   displayName: Family Condo
   category: 2
-  size: {x: 12, y: 1}
-  buildCost: 232000
+  size: {x: 8, y: 1}
+  buildCost: 155000
   placeholderColor: {r: 0.28, g: 0.58, b: 0.36, a: 1}
   incomeModel: 3
-  baseIncome: 441000
+  baseIncome: 294000
   noiseOutput: 0
   noiseSensitivity: 0.8
   requiresHousekeeping: 0

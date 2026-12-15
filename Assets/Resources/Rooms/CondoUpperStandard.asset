@@ -15,11 +15,11 @@ MonoBehaviour:
   id: condo_upper_standard
   displayName: Upper Condo
   category: 2
-  size: {x: 10, y: 1}
-  buildCost: 261000
+  size: {x: 8, y: 1}
+  buildCost: 209000
   placeholderColor: {r: 0.22, g: 0.52, b: 0.32, a: 1}
   incomeModel: 3
-  baseIncome: 496000
+  baseIncome: 397000
   noiseOutput: 0
   noiseSensitivity: 0.8
   requiresHousekeeping: 0

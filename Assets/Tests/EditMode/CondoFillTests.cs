@@ -37,8 +37,8 @@ namespace BuildATower.Tests
             var grid = new TowerGrid();
             Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
             Assert.IsTrue(grid.TryPlace(MidCondo(3), new Vector2Int(0, 1), out var condo));
-            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, 0), out _));
-            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(10, 1), out _));
+            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(8, 0), out _));
+            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(8, 1), out _));
             TestPower.Energize(grid);
 
             var agents = CreateAgents(grid);
@@ -117,7 +117,7 @@ namespace BuildATower.Tests
             so.category = RoomCategory.Condo;
             so.luxuryBand = LuxuryBand.Mid;
             so.requiredStars = 2;
-            so.size = new Vector2Int(10, 1);
+            so.size = new Vector2Int(8, 1);
             so.maxOccupants = maxOccupants;
             so.allowAboveGround = true;
             so.incomeModel = IncomeModel.UpfrontSale;

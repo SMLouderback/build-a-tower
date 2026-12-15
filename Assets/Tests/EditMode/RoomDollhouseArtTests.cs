@@ -157,6 +157,33 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void KeyMagentaKeepCanvas_clears_opaque_black_window_panes()
+        {
+            const int w = 64;
+            const int h = 64;
+            var src = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            var px = new Color[w * h];
+            for (var i = 0; i < px.Length; i++)
+                px[i] = new Color(0.45f, 0.48f, 0.52f, 1f); // cool grey wall
+            // Opaque black pane in mid-upper window band.
+            for (var y = 20; y < 36; y++)
+            for (var x = 24; x < 40; x++)
+                px[y * w + x] = Color.black;
+            // Desk-band black (lower) must stay — not a window.
+            for (var y = 50; y < 58; y++)
+            for (var x = 24; x < 40; x++)
+                px[y * w + x] = Color.black;
+            src.SetPixels(px);
+            src.Apply(false, false);
+
+            var keyed = RoomDollhouseArt.KeyMagentaKeepCanvas(src, destroySource: true);
+            Assert.Less(keyed.GetPixel(30, 28).a, 0.1f);
+            Assert.Greater(keyed.GetPixel(30, 54).a, 0.9f);
+            Assert.Greater(keyed.GetPixel(8, 28).a, 0.9f);
+            UnityEngine.Object.DestroyImmediate(keyed);
+        }
+
+        [Test]
         public void OverlayScale_fits_native_pixels_into_cell_footprint_without_assuming_128()
         {
             // 9×1 catalog cell box; native pan is ~918×176 (not 1152×128).
@@ -346,12 +373,12 @@ namespace BuildATower.Tests
             ("office_micro", "micro_office_3x1"),
             ("office_studio", "studio_office_4x1"),
             ("office_base", "small_office_6x1"),
-            ("office_mid_standard", "mid_office_9x1"),
-            ("office_mid_clinic", "professional_suite_10x1"),
-            ("office_mid_team", "team_bay_12x1"),
-            ("office_upper_standard", "upper_office_12x1"),
-            ("office_upper_corner", "corner_suite_14x1"),
-            ("office_upper_floor", "corporate_18x1"),
+            ("office_mid_standard", "mid_office_8x1"),
+            ("office_mid_clinic", "professional_suite_9x1"),
+            ("office_mid_team", "team_bay_10x1"),
+            ("office_upper_standard", "upper_office_10x1"),
+            ("office_upper_corner", "corner_suite_12x1"),
+            ("office_upper_floor", "corporate_14x1"),
             ("hotel_base", "base_hotel_3x1"),
             ("hotel_accessible", "accessible_hotel_3x1"),
             ("hotel_mid_standard", "mid_standard_hotel_4x1"),
@@ -363,13 +390,13 @@ namespace BuildATower.Tests
             ("hotel_upper_suite", "upper_suite_8x1"),
             ("condo_studio", "studio_condo_4x1"),
             ("condo_alcove", "alcove_studio_5x1"),
-            ("condo_base", "one_bedroom_condo_8x1"),
-            ("condo_mid_standard", "mid_condo_9x1"),
-            ("condo_mid_loft", "loft_condo_10x1"),
-            ("condo_mid_family", "family_condo_12x1"),
-            ("condo_upper_standard", "upper_condo_10x1"),
-            ("condo_upper_corner", "corner_condo_12x1"),
-            ("condo_upper_penthouse", "penthouse_14x1"),
+            ("condo_base", "one_bedroom_condo_6x1"),
+            ("condo_mid_standard", "mid_condo_8x1"),
+            ("condo_mid_loft", "loft_condo_8x1"),
+            ("condo_mid_family", "family_condo_8x1"),
+            ("condo_upper_standard", "upper_condo_8x1"),
+            ("condo_upper_corner", "corner_condo_8x1"),
+            ("condo_upper_penthouse", "penthouse_8x1"),
             ("shop_food_fast", "fast_food_8x1"),
             ("shop_food_taco", "taco_counter_6x1"),
             ("shop_food_chicken", "chicken_shack_6x1"),

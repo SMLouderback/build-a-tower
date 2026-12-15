@@ -15,11 +15,11 @@ MonoBehaviour:
   id: condo_upper_penthouse
   displayName: Penthouse
   category: 2
-  size: {x: 14, y: 1}
-  buildCost: 406000
+  size: {x: 8, y: 1}
+  buildCost: 232000
   placeholderColor: {r: 0.12, g: 0.38, b: 0.24, a: 1}
   incomeModel: 3
-  baseIncome: 771000
+  baseIncome: 441000
   noiseOutput: 0
   noiseSensitivity: 0.8
   requiresHousekeeping: 0

@@ -71,5 +71,46 @@ namespace BuildATower.Tests
             Assert.IsTrue(foundWhite);
             Object.DestroyImmediate(keyed);
         }
+
+        [Test]
+        public void Apply_cloud_scale_does_not_track_orthographic_zoom()
+        {
+            var camGo = new GameObject("TestCam");
+            var cam = camGo.AddComponent<Camera>();
+            cam.orthographic = true;
+            cam.aspect = 16f / 9f;
+
+            var layerGo = new GameObject("SkyCloudLayer");
+            var layer = layerGo.AddComponent<SkyCloudLayer>();
+            // Bind via reflection-free path: LateUpdate uses Camera.main — set tag.
+            cam.tag = "MainCamera";
+
+            cam.orthographicSize = 5f;
+            layer.Apply(clock: null, WeatherKind.PartlyCloudy, deltaGameMinutes: 0f);
+            Assert.IsTrue(layer.HasRig);
+            Assert.Greater(layer.ActiveCloudCount, 0);
+
+            Transform sample = null;
+            foreach (Transform t in layerGo.transform.GetComponentsInChildren<Transform>())
+            {
+                if (t.name.StartsWith("Cloud_"))
+                {
+                    sample = t;
+                    break;
+                }
+            }
+
+            Assert.IsNotNull(sample);
+            var scaleAtMinZoom = sample.localScale.x;
+
+            cam.orthographicSize = 40f;
+            layer.Apply(clock: null, WeatherKind.PartlyCloudy, deltaGameMinutes: 0f);
+            var scaleAtMaxZoom = sample.localScale.x;
+
+            Assert.AreEqual(scaleAtMinZoom, scaleAtMaxZoom, 0.001f);
+
+            Object.DestroyImmediate(layerGo);
+            Object.DestroyImmediate(camGo);
+        }
     }
 }

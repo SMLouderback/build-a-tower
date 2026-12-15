@@ -8,11 +8,12 @@ namespace BuildATower.Tests
     public class PowerSystemTests
     {
         [Test]
-        public void StairsLobbyAndPlantCostNothing()
+        public void StairsLobbyScaffoldAndPlantCostNothing()
         {
             Assert.AreEqual(0, PowerSystem.Cost(StairsType()));
             Assert.AreEqual(0, PowerSystem.Cost(LobbyType()));
             Assert.AreEqual(0, PowerSystem.Cost(SkyLobbyType()));
+            Assert.AreEqual(0, PowerSystem.Cost(ScaffoldType()));
             Assert.AreEqual(0, PowerSystem.Cost(PlantType()));
         }
 
@@ -200,6 +201,15 @@ namespace BuildATower.Tests
             var so = ScriptableObject.CreateInstance<RoomTypeSO>();
             so.id = "sky_lobby";
             so.isSkyLobby = true;
+            so.size = Vector2Int.one;
+            return so;
+        }
+
+        static RoomTypeSO ScaffoldType()
+        {
+            var so = ScriptableObject.CreateInstance<RoomTypeSO>();
+            so.id = "scaffolding";
+            so.isScaffolding = true;
             so.size = Vector2Int.one;
             return so;
         }

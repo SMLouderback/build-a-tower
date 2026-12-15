@@ -15,11 +15,11 @@ MonoBehaviour:
   id: condo_upper_corner
   displayName: Corner Condo
   category: 2
-  size: {x: 12, y: 1}
-  buildCost: 319000
+  size: {x: 8, y: 1}
+  buildCost: 213000
   placeholderColor: {r: 0.18, g: 0.46, b: 0.28, a: 1}
   incomeModel: 3
-  baseIncome: 606000
+  baseIncome: 404000
   noiseOutput: 0
   noiseSensitivity: 0.8
   requiresHousekeeping: 0

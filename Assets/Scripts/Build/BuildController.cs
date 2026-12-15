@@ -554,7 +554,7 @@ namespace BuildATower
 
             ClearFloorOneHintIfNeeded();
             view.PaintRoom(room);
-            SelectedRoomType = null;
+            // Keep Lobby tool selected so the next section/extend does not require re-click.
             var simulation = GetComponent<TowerSimulation>();
             ApplyRewardBuildCreditAfterPlacement(simulation, cost);
             simulation?.RecordBuildRewardProgress();
@@ -633,7 +633,7 @@ namespace BuildATower
             }
 
             view.PaintRoom(room);
-            SelectedRoomType = null;
+            // Keep Lobby/Sky Lobby tool selected (same sticky behavior as room place).
             var simulation = GetComponent<TowerSimulation>();
             ApplyRewardBuildCreditAfterPlacement(simulation, cost);
             simulation?.RecordBuildRewardProgress();

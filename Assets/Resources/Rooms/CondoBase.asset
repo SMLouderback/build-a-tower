@@ -15,11 +15,11 @@ MonoBehaviour:
   id: condo_base
   displayName: One Bedroom
   category: 2
-  size: {x: 8, y: 1}
-  buildCost: 116000
+  size: {x: 6, y: 1}
+  buildCost: 87000
   placeholderColor: {r: 0.5, g: 0.76, b: 0.48, a: 1}
   incomeModel: 3
-  baseIncome: 220000
+  baseIncome: 165000
   noiseOutput: 0
   noiseSensitivity: 0.8
   requiresHousekeeping: 0

@@ -15,11 +15,11 @@ MonoBehaviour:
   id: condo_mid_loft
   displayName: Loft
   category: 2
-  size: {x: 10, y: 1}
-  buildCost: 203000
+  size: {x: 8, y: 1}
+  buildCost: 162000
   placeholderColor: {r: 0.34, g: 0.64, b: 0.4, a: 1}
   incomeModel: 3
-  baseIncome: 386000
+  baseIncome: 309000
   noiseOutput: 0
   noiseSensitivity: 0.8
   requiresHousekeeping: 0

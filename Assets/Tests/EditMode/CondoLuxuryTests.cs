@@ -51,13 +51,14 @@ namespace BuildATower.Tests
         {
             AssertCondo("Rooms/CondoStudio", "condo_studio", LuxuryBand.Base, 0, 4, 1, 51000, 97000);
             AssertCondo("Rooms/CondoAlcove", "condo_alcove", LuxuryBand.Base, 0, 5, 2, 65000, 124000);
-            AssertCondo("Rooms/CondoBase", "condo_base", LuxuryBand.Base, 0, 8, 3, 116000, 220000);
-            AssertCondo("Rooms/CondoMidStandard", "condo_mid_standard", LuxuryBand.Mid, 2, 9, 4, 174000, 331000);
-            AssertCondo("Rooms/CondoMidLoft", "condo_mid_loft", LuxuryBand.Mid, 2, 10, 3, 203000, 386000);
-            AssertCondo("Rooms/CondoMidFamily", "condo_mid_family", LuxuryBand.Mid, 2, 12, 5, 232000, 441000);
-            AssertCondo("Rooms/CondoUpperStandard", "condo_upper_standard", LuxuryBand.Upper, 3, 10, 4, 261000, 496000);
-            AssertCondo("Rooms/CondoUpperCorner", "condo_upper_corner", LuxuryBand.Upper, 3, 12, 5, 319000, 606000);
-            AssertCondo("Rooms/CondoUpperPenthouse", "condo_upper_penthouse", LuxuryBand.Upper, 3, 14, 6, 406000, 771000);
+            AssertCondo("Rooms/CondoBase", "condo_base", LuxuryBand.Base, 0, 6, 3, 87000, 165000);
+            // Mid→penthouse widths match Google strip AR (8×1); costs scaled from prior bake.
+            AssertCondo("Rooms/CondoMidStandard", "condo_mid_standard", LuxuryBand.Mid, 2, 8, 4, 155000, 294000);
+            AssertCondo("Rooms/CondoMidLoft", "condo_mid_loft", LuxuryBand.Mid, 2, 8, 3, 162000, 309000);
+            AssertCondo("Rooms/CondoMidFamily", "condo_mid_family", LuxuryBand.Mid, 2, 8, 5, 155000, 294000);
+            AssertCondo("Rooms/CondoUpperStandard", "condo_upper_standard", LuxuryBand.Upper, 3, 8, 4, 209000, 397000);
+            AssertCondo("Rooms/CondoUpperCorner", "condo_upper_corner", LuxuryBand.Upper, 3, 8, 5, 213000, 404000);
+            AssertCondo("Rooms/CondoUpperPenthouse", "condo_upper_penthouse", LuxuryBand.Upper, 3, 8, 6, 232000, 441000);
         }
 
         [Test]

@@ -25,12 +25,13 @@ namespace BuildATower
             ["office_micro"] = "micro_office_3x1",
             ["office_studio"] = "studio_office_4x1",
             ["office_base"] = "small_office_6x1",
-            ["office_mid_standard"] = "mid_office_9x1",
-            ["office_mid_clinic"] = "professional_suite_10x1",
-            ["office_mid_team"] = "team_bay_12x1",
-            ["office_upper_standard"] = "upper_office_12x1",
-            ["office_upper_corner"] = "corner_suite_14x1",
-            ["office_upper_floor"] = "corporate_18x1",
+            // Stems match RoomSizeRebalance footprints + face leaves (_ext/_L/_R/_int).
+            ["office_mid_standard"] = "mid_office_8x1",
+            ["office_mid_clinic"] = "professional_suite_9x1",
+            ["office_mid_team"] = "team_bay_10x1",
+            ["office_upper_standard"] = "upper_office_10x1",
+            ["office_upper_corner"] = "corner_suite_12x1",
+            ["office_upper_floor"] = "corporate_14x1",
             ["hotel_base"] = "base_hotel_3x1",
             ["hotel_accessible"] = "accessible_hotel_3x1",
             ["hotel_mid_standard"] = "mid_standard_hotel_4x1",
@@ -42,13 +43,13 @@ namespace BuildATower
             ["hotel_upper_suite"] = "upper_suite_8x1",
             ["condo_studio"] = "studio_condo_4x1",
             ["condo_alcove"] = "alcove_studio_5x1",
-            ["condo_base"] = "one_bedroom_condo_8x1",
-            ["condo_mid_standard"] = "mid_condo_9x1",
-            ["condo_mid_loft"] = "loft_condo_10x1",
-            ["condo_mid_family"] = "family_condo_12x1",
-            ["condo_upper_standard"] = "upper_condo_10x1",
-            ["condo_upper_corner"] = "corner_condo_12x1",
-            ["condo_upper_penthouse"] = "penthouse_14x1",
+            ["condo_base"] = "one_bedroom_condo_6x1",
+            ["condo_mid_standard"] = "mid_condo_8x1",
+            ["condo_mid_loft"] = "loft_condo_8x1",
+            ["condo_mid_family"] = "family_condo_8x1",
+            ["condo_upper_standard"] = "upper_condo_8x1",
+            ["condo_upper_corner"] = "corner_condo_8x1",
+            ["condo_upper_penthouse"] = "penthouse_8x1",
             ["shop_food_fast"] = "fast_food_8x1",
             ["shop_food_taco"] = "taco_counter_6x1",
             ["shop_food_chicken"] = "chicken_shack_6x1",
@@ -113,15 +114,66 @@ namespace BuildATower
             return ResourceLeaf(typeId);
         }
 
-        public static string ResourcePath(string typeId)
+        /// <summary>
+        /// Variant 1 (or unset) = base stem. Variant 2+ = <c>{stem}_v{n}</c>
+        /// (e.g. <c>loft_condo_10x1_v2</c>).
+        /// </summary>
+        public static string VariantStem(string baseStem, int artVariant)
         {
-            var leaf = ResourceLeaf(typeId);
+            if (string.IsNullOrEmpty(baseStem)) return null;
+            var v = artVariant <= 1 ? 1 : artVariant;
+            return v <= 1 ? baseStem : $"{baseStem}_v{v}";
+        }
+
+        public static int ResolveVariant(int artVariant) => artVariant <= 0 ? 1 : artVariant;
+
+        /// <summary>
+        /// How many authored skins exist for this type (probes face <c>_ext</c> then bare stem).
+        /// Always at least 1 when the type is mapped and the primary leaf exists.
+        /// </summary>
+        public static int CountVariants(string typeId)
+        {
+            var baseStem = ResourceLeaf(typeId);
+            if (baseStem == null) return 0;
+            if (!LeafBundleExists(baseStem)) return 0;
+            var count = 1;
+            for (var v = 2; v <= 8; v++)
+            {
+                if (!LeafBundleExists(VariantStem(baseStem, v)))
+                    break;
+                count = v;
+            }
+
+            return count;
+        }
+
+        public static bool LeafBundleExists(string stem)
+        {
+            if (string.IsNullOrEmpty(stem)) return false;
+            // Face leaf preferred; fall back to legacy single plate.
+            return ResourceExists(ResourceRoot + stem + "_ext")
+                   || ResourceExists(ResourceRoot + stem);
+        }
+
+        static bool ResourceExists(string resourcePath)
+        {
+            if (LoadSpriteForTests != null)
+                return LoadSpriteForTests(resourcePath) != null;
+            if (Resources.Load<TextAsset>(resourcePath) != null) return true;
+            if (Resources.Load<Texture2D>(resourcePath) != null) return true;
+            return false;
+        }
+
+        public static string ResourcePath(string typeId, int artVariant = 1)
+        {
+            var leaf = VariantStem(ResourceLeaf(typeId), artVariant);
             return leaf == null ? null : ResourceRoot + leaf;
         }
 
-        public static string ResourcePathForContext(string typeId, AtriumStackRole atriumRole)
+        public static string ResourcePathForContext(
+            string typeId, AtriumStackRole atriumRole, int artVariant = 1)
         {
-            var leaf = ResourceLeafForContext(typeId, atriumRole);
+            var leaf = VariantStem(ResourceLeafForContext(typeId, atriumRole), artVariant);
             return leaf == null ? null : ResourceRoot + leaf;
         }
 
@@ -133,9 +185,10 @@ namespace BuildATower
             return "_int";
         }
 
-        public static string ResourcePathForFaces(string typeId, bool leftExterior, bool rightExterior)
+        public static string ResourcePathForFaces(
+            string typeId, bool leftExterior, bool rightExterior, int artVariant = 1)
         {
-            var stem = ResourceLeaf(typeId);
+            var stem = VariantStem(ResourceLeaf(typeId), artVariant);
             return stem == null ? null : ResourceRoot + stem + FaceSuffix(leftExterior, rightExterior);
         }
 
@@ -143,9 +196,10 @@ namespace BuildATower
             string typeId,
             bool leftExterior,
             bool rightExterior,
-            AtriumStackRole atriumRole)
+            AtriumStackRole atriumRole,
+            int artVariant = 1)
         {
-            var stem = ResourceLeafForContext(typeId, atriumRole);
+            var stem = VariantStem(ResourceLeafForContext(typeId, atriumRole), artVariant);
             return stem == null ? null : ResourceRoot + stem + FaceSuffix(leftExterior, rightExterior);
         }
 
@@ -204,8 +258,9 @@ namespace BuildATower
         }
 
         /// <summary>
-        /// Stretch-resamples art onto a fixed cell canvas so every plate for a footprint
-        /// shares floor/ceiling alignment (avoids neighbor morph when face leaves swap).
+        /// Aspect-correct cover onto cells×PPU (uniform scale + center crop).
+        /// Fills the full room footprint — no large wall letterboxing that
+        /// shrinks art relative to the tower. Seam flush stays in plate tools.
         /// </summary>
         public static Texture2D NormalizeToCellCanvas(Texture2D source, Vector2Int cellSize)
         {
@@ -229,14 +284,18 @@ namespace BuildATower
 
             var sw = source.width;
             var sh = source.height;
+            var scale = Mathf.Max(tw / (float)sw, th / (float)sh);
+            var rw = sw * scale;
+            var rh = sh * scale;
+            var x0 = (rw - tw) * 0.5f;
+            var y0 = (rh - th) * 0.5f;
+
             var dstPx = new Color[tw * th];
             for (var y = 0; y < th; y++)
             for (var x = 0; x < tw; x++)
             {
-                var u = (x + 0.5f) / tw;
-                var v = (y + 0.5f) / th;
-                var sx = Mathf.Clamp(Mathf.FloorToInt(u * sw), 0, sw - 1);
-                var sy = Mathf.Clamp(Mathf.FloorToInt(v * sh), 0, sh - 1);
+                var sx = Mathf.Clamp(Mathf.FloorToInt((x0 + x + 0.5f) / scale), 0, sw - 1);
+                var sy = Mathf.Clamp(Mathf.FloorToInt((y0 + y + 0.5f) / scale), 0, sh - 1);
                 dstPx[y * tw + x] = srcPx[sy * sw + sx];
             }
 
@@ -256,11 +315,19 @@ namespace BuildATower
             sprite = null;
             if (room?.Type == null || !IsMapped(room.Type)) return false;
 
-            var path = ResourcePath(room.Type.id);
+            var variant = ResolveVariant(room.ArtVariant);
+            var path = ResourcePath(room.Type.id, variant);
             if (string.IsNullOrEmpty(path)) return false;
 
             var cells = room.Size.x > 0 && room.Size.y > 0 ? room.Size : room.Type.size;
             sprite = GetOrLoadSprite(path, cells);
+            // Fall back to primary skin if a missing vN was saved.
+            if (sprite == null && variant > 1)
+            {
+                path = ResourcePath(room.Type.id, 1);
+                sprite = GetOrLoadSprite(path, cells);
+            }
+
             return sprite != null;
         }
 
@@ -387,6 +454,8 @@ namespace BuildATower
             // Bright magenta glass only — do NOT scrub near-magenta fringe here;
             // that erase pass was deleting thin dark window frames.
             KeyBrightMagentaGlassOnly(px);
+            // Opaque black pane fills (micro/small offices) → clear so parallax shows.
+            KeyOpaqueBlackWindowPanes(px, w, h);
 
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
             {
@@ -414,6 +483,34 @@ namespace BuildATower
                 if (c.a < 0.02f) continue;
                 if (IsDollhouseChromaKey(c))
                     px[i] = Color.clear;
+            }
+        }
+
+        /// <summary>
+        /// Clears near-black opaque glass fills in the window band only.
+        /// Requires a clear neighbor so black monitors/chairs are not punched out.
+        /// </summary>
+        static void KeyOpaqueBlackWindowPanes(Color[] px, int w, int h)
+        {
+            if (px == null || w < 8 || h < 8) return;
+            var y0 = Mathf.Max(0, Mathf.RoundToInt(h * 0.10f));
+            // Stop above typical desk/monitor band (~0.50–0.55).
+            var y1 = Mathf.Min(h, Mathf.RoundToInt(h * 0.48f));
+            for (var y = y0; y < y1; y++)
+            for (var x = 0; x < w; x++)
+            {
+                var i = y * w + x;
+                var c = px[i];
+                if (c.a < 0.85f) continue;
+                var max = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
+                if (max > 0.09f) continue; // keep charcoal frames / furniture
+                var clearN =
+                    (x > 0 && px[i - 1].a < 0.15f) ||
+                    (x + 1 < w && px[i + 1].a < 0.15f) ||
+                    (y > 0 && px[i - w].a < 0.15f) ||
+                    (y + 1 < h && px[i + w].a < 0.15f);
+                if (!clearN) continue;
+                px[i] = Color.clear;
             }
         }
 
