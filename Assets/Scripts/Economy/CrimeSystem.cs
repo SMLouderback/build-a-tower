@@ -73,7 +73,8 @@ namespace BuildATower
             IReadOnlyList<int> criminalFloors,
             float crimeSuppressionMultiplier = 1f,
             int towerFloorCount = 0,
-            int fireStationCount = 0)
+            int fireStationCount = 0,
+            float securityStanceMultiplier = 1f)
         {
             if (deltaGameMinutes <= 0f) return;
 
@@ -95,19 +96,21 @@ namespace BuildATower
                     Add(floor, CriminalRaisePerMinute * deltaGameMinutes);
             }
 
+            var stance = totalStaffedSecurityWorkers > 0 && securityStanceMultiplier > 0f
+                ? securityStanceMultiplier
+                : 1f;
             var suppression = crimeSuppressionMultiplier <= 0f ? 1f : crimeSuppressionMultiplier;
-            var baselinePerMinute =
-                totalStaffedSecurityWorkers * BaselineDecayPerStaffPerMinute +
-                FireDecayPerMinute(fireStationCount);
+            var securityBaseline = totalStaffedSecurityWorkers * BaselineDecayPerStaffPerMinute * stance;
+            var baselinePerMinute = securityBaseline + FireDecayPerMinute(fireStationCount);
             var baselineDecay = baselinePerMinute * deltaGameMinutes * suppression;
             var patrolDecay = new Dictionary<int, float>();
             if (patrolFloors != null)
             {
                 foreach (var floor in patrolFloors)
                 {
-                    AddPatrolDecay(patrolDecay, floor, PatrolDecayPerMinute * deltaGameMinutes * suppression);
-                    AddPatrolDecay(patrolDecay, floor - 1, PatrolDecayPerMinute * PatrolAdjacentFactor * deltaGameMinutes * suppression);
-                    AddPatrolDecay(patrolDecay, floor + 1, PatrolDecayPerMinute * PatrolAdjacentFactor * deltaGameMinutes * suppression);
+                    AddPatrolDecay(patrolDecay, floor, PatrolDecayPerMinute * deltaGameMinutes * suppression * stance);
+                    AddPatrolDecay(patrolDecay, floor - 1, PatrolDecayPerMinute * PatrolAdjacentFactor * deltaGameMinutes * suppression * stance);
+                    AddPatrolDecay(patrolDecay, floor + 1, PatrolDecayPerMinute * PatrolAdjacentFactor * deltaGameMinutes * suppression * stance);
                 }
             }
 

@@ -168,6 +168,48 @@ namespace BuildATower.Tests
             Assert.AreEqual(3f, upper);
         }
 
+        [Test]
+        public void Stance_scales_guard_baseline_and_not_fire_decay()
+        {
+            var empty = new Dictionary<int, float>();
+            float Remaining(float stance, int guards, int fireStations)
+            {
+                var crime = new CrimeSystem();
+                crime.SetCrime(2, 40f);
+                crime.Tick(1f, empty, empty, guards, System.Array.Empty<int>(), System.Array.Empty<int>(),
+                    crimeSuppressionMultiplier: 1f, towerFloorCount: 1, fireStationCount: fireStations,
+                    securityStanceMultiplier: stance);
+                return crime.GetCrime(2);
+            }
+
+            var standard = Remaining(1f, 1, 0);
+            var friendly = Remaining(0.70f, 1, 0);
+            var aggressive = Remaining(1.40f, 1, 0);
+            Assert.Greater(friendly, standard);
+            Assert.Less(aggressive, standard);
+            Assert.AreEqual(0.075f, friendly - standard, 0.0001f);
+            Assert.AreEqual(0.10f, standard - aggressive, 0.0001f);
+
+            var fireStandard = Remaining(1f, 0, 3);
+            var fireAggressive = Remaining(1.40f, 0, 3);
+            Assert.AreEqual(fireStandard, fireAggressive, 0.0001f);
+        }
+
+        [Test]
+        public void Research_still_multiplies_after_the_stance_split()
+        {
+            var empty = new Dictionary<int, float>();
+            var plain = new CrimeSystem();
+            var boosted = new CrimeSystem();
+            plain.SetCrime(1, 40f);
+            boosted.SetCrime(1, 40f);
+            plain.Tick(1f, empty, empty, 1, System.Array.Empty<int>(), System.Array.Empty<int>(),
+                securityStanceMultiplier: 1.40f);
+            boosted.Tick(1f, empty, empty, 1, System.Array.Empty<int>(), System.Array.Empty<int>(),
+                crimeSuppressionMultiplier: 1.50f, securityStanceMultiplier: 1.40f);
+            Assert.Less(boosted.GetCrime(1), plain.GetCrime(1));
+        }
+
         static RoomTypeSO DepartmentStore()
         {
             var so = ScriptableObject.CreateInstance<RoomTypeSO>();

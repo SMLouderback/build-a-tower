@@ -375,7 +375,8 @@ namespace BuildATower
                 _criminalFloors,
                 ResearchEffects.CrimeSuppressionMultiplier(research),
                 CountFloorsWithRooms(build.Grid),
-                CountWorkingFireStations(build.Grid));
+                CountWorkingFireStations(build.Grid),
+                SecurityStanceRules.CrimeMultiplier(SecurityStance.Standard));
             TickHealth(_clock.LastTickGameMinutes);
             research?.TickProgress(
                 _clock.LastTickGameMinutes,
