@@ -51,6 +51,7 @@ namespace BuildATower
         int _towerFloorCount;
 
         public CleanMode CleanMode { get; set; } = CleanMode.Normal;
+        public SecurityStance SecurityStance { get; set; } = SecurityStance.Standard;
         public bool Quarantined { get; set; }
 
         public float GetIllness(int floor) =>
@@ -410,6 +411,7 @@ namespace BuildATower
                 floorIndices = floors,
                 illness = values,
                 cleanMode = CleanMode.ToString(),
+                securityStance = SecurityStance.ToString(),
                 quarantined = Quarantined
             };
         }
@@ -422,6 +424,7 @@ namespace BuildATower
         {
             _illness.Clear();
             CleanMode = CleanMode.Normal;
+            SecurityStance = SecurityStance.Standard;
             Quarantined = false;
             AverageIllness = 0f;
 
@@ -433,6 +436,8 @@ namespace BuildATower
 
             Enum.TryParse(snapshot.cleanMode, false, out CleanMode mode);
             CleanMode = mode;
+            TryParseStance(snapshot.securityStance, out var stance);
+            SecurityStance = stance;
             Quarantined = snapshot.quarantined;
 
             for (var i = 0; i < snapshot.floorIndices.Length; i++)
@@ -461,6 +466,12 @@ namespace BuildATower
             if (!TryParseCleanMode(snapshot.cleanMode, out _))
             {
                 error = "Health clean mode is unknown.";
+                return false;
+            }
+
+            if (!string.IsNullOrEmpty(snapshot.securityStance) && !TryParseStance(snapshot.securityStance, out _))
+            {
+                error = "Health security stance is unknown.";
                 return false;
             }
 
@@ -495,6 +506,18 @@ namespace BuildATower
 
             error = null;
             return true;
+        }
+
+        public static bool TryParseStance(string value, out SecurityStance stance)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                stance = SecurityStance.Standard;
+                return true;
+            }
+
+            return Enum.TryParse(value, false, out stance)
+                && stance is SecurityStance.Friendly or SecurityStance.Standard or SecurityStance.Aggressive;
         }
 
         static bool TryParseCleanMode(string value, out CleanMode mode)

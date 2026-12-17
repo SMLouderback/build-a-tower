@@ -352,6 +352,11 @@ namespace BuildATower
             _elevators.Tick(
                 _clock.LastTickGameMinutes,
                 ResearchEffects.ElevatorSpeedMultiplier(research));
+            var guards = CountStaffedSecurity(build.Grid);
+            var stance = _health != null ? _health.SecurityStance : SecurityStance.Standard;
+            var crimeStance = guards > 0 ? SecurityStanceRules.CrimeMultiplier(stance) : 1f;
+            var stressFall = guards > 0 ? SecurityStanceRules.StressFallMultiplier(stance) : 1f;
+
             var previousPopulation = _agents.Population;
             _agents.Tick(
                 _clock.LastTickGameMinutes,
@@ -362,7 +367,7 @@ namespace BuildATower
                 _crime,
                 research,
                 _conference,
-                1f);
+                stressFall);
             if (_agents.Population != previousPopulation)
                 EvaluateRewards();
             _agents.CollectFloorsForRole(AgentRole.Security, _patrolFloors);
@@ -371,13 +376,13 @@ namespace BuildATower
                 _clock.LastTickGameMinutes,
                 CrimeFloorLoads.ShopLoadByFloor(build.Grid),
                 CrimeFloorLoads.HotelLoadByFloor(build.Grid, _agents.Agents),
-                CountStaffedSecurity(build.Grid),
+                guards,
                 _patrolFloors,
                 _criminalFloors,
                 ResearchEffects.CrimeSuppressionMultiplier(research),
                 CountFloorsWithRooms(build.Grid),
                 CountWorkingFireStations(build.Grid),
-                SecurityStanceRules.CrimeMultiplier(SecurityStance.Standard));
+                crimeStance);
             TickHealth(_clock.LastTickGameMinutes);
             research?.TickProgress(
                 _clock.LastTickGameMinutes,

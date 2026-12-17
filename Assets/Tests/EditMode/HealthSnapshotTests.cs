@@ -91,6 +91,67 @@ namespace BuildATower.Tests
             Assert.AreEqual(1, SaveSchema.CurrentVersion);
         }
 
+        [Test]
+        public void Round_trip_preserves_security_stance()
+        {
+            var health = new HealthSystem();
+            health.SecurityStance = SecurityStance.Aggressive;
+            health.CleanMode = CleanMode.Normal;
+            var restored = new HealthSystem();
+            restored.RestoreSnapshot(JsonRoundTrip(health.CaptureSnapshot()));
+            Assert.AreEqual(SecurityStance.Aggressive, restored.SecurityStance);
+        }
+
+        [Test]
+        public void Null_or_empty_security_stance_loads_as_standard()
+        {
+            var health = new HealthSystem();
+            health.RestoreSnapshot(new HealthSnapshotV1
+            {
+                cleanMode = "Normal",
+                floorIndices = Array.Empty<float>(),
+                illness = Array.Empty<float>(),
+                securityStance = null
+            });
+            Assert.AreEqual(SecurityStance.Standard, health.SecurityStance);
+
+            health.RestoreSnapshot(new HealthSnapshotV1
+            {
+                cleanMode = "Normal",
+                floorIndices = Array.Empty<float>(),
+                illness = Array.Empty<float>(),
+                securityStance = ""
+            });
+            Assert.AreEqual(SecurityStance.Standard, health.SecurityStance);
+        }
+
+        [Test]
+        public void Unknown_security_stance_throws()
+        {
+            Assert.Throws<ArgumentException>(() =>
+                new HealthSystem().RestoreSnapshot(new HealthSnapshotV1
+                {
+                    cleanMode = "Normal",
+                    floorIndices = Array.Empty<float>(),
+                    illness = Array.Empty<float>(),
+                    securityStance = "Nope"
+                }));
+        }
+
+        [Test]
+        public void Older_save_with_clean_mode_and_null_stance_is_still_present()
+        {
+            var snapshot = new HealthSnapshotV1
+            {
+                cleanMode = "Normal",
+                floorIndices = Array.Empty<float>(),
+                illness = Array.Empty<float>(),
+                securityStance = null
+            };
+            Assert.IsFalse(HealthSystem.IsAbsent(snapshot));
+            Assert.IsTrue(HealthSystem.TryValidateSnapshot(snapshot, out _));
+        }
+
         static HealthSnapshotV1 JsonRoundTrip(HealthSnapshotV1 snapshot) =>
             JsonUtility.FromJson<HealthSnapshotV1>(JsonUtility.ToJson(snapshot));
 

@@ -130,6 +130,8 @@ namespace BuildATower
         public float[] illness;
         /// <summary><see cref="CleanMode"/> enum name.</summary>
         public string cleanMode;
+        /// <summary><see cref="SecurityStance"/> enum name. Null/empty loads as Standard.</summary>
+        public string securityStance;
         public bool quarantined;
     }
 
