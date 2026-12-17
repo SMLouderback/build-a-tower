@@ -148,6 +148,9 @@ namespace BuildATower
         bool _goalsOpen;
         bool _mapsOpen;
         bool _researchOpen;
+        bool _operationsOpen;
+        Rect _operationsDropdownRect;
+        Rect _operationsButtonRect;
         bool _rewardBookOpen;
         BuildFamily? _expandedFamily;
         BuildSubgroup? _expandedShopSubgroup;
@@ -393,6 +396,7 @@ namespace BuildATower
             (_goalsOpen && _goalsDropdownRect.Contains(guiPoint)) ||
             (_infoPanel != TopInfoPanel.None && _infoDropdownRect.Contains(guiPoint)) ||
             (_mapsOpen && _mapsDropdownRect.Contains(guiPoint)) ||
+            (_operationsOpen && _operationsDropdownRect.Contains(guiPoint)) ||
             (_researchOpen && _researchDropdownRect.Contains(guiPoint)) ||
             (_rewardBookOpen && _rewardBookDropdownRect.Contains(guiPoint)) ||
             (_mapsGraphRect.width > 0f && _mapsGraphRect.Contains(guiPoint)) ||
@@ -1506,6 +1510,8 @@ namespace BuildATower
             _infoDropdownRect = Rect.zero;
             _mapsDropdownRect = Rect.zero;
             _researchDropdownRect = Rect.zero;
+            _operationsDropdownRect = Rect.zero;
+            _operationsButtonRect = Rect.zero;
             _rewardBookDropdownRect = Rect.zero;
             _mapsGraphRect = Rect.zero;
             _mapsLegendRect = Rect.zero;
@@ -1722,6 +1728,7 @@ namespace BuildATower
                         _goalsOpen = false;
                         _mapsOpen = false;
                         _researchOpen = false;
+                        _operationsOpen = false;
                         _infoPanel = TopInfoPanel.None;
                     }
                 }
@@ -1742,7 +1749,10 @@ namespace BuildATower
                 {
                     _goalsOpen = !_goalsOpen;
                     if (_goalsOpen)
+                    {
                         _researchOpen = false;
+                        _operationsOpen = false;
+                    }
                     if (_goalsOpen)
                         _rewardBookOpen = false;
                 }
@@ -1759,7 +1769,10 @@ namespace BuildATower
                 {
                     _infoPanel = towerOpen ? TopInfoPanel.None : TopInfoPanel.Tower;
                     if (_infoPanel != TopInfoPanel.None)
+                    {
                         _researchOpen = false;
+                        _operationsOpen = false;
+                    }
                     if (_infoPanel != TopInfoPanel.None)
                         _rewardBookOpen = false;
                 }
@@ -1776,7 +1789,10 @@ namespace BuildATower
                 {
                     _infoPanel = elevOpen ? TopInfoPanel.None : TopInfoPanel.Elev;
                     if (_infoPanel != TopInfoPanel.None)
+                    {
                         _researchOpen = false;
+                        _operationsOpen = false;
+                    }
                     if (_infoPanel != TopInfoPanel.None)
                         _rewardBookOpen = false;
                 }
@@ -1790,7 +1806,10 @@ namespace BuildATower
                 {
                     _infoPanel = shopsOpen ? TopInfoPanel.None : TopInfoPanel.Shops;
                     if (_infoPanel != TopInfoPanel.None)
+                    {
                         _researchOpen = false;
+                        _operationsOpen = false;
+                    }
                     if (_infoPanel != TopInfoPanel.None)
                         _rewardBookOpen = false;
                 }
@@ -1806,6 +1825,7 @@ namespace BuildATower
                 if (_mapsOpen)
                 {
                     _researchOpen = false;
+                    _operationsOpen = false;
                     _rewardBookOpen = false;
                 }
             }
@@ -1833,8 +1853,31 @@ namespace BuildATower
                         _goalsOpen = false;
                         _mapsOpen = false;
                         _rewardBookOpen = false;
+                        _operationsOpen = false;
                         _infoPanel = TopInfoPanel.None;
                     }
+                }
+            }
+
+            // Draw after Research so Operations sits to its left in the right-to-left cursor walk.
+            cursor -= btnGap;
+            var operationsLabel = _operationsOpen ? OperationsHud.OpenLabel : OperationsHud.ClosedLabel;
+            var operationsW = Mathf.Clamp(
+                barButton.CalcSize(new GUIContent(operationsLabel)).x + 14f,
+                118f,
+                210f);
+            cursor -= operationsW;
+            _operationsButtonRect = new Rect(cursor, y, operationsW, lineH);
+            if (GUI.Button(_operationsButtonRect, operationsLabel, barButton))
+            {
+                _operationsOpen = !_operationsOpen;
+                if (_operationsOpen)
+                {
+                    _researchOpen = false;
+                    _goalsOpen = false;
+                    _mapsOpen = false;
+                    _rewardBookOpen = false;
+                    _infoPanel = TopInfoPanel.None;
                 }
             }
 
@@ -1882,6 +1925,9 @@ namespace BuildATower
 
             if (_researchOpen && researchLabs >= 1)
                 DrawResearchDropdown(right, barTopY, barH, barWidth, wrapLabel);
+
+            if (_operationsOpen)
+                DrawOperationsDropdown(right, barTopY, barH, barWidth, wrapLabel);
         }
 
         void DrawRewardBadge(Rect buttonRect, int pendingCount, GUIStyle label)
@@ -2073,6 +2119,98 @@ namespace BuildATower
                 ref _researchPickBranch,
                 ref _researchPickLevel,
                 wrapLabel);
+        }
+
+        void DrawOperationsDropdown(
+            float right,
+            float barTopY,
+            float barH,
+            float barWidth,
+            GUIStyle wrapLabel)
+        {
+            const float pad = 8f;
+            const float row = 20f;
+            var btnH = OperationsHud.MinButtonHeight;
+            var dropW = Mathf.Min(320f, barWidth);
+            var dropH = pad + row + btnH + 4f + row + btnH + 4f + row * 2f + pad;
+            var dropX = _operationsButtonRect.width > 0f
+                ? _operationsButtonRect.x
+                : right - dropW;
+            dropX = Mathf.Clamp(dropX, pad, Mathf.Max(pad, right - dropW));
+            _operationsDropdownRect = new Rect(dropX, barTopY + barH, dropW, dropH);
+
+            var health = simulation?.Health;
+            if (health == null)
+            {
+                _operationsOpen = false;
+                return;
+            }
+
+            EnsureWhiteTex();
+            GUI.DrawTexture(
+                _operationsDropdownRect,
+                _whiteTex,
+                ScaleMode.StretchToFill,
+                false,
+                0f,
+                new Color(0.18f, 0.16f, 0.13f, 0.94f),
+                0f,
+                0f);
+
+            var cx = _operationsDropdownRect.x + pad;
+            var cy = _operationsDropdownRect.y + pad;
+            var inner = dropW - pad * 2f;
+            const float gap = 4f;
+
+            GUI.Label(new Rect(cx, cy, inner, row), "Housekeeping", wrapLabel);
+            cy += row;
+
+            var cleanLabels = new[] { "Quick", "Normal", "Deep" };
+            var cleanModes = new[] { CleanMode.Quick, CleanMode.Normal, CleanMode.Deep };
+            var cleanBw = (inner - gap * (cleanLabels.Length - 1)) / cleanLabels.Length;
+            for (var i = 0; i < cleanLabels.Length; i++)
+            {
+                var mode = cleanModes[i];
+                var active = health.CleanMode == mode;
+                var rect = new Rect(cx + i * (cleanBw + gap), cy, cleanBw, btnH);
+                if (GUI.Toggle(rect, active, cleanLabels[i], GUI.skin.button) && !active)
+                    health.CleanMode = mode;
+            }
+
+            cy += btnH + 4f;
+            GUI.Label(new Rect(cx, cy, inner, row), "Security", wrapLabel);
+            cy += row;
+
+            var stanceLabels = new[] { "Friendly", "Standard", "Aggressive" };
+            var stances = new[]
+            {
+                SecurityStance.Friendly,
+                SecurityStance.Standard,
+                SecurityStance.Aggressive
+            };
+            var stanceBw = (inner - gap * (stanceLabels.Length - 1)) / stanceLabels.Length;
+            for (var i = 0; i < stanceLabels.Length; i++)
+            {
+                var stance = stances[i];
+                var active = health.SecurityStance == stance;
+                var rect = new Rect(cx + i * (stanceBw + gap), cy, stanceBw, btnH);
+                if (GUI.Toggle(rect, active, stanceLabels[i], GUI.skin.button) && !active)
+                    health.SecurityStance = stance;
+            }
+
+            cy += btnH + 4f;
+            GUI.Label(
+                new Rect(cx, cy, inner, row * 2f),
+                OperationsHud.Sentence(health.SecurityStance),
+                wrapLabel);
+
+            var pointer = Event.current;
+            if (pointer != null
+                && pointer.type == EventType.MouseDown
+                && pointer.button == 0
+                && !_operationsDropdownRect.Contains(pointer.mousePosition)
+                && !_operationsButtonRect.Contains(pointer.mousePosition))
+                _operationsOpen = false;
         }
 
         void DrawMapsDropdown(
@@ -3367,9 +3505,6 @@ namespace BuildATower
             if (BuildController.IsStaffedServiceRoom(build.SelectedRoom?.Type))
                 cy = DrawStaffStepper(cx, cy, inner, btnH, row, label);
 
-            if (build.SelectedRoom?.Type?.id == "service_housekeeping" && simulation?.Health != null)
-                cy = DrawCleanModeButtons(cx, cy, inner, btnH, row, label);
-
             if (build.SelectedRoom?.Type?.id == EconomySystem.ResearchId)
             {
                 GUI.Label(
@@ -4503,38 +4638,6 @@ namespace BuildATower
 
             var totalRows = (maxStaff / perRow) + 1;
             cy += totalRows * btnH + (totalRows - 1) * gap + 4f;
-            return cy;
-        }
-
-        float DrawCleanModeButtons(
-            float cx,
-            float cy,
-            float inner,
-            float btnH,
-            float row,
-            GUIStyle label)
-        {
-            var health = simulation?.Health;
-            if (health == null) return cy;
-
-            GUI.Label(new Rect(cx, cy, inner, row), "Clean mode", label);
-            cy += row;
-
-            const float gap = 4f;
-            var labels = new[] { "Quick", "Normal", "Deep" };
-            var modes = new[] { CleanMode.Quick, CleanMode.Normal, CleanMode.Deep };
-            var count = labels.Length;
-            var bw = (inner - gap * (count - 1)) / count;
-            for (var i = 0; i < count; i++)
-            {
-                var mode = modes[i];
-                var active = health.CleanMode == mode;
-                var rect = new Rect(cx + i * (bw + gap), cy, bw, btnH);
-                if (GUI.Toggle(rect, active, labels[i], GUI.skin.button) && !active)
-                    health.CleanMode = mode;
-            }
-
-            cy += btnH + 4f;
             return cy;
         }
 
