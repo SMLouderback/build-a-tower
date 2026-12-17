@@ -17,8 +17,11 @@ namespace BuildATower
     public static class AgentSpriteArt
     {
         public const string ResourceRoot = "Art/Agents/";
+        /// <summary>Walk cycle length. New strips are 6 columns; walk still uses 0–3.</summary>
         public const int WalkFrameCount = 4;
-        /// <summary>Passing/neutral pose in the 4-frame walk strip.</summary>
+        /// <summary>Column count for the current 6-pose character strips (walk + talk).</summary>
+        public const int SheetColumnCount = 6;
+        /// <summary>Passing/neutral pose in the walk strip.</summary>
         public const int IdleFrameIndex = 1;
         public const float PixelsPerUnit = 128f;
         public const float TargetHeightCells = 0.95f;
@@ -180,7 +183,8 @@ namespace BuildATower
         {
             if (sheet?.texture == null) return null;
 
-            var frameWidth = sheet.texture.width / WalkFrameCount;
+            var columns = FrameColumns(sheet.texture.width, sheet.texture.height);
+            var frameWidth = sheet.texture.width / columns;
             if (frameWidth <= 0) return null;
 
             var rect = new Rect(frameIndex * frameWidth, 0f, frameWidth, sheet.texture.height);
@@ -189,6 +193,19 @@ namespace BuildATower
                 rect,
                 new Vector2(0.5f, 0f),
                 PixelsPerUnit);
+        }
+
+        /// <summary>
+        /// New character strips are 6 columns (≈128px tall). Legacy Resources strips are 4 columns taller.
+        /// </summary>
+        public static int FrameColumns(int width, int height)
+        {
+            if (width <= 0) return WalkFrameCount;
+            if (width % SheetColumnCount == 0 && (width % WalkFrameCount != 0 || height <= 160))
+                return SheetColumnCount;
+            if (width % WalkFrameCount == 0)
+                return WalkFrameCount;
+            return WalkFrameCount;
         }
 
         static Texture2D LoadTexture(string resourcePath)
@@ -233,28 +250,68 @@ namespace BuildATower
             if (tex == null) return;
 
             var pixels = tex.GetPixels32();
-            for (var i = 0; i < pixels.Length; i++)
+            var width = tex.width;
+            var height = tex.height;
+            var count = pixels.Length;
+            var visited = new bool[count];
+            var queue = new Queue<int>();
+
+            void Consider(int x, int y)
             {
+                if ((uint)x >= (uint)width || (uint)y >= (uint)height) return;
+                var i = y * width + x;
+                if (visited[i]) return;
+                if (!IsBackgroundKey(pixels[i], threshold)) return;
+                visited[i] = true;
+                queue.Enqueue(i);
+            }
+
+            for (var x = 0; x < width; x++)
+            {
+                Consider(x, 0);
+                Consider(x, height - 1);
+            }
+
+            for (var y = 0; y < height; y++)
+            {
+                Consider(0, y);
+                Consider(width - 1, y);
+            }
+
+            while (queue.Count > 0)
+            {
+                var i = queue.Dequeue();
+                var x = i % width;
+                var y = i / width;
+                Consider(x + 1, y);
+                Consider(x - 1, y);
+                Consider(x, y + 1);
+                Consider(x, y - 1);
+            }
+
+            for (var i = 0; i < count; i++)
+            {
+                if (!visited[i] || pixels[i].a == 0) continue;
                 var p = pixels[i];
-                if (p.a == 0) continue;
-
-                if (p.r >= threshold && p.g >= threshold && p.b >= threshold)
-                {
-                    p.a = 0;
-                    pixels[i] = p;
-                    continue;
-                }
-
-                var maxDiff = Mathf.Max(Mathf.Abs(p.r - p.g), Mathf.Abs(p.g - p.b));
-                if (maxDiff <= 12 && p.r >= 175 && p.g >= 175 && p.b >= 175)
-                {
-                    p.a = 0;
-                    pixels[i] = p;
-                }
+                p.a = 0;
+                pixels[i] = p;
             }
 
             tex.SetPixels32(pixels);
             tex.Apply(false, false);
+        }
+
+        /// <summary>
+        /// The only delete color is hot magenta. Transparent pixels are a flood
+        /// path so edge magenta still clears. White, gray, cream, and pink stay;
+        /// those are shirts, aprons, and coats.
+        /// </summary>
+        static bool IsBackgroundKey(Color32 p, byte threshold)
+        {
+            _ = threshold;
+            if (p.a == 0) return true;
+            return p.r >= 190 && p.b >= 140 && p.g <= 60
+                && p.r >= p.g + 90 && p.b >= p.g + 60;
         }
 
         static float ComputeFootLiftFromPixels(Sprite frameSprite)

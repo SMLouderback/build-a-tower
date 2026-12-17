@@ -56,6 +56,28 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void FrameColumns_detects_legacy_four_and_new_six()
+        {
+            Assert.AreEqual(4, AgentSpriteArt.FrameColumns(384, 256));
+            Assert.AreEqual(6, AgentSpriteArt.FrameColumns(384, 128));
+            Assert.AreEqual(6, AgentSpriteArt.FrameColumns(276, 128));
+        }
+
+        [Test]
+        public void GetWalkFrame_slices_six_column_strip_for_walk_poses()
+        {
+            AgentSpriteArt.LoadSpriteForTests = _ => DummyStrip(384, 128);
+
+            var frame0 = AgentSpriteArt.GetWalkFrame("maid_female_uniform", 0);
+            var frame3 = AgentSpriteArt.GetWalkFrame("maid_female_uniform", 3);
+
+            Assert.IsNotNull(frame0);
+            Assert.IsNotNull(frame3);
+            Assert.AreEqual(new Rect(0f, 0f, 64f, 128f), frame0.rect);
+            Assert.AreEqual(new Rect(192f, 0f, 64f, 128f), frame3.rect);
+        }
+
+        [Test]
         public void ScaleForTargetHeight_targets_seventy_percent_cell()
         {
             AgentSpriteArt.LoadSpriteForTests = _ => DummyStrip(384, 256);
