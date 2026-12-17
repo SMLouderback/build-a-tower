@@ -107,6 +107,7 @@ namespace BuildATower
         int _condoJobsAssignedDay = -1;
         float _waterPressurePercent = 100f;
         float _cleanlinessPercent = 100f;
+        float _stressFallMultiplier = 1f;
         readonly Dictionary<int, int> _upperWaterStressDay = new();
 
         public IReadOnlyList<Agent> Agents => _agents;
@@ -813,9 +814,11 @@ namespace BuildATower
             MarketClimate climate = null,
             CrimeSystem crime = null,
             ResearchSystem research = null,
-            ConferenceSystem conference = null)
+            ConferenceSystem conference = null,
+            float stressFallMultiplier = 1f)
         {
             if (grid == null || clock == null) return;
+            _stressFallMultiplier = stressFallMultiplier > 0f ? stressFallMultiplier : 1f;
             _marketingMinute = clock.MinuteOfDay;
             if (climate != null)
                 _climate = climate;
@@ -3297,7 +3300,13 @@ namespace BuildATower
                 return;
             }
 
-            agent.Stress = Mathf.Max(0f, agent.Stress - StressDecayPerSecond * deltaGameMinutes);
+            agent.Stress = ApplyCalmDecay(agent.Stress, deltaGameMinutes, _stressFallMultiplier);
+        }
+
+        public static float ApplyCalmDecay(float stress, float deltaGameMinutes, float fallMultiplier)
+        {
+            var scale = fallMultiplier > 0f ? fallMultiplier : 1f;
+            return Mathf.Max(0f, stress - StressDecayPerSecond * scale * deltaGameMinutes);
         }
 
         /// <summary>

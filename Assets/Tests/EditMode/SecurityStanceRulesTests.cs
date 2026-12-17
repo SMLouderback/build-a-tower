@@ -34,5 +34,20 @@ namespace BuildATower.Tests
                 "Guards suppress more crime. Stress lingers.",
                 SecurityStanceRules.Sentence(SecurityStance.Aggressive));
         }
+
+        [Test]
+        public void Calm_decay_uses_the_stress_fall_multiplier()
+        {
+            const float start = 40f;
+            const float minute = 1f;
+            var friendly = AgentSystem.ApplyCalmDecay(start, minute, 1.35f);
+            var standard = AgentSystem.ApplyCalmDecay(start, minute, 1.00f);
+            var aggressive = AgentSystem.ApplyCalmDecay(start, minute, 0.65f);
+            Assert.AreEqual(start - AgentSystem.StressDecayPerSecond * 1.35f, friendly, 0.0001f);
+            Assert.AreEqual(start - AgentSystem.StressDecayPerSecond, standard, 0.0001f);
+            Assert.AreEqual(start - AgentSystem.StressDecayPerSecond * 0.65f, aggressive, 0.0001f);
+            Assert.Greater(aggressive, standard);
+            Assert.Less(friendly, standard);
+        }
     }
 }

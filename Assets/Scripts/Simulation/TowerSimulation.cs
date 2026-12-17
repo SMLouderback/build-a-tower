@@ -361,7 +361,8 @@ namespace BuildATower
                 _climate,
                 _crime,
                 research,
-                _conference);
+                _conference,
+                1f);
             if (_agents.Population != previousPopulation)
                 EvaluateRewards();
             _agents.CollectFloorsForRole(AgentRole.Security, _patrolFloors);
