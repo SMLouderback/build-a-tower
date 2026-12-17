@@ -151,6 +151,7 @@ namespace BuildATower
         bool _operationsOpen;
         Rect _operationsDropdownRect;
         Rect _operationsButtonRect;
+        Rect _roomBubbleRect;
         bool _rewardBookOpen;
         BuildFamily? _expandedFamily;
         BuildSubgroup? _expandedShopSubgroup;
@@ -402,7 +403,8 @@ namespace BuildATower
             (_mapsGraphRect.width > 0f && _mapsGraphRect.Contains(guiPoint)) ||
             (_mapsLegendRect.width > 0f && _mapsLegendRect.Contains(guiPoint)) ||
             TutorialChromeContains(guiPoint) ||
-            _newsHud.ContainsGuiPoint(guiPoint);
+            _newsHud.ContainsGuiPoint(guiPoint) ||
+            (_roomBubbleRect.width > 0f && _roomBubbleRect.Contains(guiPoint));
 
         /// <summary>
         /// Coach card and world hint sit over the tower. Clicks there must not
@@ -962,6 +964,7 @@ namespace BuildATower
             SyncClassTierBuildDock();
             DrawFamilyPopout(iconStyle, title, label, stars);
             DrawBuildInfoPanel(title, label, stars, agents, row, btnH);
+            DrawSelectedRoomBubble(label, stars, agents, row, btnH);
             DrawBottomStatusBar(gap, barLabel, population, economyUnlocked);
 
             RewardClaimFx.Advance(Time.unscaledDeltaTime);
@@ -3387,6 +3390,9 @@ namespace BuildATower
             float row,
             float btnH)
         {
+            if (build.SelectedRoom != null)
+                return;
+
             _infoRect = HudFloatingPanel.SoftClamp(_infoRect, Screen.width, Screen.height);
             GUI.Box(_infoRect, GUIContent.none);
 
@@ -3418,42 +3424,167 @@ namespace BuildATower
             var cx = _infoRect.x + BuildPanelPad;
             var cy = _infoRect.y + BuildDockGripHeight + BuildPanelPad;
             var inner = _infoRect.width - BuildPanelPad * 2f;
-            var viewRect = new Rect(
-                cx,
-                cy,
-                inner,
-                Mathf.Max(1f, _infoRect.height - BuildDockGripHeight - BuildPanelPad * 2f));
             var bodyInner = Mathf.Max(1f, inner - 18f);
-            var contentRect = new Rect(0f, 0f, bodyInner, 1200f);
-            _infoScroll = GUI.BeginScrollView(viewRect, _infoScroll, contentRect);
-            if (build.SelectedRoom != null)
-            {
-                DrawSelectedRoomInfo(0f, 0f, bodyInner, row, btnH, label, stars, agents);
-                GUI.EndScrollView();
-                return;
-            }
-
-            DrawCatalogPickInfo(0f, 0f, bodyInner, row, label);
-            GUI.EndScrollView();
+            DrawCatalogPickInfo(cx, cy, bodyInner, row, label);
         }
 
-        void DrawSelectedRoomInfo(
-            float cx,
-            float cy,
-            float inner,
-            float row,
-            float btnH,
+        void DrawSelectedRoomBubble(
             GUIStyle label,
             StarSystem stars,
-            AgentSystem agents)
+            AgentSystem agents,
+            float row,
+            float btnH)
         {
+            _roomBubbleRect = default;
+            var room = build.SelectedRoom;
+            if (room == null)
+                return;
+
+            var cam = Camera.main;
+            if (cam == null)
+                return;
+
+            const float margin = 8f;
+            const float bubblePad = BuildPanelPad;
+            const float bubbleWidth = 280f;
+            const float tailGap = 6f;
+            var bubbleBtnH = Mathf.Max(btnH, RoomBubbleLayout.MinButtonHeight);
+
+            var roomGui = SelectedRoomGuiBounds(cam, room);
+            if (roomGui.width <= 0f || roomGui.height <= 0f)
+                return;
+
+            var statusLines = CollectSelectedRoomStatusLines(stars, agents);
+            var controlsH = EstimateSelectedRoomBubbleControlsHeight(row, bubbleBtnH);
+            var reserved = controlsH + bubblePad * 2f;
+            var maxContentH = Screen.height - margin * 2f;
+            var budget = RoomBubbleLayout.StatusLineBudget(maxContentH, row, reserved);
+            var shown = RoomBubbleLayout.VisibleStatusLines(statusLines, budget);
+
+            var statusH = shown.Count * row;
+            var contentH = statusH + controlsH + (shown.Count > 0 && controlsH > 0f ? 4f : 0f);
+            var bubbleH = bubblePad * 2f + contentH;
+            var roomCenterX = roomGui.x + roomGui.width * 0.5f;
+            var bubbleX = Mathf.Clamp(
+                roomCenterX - bubbleWidth * 0.5f,
+                margin,
+                Screen.width - bubbleWidth - margin);
+
+            var placeBelow = roomGui.y - bubbleH - tailGap < margin;
+            float bubbleY;
+            if (placeBelow)
+                bubbleY = Mathf.Min(roomGui.yMax + tailGap, Screen.height - margin - bubbleH);
+            else
+                bubbleY = Mathf.Max(margin, roomGui.y - bubbleH - tailGap);
+
+            bubbleY = Mathf.Clamp(bubbleY, margin, Screen.height - margin - bubbleH);
+            _roomBubbleRect = new Rect(bubbleX, bubbleY, bubbleWidth, bubbleH);
+
+            DrawRoomBubbleChrome(_roomBubbleRect, roomGui, placeBelow);
+
+            var cx = _roomBubbleRect.x + bubblePad;
+            var cy = _roomBubbleRect.y + bubblePad;
+            var inner = _roomBubbleRect.width - bubblePad * 2f;
+            foreach (var line in shown)
+            {
+                GUI.Label(new Rect(cx, cy, inner, row), line, label);
+                cy += row;
+            }
+
+            if (shown.Count > 0 && controlsH > 0f)
+                cy += 4f;
+
+            DrawSelectedRoomBubbleControls(cx, ref cy, inner, row, bubbleBtnH, label, stars);
+
+            if (Event.current.type == EventType.MouseDown &&
+                _roomBubbleRect.Contains(Event.current.mousePosition))
+                Event.current.Use();
+        }
+
+        static Rect SelectedRoomGuiBounds(Camera cam, RoomInstance room)
+        {
+            var size = room.Size.x > 0 && room.Size.y > 0 ? room.Size : room.Type.size;
+            var bl = TrophyRoomDisplay.WorldToGuiPoint(cam, new Vector3(room.Origin.x, room.Origin.y, 0f));
+            var tr = TrophyRoomDisplay.WorldToGuiPoint(
+                cam,
+                new Vector3(room.Origin.x + size.x, room.Origin.y + size.y, 0f));
+            var xMin = Mathf.Min(bl.x, tr.x);
+            var xMax = Mathf.Max(bl.x, tr.x);
+            var yMin = Mathf.Min(bl.y, tr.y);
+            var yMax = Mathf.Max(bl.y, tr.y);
+            return Rect.MinMaxRect(xMin, yMin, xMax, yMax);
+        }
+
+        void DrawRoomBubbleChrome(Rect bubble, Rect roomGui, bool tailBelowBubble)
+        {
+            EnsureWhiteTex();
+            var edge = new Color(0.42f, 0.38f, 0.32f, 0.95f);
+            GUI.DrawTexture(
+                bubble,
+                _whiteTex,
+                ScaleMode.StretchToFill,
+                false,
+                0f,
+                RoomBubbleLayout.PanelColor,
+                0f,
+                0f);
+
+            DrawRoomBubbleOutline(bubble, edge);
+
+            var roomCenter = new Vector2(roomGui.x + roomGui.width * 0.5f, roomGui.y + roomGui.height * 0.5f);
+            var tailW = 14f;
+            var tailH = 8f;
+            Rect tail;
+            if (tailBelowBubble)
+                tail = new Rect(
+                    Mathf.Clamp(roomCenter.x - tailW * 0.5f, bubble.x + 8f, bubble.xMax - tailW - 8f),
+                    bubble.y - tailH,
+                    tailW,
+                    tailH);
+            else
+                tail = new Rect(
+                    Mathf.Clamp(roomCenter.x - tailW * 0.5f, bubble.x + 8f, bubble.xMax - tailW - 8f),
+                    bubble.yMax,
+                    tailW,
+                    tailH);
+            GUI.DrawTexture(tail, _whiteTex, ScaleMode.StretchToFill, false, 0f, RoomBubbleLayout.PanelColor, 0f, 0f);
+        }
+
+        void DrawRoomBubbleOutline(Rect r, Color edge)
+        {
+            var t = 1f;
+            GUI.DrawTexture(new Rect(r.x, r.y, r.width, t), _whiteTex, ScaleMode.StretchToFill, false, 0f, edge, 0f, 0f);
+            GUI.DrawTexture(
+                new Rect(r.x, r.yMax - t, r.width, t),
+                _whiteTex,
+                ScaleMode.StretchToFill,
+                false,
+                0f,
+                edge,
+                0f,
+                0f);
+            GUI.DrawTexture(new Rect(r.x, r.y, t, r.height), _whiteTex, ScaleMode.StretchToFill, false, 0f, edge, 0f, 0f);
+            GUI.DrawTexture(
+                new Rect(r.xMax - t, r.y, t, r.height),
+                _whiteTex,
+                ScaleMode.StretchToFill,
+                false,
+                0f,
+                edge,
+                0f,
+                0f);
+        }
+
+        List<string> CollectSelectedRoomStatusLines(StarSystem stars, AgentSystem agents)
+        {
+            var lines = new List<string>();
             var selection = build.GetSelectionSummary();
             if (selection != null)
             {
                 foreach (var line in selection.Split('\n'))
                 {
-                    GUI.Label(new Rect(cx, cy, inner, row), line, label);
-                    cy += row;
+                    if (!string.IsNullOrEmpty(line))
+                        lines.Add(line);
                 }
             }
 
@@ -3470,48 +3601,136 @@ namespace BuildATower
                          simulation?.Climate?.SpendMultiplier ?? 1f,
                          simulation?.MacroEconomy?.LivingPulseMult ?? 1f,
                          simulation?.MacroEconomy?.CommercialPulseMult ?? 1f))
-            {
-                GUI.Label(new Rect(cx, cy, inner, row), line, label);
-                cy += row;
-            }
+                lines.Add(line);
 
             var fitWarn = RoomEconomyFormat.FloorFitWarningOrNull(
                 build.SelectedRoom?.Type,
                 build.SelectedRoom?.Origin.y ?? 0,
                 starsNow);
             if (fitWarn != null)
-            {
-                GUI.Label(new Rect(cx, cy, inner, row), fitWarn, label);
-                cy += row;
-            }
+                lines.Add(fitWarn);
 
             foreach (var line in ConferenceSelectionLines(build.SelectedRoom))
+                lines.Add(line);
+
+            return lines;
+        }
+
+        float EstimateSelectedRoomBubbleControlsHeight(float row, float btnH)
+        {
+            var room = build.SelectedRoom;
+            if (room == null)
+                return 0f;
+
+            var h = 0f;
+
+            if (BuildController.IsStaffedServiceRoom(room.Type))
+                h += EstimateStaffStepperHeight(row, btnH);
+
+            if (PricePricing.IsPricedRoom(room.Type))
+                h += row + btnH + 2f + row + 4f;
+
+            h += EstimatePowerSelectionLinesHeight(row, btnH);
+
+            var elevStatus = build.GetElevatorStatusText();
+            if (elevStatus != null)
             {
-                GUI.Label(new Rect(cx, cy, inner, row), line, label);
-                cy += row;
+                h += row;
+                var simElev = simulation?.Elevators?.FindByRoomId(room.InstanceId);
+                if (simElev != null)
+                {
+                    foreach (var _ in ElevatorTrafficLines(simElev))
+                        h += row;
+                    h += btnH;
+                }
             }
 
-            cy = DrawPowerSelectionLines(cx, cy, inner, btnH, row, label);
+            if (room.Type?.id == TrophyRoomDisplay.RoomTypeId)
+                h += btnH + 4f;
+
+            if (room.Sick)
+                h += row;
+
+            if (room.Type?.id == EconomySystem.ResearchId)
+                h += row * 2f;
+
+            return h;
+        }
+
+        float EstimateStaffStepperHeight(float row, float btnH)
+        {
+            var room = build.SelectedRoom;
+            var maxStaff = RoomInstance.MaxStaffForType(room.Type);
+            const float gap = 4f;
+            var perRow = maxStaff > 5 ? 6 : maxStaff + 1;
+            var totalRows = (maxStaff / perRow) + 1;
+            return row + totalRows * btnH + (totalRows - 1) * gap + 4f;
+        }
+
+        float EstimatePowerSelectionLinesHeight(float row, float btnH)
+        {
+            var room = build.SelectedRoom;
+            if (room?.Type == null)
+                return 0f;
+
+            var typeId = room.Type.id;
+            if (typeId == "service_power")
+            {
+                var h = row;
+                if (room.UtilityLevel < 6)
+                    h += btnH + 4f;
+                return h;
+            }
+
+            if (typeId == "service_pump" || typeId == "service_treatment")
+            {
+                var h = row;
+                if (room.UtilityLevel < 3)
+                    h += btnH + 4f;
+                return h;
+            }
+
+            var cost = PowerSystem.Cost(room.Type);
+            return cost > 0 ? row : 0f;
+        }
+
+        void DrawSelectedRoomBubbleControls(
+            float cx,
+            ref float cy,
+            float inner,
+            float row,
+            float btnH,
+            GUIStyle label,
+            StarSystem stars)
+        {
+            if (BuildController.IsStaffedServiceRoom(build.SelectedRoom?.Type))
+                cy = DrawStaffStepper(cx, cy, inner, btnH, row, label);
 
             if (PricePricing.IsPricedRoom(build.SelectedRoom?.Type))
                 cy = DrawPriceTierButtons(cx, cy, inner, btnH, row, label, stars);
 
-            if (build.SelectedRoom?.Sick == true)
+            cy = DrawPowerSelectionLines(cx, cy, inner, btnH, row, label);
+
+            var elevStatus = build.GetElevatorStatusText();
+            if (elevStatus != null)
             {
-                GUI.Label(new Rect(cx, cy, inner, row), HealthHudFormat.WaitingOnDoctor, label);
+                GUI.Label(new Rect(cx, cy, inner, row), $"Elevator: {elevStatus}", label);
                 cy += row;
-            }
+                var simElev = simulation?.Elevators?.FindByRoomId(build.SelectedRoom.InstanceId);
+                if (simElev != null)
+                {
+                    foreach (var line in ElevatorTrafficLines(simElev))
+                    {
+                        GUI.Label(new Rect(cx, cy, inner, row), line, label);
+                        cy += row;
+                    }
 
-            if (BuildController.IsStaffedServiceRoom(build.SelectedRoom?.Type))
-                cy = DrawStaffStepper(cx, cy, inner, btnH, row, label);
-
-            if (build.SelectedRoom?.Type?.id == EconomySystem.ResearchId)
-            {
-                GUI.Label(
-                    new Rect(cx, cy, inner, row * 2f),
-                    "Use Research in the top bar to start or pause projects.",
-                    label);
-                cy += row * 2f;
+                    var inMaint = simElev.InMaintenance;
+                    var maintLabel = inMaint ? "Exit Maintenance" : "Enter Maintenance";
+                    if (GUI.Button(new Rect(cx, cy, inner, btnH), maintLabel))
+                        build.TrySetSelectedElevatorMaintenance(!inMaint);
+                    cy += btnH;
+                }
             }
 
             if (build.SelectedRoom?.Type?.id == TrophyRoomDisplay.RoomTypeId)
@@ -3521,25 +3740,20 @@ namespace BuildATower
                 cy += btnH + 4f;
             }
 
-            var elevStatus = build.GetElevatorStatusText();
-            if (elevStatus == null) return;
-
-            GUI.Label(new Rect(cx, cy, inner, row), $"Elevator: {elevStatus}", label);
-            cy += row;
-            var simElev = simulation?.Elevators?.FindByRoomId(build.SelectedRoom.InstanceId);
-            if (simElev != null)
+            if (build.SelectedRoom?.Sick == true)
             {
-                foreach (var line in ElevatorTrafficLines(simElev))
-                {
-                    GUI.Label(new Rect(cx, cy, inner, row), line, label);
-                    cy += row;
-                }
+                GUI.Label(new Rect(cx, cy, inner, row), HealthHudFormat.WaitingOnDoctor, label);
+                cy += row;
             }
 
-            var inMaint = simElev != null && simElev.InMaintenance;
-            var maintLabel = inMaint ? "Exit Maintenance" : "Enter Maintenance";
-            if (GUI.Button(new Rect(cx, cy, inner, btnH), maintLabel))
-                build.TrySetSelectedElevatorMaintenance(!inMaint);
+            if (build.SelectedRoom?.Type?.id == EconomySystem.ResearchId)
+            {
+                GUI.Label(
+                    new Rect(cx, cy, inner, row * 2f),
+                    "Use Research in the top bar to start or pause projects.",
+                    label);
+                cy += row * 2f;
+            }
         }
 
         void DrawCatalogPickInfo(float cx, float cy, float inner, float row, GUIStyle label)
