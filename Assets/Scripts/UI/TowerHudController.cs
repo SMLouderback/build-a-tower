@@ -392,7 +392,7 @@ namespace BuildATower
             _topBarRect.Contains(guiPoint) ||
             _statusBarRect.Contains(guiPoint) ||
             _dockRect.Contains(guiPoint) ||
-            _infoRect.Contains(guiPoint) ||
+            (build?.SelectedRoom == null && _infoRect.Contains(guiPoint)) ||
             (_expandedFamily.HasValue && _popoutRect.Contains(guiPoint)) ||
             (_goalsOpen && _goalsDropdownRect.Contains(guiPoint)) ||
             (_infoPanel != TopInfoPanel.None && _infoDropdownRect.Contains(guiPoint)) ||
