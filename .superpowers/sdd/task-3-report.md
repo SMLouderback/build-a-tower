@@ -1,34 +1,30 @@
-# Task 3 Report: Daycare Marketing + Amenity Relief + Fire Crime Decay
+# Task 3: Dollhouse footprint bake — review fix
 
-STATUS: PASS
+## Verification
 
-Commit:
-- `feat(ops): daycare demand/relief and fire station crime decay`
+```text
+python -m unittest Tools.tests.test_bake_dollhouse_footprint Tools.tests.test_measure_dollhouse_footprint -v
+```
 
-Tests:
-- RED: `OpsHealthFireDaycareTests` EditMode failed 4/9 on missing daycare marketing, daycare relief, and fire-station crime hooks.
-- GREEN: `OpsHealthFireDaycareTests` EditMode passed 9/9.
+```text
+test_bake_does_not_fill_brown_gutter ... ok
+test_bake_leaf_matches_new_canvas ... ok
+test_identity_short_circuit_when_already_target_size ... ok
+test_trimmed_plate_uses_half_beam_crop_before_fit ... ok
+test_alpha_holes_column_is_not_slab ... ok
+test_ceil_cells_rounds_up ... ok
+test_cost_and_occupants_scale_half_up ... ok
+test_flat_brown_column_is_slab ... ok
+test_full_plate_keeps_current_width ... ok
+test_magenta_holes_column_is_not_slab ... ok
+test_noisy_interior_column_is_not_slab ... ok
+test_non_brown_noisy_column_is_not_slab ... ok
+test_side_slabs_shrink_width ... ok
+test_table_row_uses_wider_skin ... ok
+test_trimmed_interior_keeps_crop_when_no_full_beam ... ok
 
-Implemented:
-- Added `DaycareMarketing` with non-stacking condo demand bonus `+0.04` for any unbroken `service_daycare`.
-- Wired daycare demand into condo demand beside atrium and prestige bonuses.
-- Added daycare amenity relief `2`, role-gated to condo residents only.
-- Added fire station baseline crime decay `+0.15/min` per unbroken station and wired `TowerSimulation` count into `CrimeSystem.Tick`.
+----------------------------------------------------------------------
+Ran 15 tests in 0.559s
 
-Concerns:
-- Workspace remains dirty with unrelated WIP; commit staging used Task 3 named paths and a hunk-only index patch for `AgentSystem.cs`.
-
-## Review Fix: Daycare Role Gate + Fire Station Id Constant
-
-STATUS: PASS
-
-Fixes:
-- Changed daycare amenity eligibility so `service_daycare` requires `role == AgentRole.CondoResident`; role-less, hotel, and office paths are rejected.
-- Added `CrimeSystem.FireStationId = "service_fire_station"` and replaced C# fire-station id literals in Task 3 code/tests.
-- Added `Role_less_daycare_relief_does_not_apply_to_hotel_or_office_homes` regression coverage.
-
-Tests:
-- RED command: `Unity.exe -batchmode -nographics -projectPath Build-A-Tower -runTests -testPlatform EditMode -testFilter OpsHealthFireDaycareTests -testResults TestResults/task3-fix-red.xml -logFile TestResults/task3-fix-red.log`
-- RED output: `OpsHealthFireDaycareTests` failed 9/10; new role-less daycare test expected `0.0f` but was `2.0f`.
-- GREEN command: `Unity.exe -batchmode -nographics -projectPath Build-A-Tower -runTests -testPlatform EditMode -testFilter OpsHealthFireDaycareTests -testResults TestResults/task3-fix-green.xml -logFile TestResults/task3-fix-green.log`
-- GREEN output: `OpsHealthFireDaycareTests` passed 10/10, `failed="0"`; Unity log exited `code 0 (Ok)`.
+OK
+```

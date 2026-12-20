@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from install_google_office_face import ensure_half_ibeam_frame
+from install_google_office_face import ensure_half_ibeam_frame, split_ibeam_frame
 from measure_dollhouse_footprint import measure_skin, new_stem_from
 
 PPU = 128
@@ -26,14 +26,15 @@ def bake_leaf(im: Image.Image, new_width: int, height: int) -> Image.Image:
     target_w = new_width * PPU
     if not info["trimmed"] and rgba.size == (target_w, target_h):
         return rgba
-    crop = (
-        rgba.crop((info["left"], 0, info["right"] + 1, rgba.size[1]))
-        if info["trimmed"]
-        else rgba
-    )
-    scale = target_h / float(crop.size[1])
-    fitted_w = max(1, int(round(crop.size[0] * scale)))
-    fitted = crop.resize((fitted_w, target_h), Image.Resampling.LANCZOS)
+    if info["trimmed"]:
+        crop = rgba.crop((info["left"], 0, info["right"] + 1, rgba.size[1]))
+        half, _info = split_ibeam_frame(crop)
+        use = half if half.size[0] < crop.size[0] - 2 else crop
+    else:
+        use = rgba
+    scale = target_h / float(use.size[1])
+    fitted_w = max(1, int(round(use.size[0] * scale)))
+    fitted = use.resize((fitted_w, target_h), Image.Resampling.LANCZOS)
     if fitted_w != target_w:
         fitted = fitted.resize((target_w, target_h), Image.Resampling.LANCZOS)
     return ensure_half_ibeam_frame(fitted)
