@@ -1,0 +1,64 @@
+import math
+import sys
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "Tools"))
+
+from measure_dollhouse_footprint import (
+    ceil_cells,
+    is_empty_brown_slab_column,
+    measure_skin,
+    scale_cost,
+    scale_occupants,
+)
+
+
+def _plate(width, height, fill, slab=0):
+    im = Image.new("RGBA", (width, height), fill)
+    px = im.load()
+    # furniture-like noise in the interior so it is not a slab
+    for x in range(slab, width - slab):
+        for y in range(height):
+            px[x, y] = (40 + (x * 3) % 80, 90 + (y * 5) % 70, 50, 255)
+    return im
+
+
+class MeasureFootprintTests(unittest.TestCase):
+    def test_flat_brown_column_is_slab(self):
+        im = Image.new("RGBA", (16, 32), (120, 78, 48, 255))
+        self.assertTrue(is_empty_brown_slab_column(im, 3))
+
+    def test_noisy_interior_column_is_not_slab(self):
+        im = _plate(64, 32, (120, 78, 48, 255), slab=0)
+        self.assertFalse(is_empty_brown_slab_column(im, 10))
+
+    def test_ceil_cells_rounds_up(self):
+        self.assertEqual(ceil_cells(640), 5)
+        self.assertEqual(ceil_cells(641), 6)
+
+    def test_full_plate_keeps_current_width(self):
+        im = _plate(768, 128, (120, 78, 48, 255), slab=0)
+        got = measure_skin(im, current_width=6)
+        self.assertEqual(got["rounded_width"], 6)
+        self.assertFalse(got["trimmed"])
+
+    def test_side_slabs_shrink_width(self):
+        im = _plate(768, 128, (120, 78, 48, 255), slab=128)
+        got = measure_skin(im, current_width=6)
+        self.assertTrue(got["trimmed"])
+        self.assertLessEqual(got["rounded_width"], 5)
+        self.assertGreaterEqual(got["rounded_width"], 4)
+
+    def test_cost_and_occupants_scale_half_up(self):
+        self.assertEqual(scale_cost(40500, 5, 6), 33750)
+        self.assertEqual(scale_occupants(3, 5, 6), 3)
+        self.assertEqual(scale_occupants(0, 5, 6), 0)
+        self.assertEqual(scale_occupants(1, 1, 6), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
