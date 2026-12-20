@@ -93,6 +93,25 @@ class MeasureFootprintTests(unittest.TestCase):
         self.assertEqual(choose_width(5, 6), 6)
         self.assertEqual(choose_width(4, None), 4)
 
+    def test_office_base_asset_matches_table_when_present(self):
+        import json
+
+        table = Path(__file__).resolve().parents[1] / "dollhouse-footprint-table.json"
+        if not table.exists():
+            self.skipTest("table not written")
+        rows = {r["typeId"]: r for r in json.loads(table.read_text(encoding="utf-8"))}
+        row = rows["office_base"]
+        asset = (
+            Path(__file__).resolve().parents[2]
+            / "Assets/Resources/Rooms/OfficeBase.asset"
+        )
+        if not asset.is_file():
+            self.skipTest("OfficeBase.asset missing")
+        text = asset.read_text(encoding="utf-8")
+        self.assertIn(f"size: {{x: {row['newWidth']}, y: 1}}", text)
+        self.assertIn(f"buildCost: {row['newCost']}", text)
+        self.assertIn(f"maxOccupants: {row['newOccupants']}", text)
+
 
 if __name__ == "__main__":
     unittest.main()

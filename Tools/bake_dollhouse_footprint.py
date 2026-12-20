@@ -9,7 +9,7 @@ from pathlib import Path
 from PIL import Image
 
 from install_google_office_face import ensure_half_ibeam_frame, split_ibeam_frame
-from measure_dollhouse_footprint import measure_skin, new_stem_from
+from measure_dollhouse_footprint import ATRIUM_MID_STEM, measure_skin, new_stem_from
 
 PPU = 128
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,9 +58,28 @@ def _new_skin_stem(old_skin: str, old_stem: str, new_stem: str) -> str:
     return f"{new_stem}_v2"
 
 
-def _write_baked(png_path: Path, im: Image.Image) -> None:
+def _rgba_equals(a: Image.Image, b: Image.Image) -> bool:
+    ra, rb = a.convert("RGBA"), b.convert("RGBA")
+    return ra.size == rb.size and ra.tobytes() == rb.tobytes()
+
+
+def _matches_disk(png_path: Path, im: Image.Image) -> bool:
+    if not png_path.is_file():
+        return False
+    with Image.open(png_path) as existing:
+        return _rgba_equals(im, existing)
+
+
+def _write_baked(png_path: Path, im: Image.Image, source: Image.Image | None = None) -> str:
+    """Write leaf art when baked pixels differ from source and existing file."""
+    src = source.convert("RGBA") if source is not None else None
+    if src is not None and _rgba_equals(im, src):
+        return "skipped"
+    if _matches_disk(png_path, im):
+        return "skipped"
     im.save(png_path)
     png_path.with_suffix(".bytes").write_bytes(png_path.read_bytes())
+    return "rewrote"
 
 
 def _copy_meta_if_renaming(old_leaf: str, new_leaf: str) -> None:
@@ -80,12 +99,19 @@ def _delete_leaf(old_leaf: str) -> None:
             path.unlink()
 
 
-def bake_room_row(row: dict) -> None:
-    new_w = int(row["newWidth"])
-    height = int(row["height"])
-    old_stem = row["oldStem"]
-    new_stem = row.get("newStem") or new_stem_from(old_stem, new_w, height)
+def atrium_mid_stem(width: int, height: int) -> str:
+    return f"atrium_{width}x{height}_mid"
 
+
+def bake_stem_faces(
+    old_stem: str,
+    new_stem: str,
+    new_w: int,
+    height: int,
+) -> tuple[list[str], list[str]]:
+    """Bake all face leaves for one logical stem. Returns (rewrote, skipped) leaf names."""
+    rewrote: list[str] = []
+    skipped: list[str] = []
     for old_skin in _skin_stems(old_stem):
         new_skin = _new_skin_stem(old_skin, old_stem, new_stem)
         for suffix in FACE_SUFFIXES:
@@ -96,27 +122,55 @@ def bake_room_row(row: dict) -> None:
             new_leaf = _leaf_name(new_skin, suffix)
             new_png = ART_DIR / f"{new_leaf}.png"
             with Image.open(old_png) as im:
+                src_rgba = im.convert("RGBA")
                 baked = bake_leaf(im, new_w, height)
             new_png.parent.mkdir(parents=True, exist_ok=True)
-            _write_baked(new_png, baked)
+            action = _write_baked(new_png, baked, src_rgba)
+            (rewrote if action == "rewrote" else skipped).append(new_leaf)
             _copy_meta_if_renaming(old_leaf, new_leaf)
 
     if new_stem != old_stem:
         for old_skin in _skin_stems(old_stem):
             for suffix in FACE_SUFFIXES:
                 _delete_leaf(_leaf_name(old_skin, suffix))
+    return rewrote, skipped
+
+
+def bake_room_row(row: dict) -> tuple[list[str], list[str]]:
+    new_w = int(row["newWidth"])
+    height = int(row["height"])
+    old_stem = row["oldStem"]
+    new_stem = row.get("newStem") or new_stem_from(old_stem, new_w, height)
+    return bake_stem_faces(old_stem, new_stem, new_w, height)
+
+
+def bake_atrium_mid(row: dict) -> tuple[list[str], list[str]]:
+    if row.get("typeId") != "leisure_atrium":
+        return [], []
+    new_w = int(row["newWidth"])
+    height = int(row["height"])
+    new_mid = atrium_mid_stem(new_w, height)
+    old_mid = atrium_mid_stem(int(row["oldWidth"]), height)
+    if not (ART_DIR / f"{old_mid}_ext.png").is_file():
+        old_mid = ATRIUM_MID_STEM
+    return bake_stem_faces(old_mid, new_mid, new_w, height)
 
 
 def load_table(path: Path) -> list[dict]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def bake_all(rows: list[dict]) -> int:
-    count = 0
+def bake_all(rows: list[dict]) -> dict[str, list[str]]:
+    rewrote: list[str] = []
+    skipped: list[str] = []
     for row in rows:
-        bake_room_row(row)
-        count += 1
-    return count
+        r1, s1 = bake_room_row(row)
+        rewrote.extend(r1)
+        skipped.extend(s1)
+        r2, s2 = bake_atrium_mid(row)
+        rewrote.extend(r2)
+        skipped.extend(s2)
+    return {"rewrote": rewrote, "skipped": skipped}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -134,8 +188,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Table not found: {args.table}", file=sys.stderr)
         return 1
     rows = load_table(args.table)
-    n = bake_all(rows)
-    print(f"Baked {n} room rows from {args.table}", file=sys.stderr)
+    stats = bake_all(rows)
+    print(
+        f"Baked {len(rows)} room rows from {args.table}: "
+        f"{len(stats['rewrote'])} leaves rewrote, {len(stats['skipped'])} skipped",
+        file=sys.stderr,
+    )
     return 0
 
 
