@@ -91,7 +91,10 @@ namespace BuildATower.Tests
                 "micro_office_3x1_ext",
                 "Art/Dollhouse/studio_office_4x1_L",
                 "atrium_8x3_mid",
-                "atrium_8x3_mid_ext")]
+                "atrium_8x3_mid_ext",
+                "corporate_14x1_v2",
+                "corporate_14x1_v2_ext",
+                "Art/Dollhouse/mid_office_8x1_v2_L")]
             string leaf)
         {
             Assert.IsTrue(RoomDollhouseArt.TryParseCellSizeFromLeaf(leaf, out var size));
@@ -99,6 +102,10 @@ namespace BuildATower.Tests
                 Assert.AreEqual(new Vector2Int(8, 3), size);
             else if (leaf.Contains("studio"))
                 Assert.AreEqual(new Vector2Int(4, 1), size);
+            else if (leaf.Contains("corporate"))
+                Assert.AreEqual(new Vector2Int(14, 1), size);
+            else if (leaf.Contains("mid_office"))
+                Assert.AreEqual(new Vector2Int(8, 1), size);
             else
                 Assert.AreEqual(new Vector2Int(3, 1), size);
         }
@@ -240,7 +247,7 @@ namespace BuildATower.Tests
         [Test]
         public void Catalog_count_matches_approved_attachment_list()
         {
-            Assert.AreEqual(70, Catalog.Length);
+            Assert.AreEqual(74, Catalog.Length);
         }
 
         [Test]
@@ -420,6 +427,10 @@ namespace BuildATower.Tests
             ("service_pump", "pump_4x1"),
             ("service_power", "breaker_4x1"),
             ("service_clinic", "clinic_6x1"),
+            ("service_daycare", "daycare_6x1"),
+            ("service_fire_station", "fire_station_8x1"),
+            ("service_medical_center", "medical_center_10x2"),
+            ("service_trophy_room", "trophy_room_6x1"),
             ("service_trash", "trash_6x1"),
             ("service_public_restroom", "public_restroom_3x1"),
             ("service_office_restroom", "office_restroom_3x1"),

@@ -98,6 +98,10 @@ namespace BuildATower.Tests
             AssertFootprint("service_event_hall", 12, 2);
             AssertFootprint("parking_underground", 6, 1);
             AssertFootprint("service_valet", 3, 1);
+            AssertFootprint("service_daycare", 6, 1);
+            AssertFootprint("service_fire_station", 8, 1);
+            AssertFootprint("service_medical_center", 10, 2);
+            AssertFootprint("service_trophy_room", 6, 1);
         }
 
         [Test]
