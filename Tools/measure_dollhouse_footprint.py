@@ -40,17 +40,22 @@ def is_empty_brown_slab_column(im: Image.Image, x: int) -> bool:
     med = (rs[mid], gs[mid], bs[mid])
     near = 0
     acc = 0.0
-    edges = 0
-    px = rgba.load()
-    for y, (r, g, b) in enumerate(samples):
+    for r, g, b in samples:
         dist = ((r - med[0]) ** 2 + (g - med[1]) ** 2 + (b - med[2]) ** 2) ** 0.5
         if dist <= 18:
             near += 1
         acc += (r - med[0]) ** 2 + (g - med[1]) ** 2 + (b - med[2]) ** 2
-        if y + 1 < h:
-            r2, g2, b2, a2 = px[x, y + 1]
-            if a2 >= 20 and abs(r - r2) + abs(g - g2) + abs(b - b2) > 40:
-                edges += 1
+    px = rgba.load()
+    edges = 0
+    for y in range(h - 1):
+        r, g, b, a = px[x, y]
+        if a < 20 or is_hot_magenta_key(r, g, b, a):
+            continue
+        r2, g2, b2, a2 = px[x, y + 1]
+        if a2 < 20 or is_hot_magenta_key(r2, g2, b2, a2):
+            continue
+        if abs(r - r2) + abs(g - g2) + abs(b - b2) > 40:
+            edges += 1
     if near < 0.85 * len(samples):
         return False
     if acc / len(samples) >= 400:

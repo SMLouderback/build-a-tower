@@ -1,4 +1,3 @@
-import math
 import sys
 import unittest
 from pathlib import Path
@@ -36,6 +35,27 @@ class MeasureFootprintTests(unittest.TestCase):
         im = _plate(64, 32, (120, 78, 48, 255), slab=0)
         self.assertFalse(is_empty_brown_slab_column(im, 10))
 
+    def test_magenta_holes_column_is_not_slab(self):
+        im = Image.new("RGBA", (16, 32), (120, 78, 48, 255))
+        px = im.load()
+        for y in range(0, 32, 2):
+            px[5, y] = (255, 0, 255, 255)
+        self.assertFalse(is_empty_brown_slab_column(im, 5))
+
+    def test_alpha_holes_column_is_not_slab(self):
+        im = Image.new("RGBA", (16, 32), (120, 78, 48, 255))
+        px = im.load()
+        for y in range(0, 32, 2):
+            px[7, y] = (120, 78, 48, 0)
+        self.assertFalse(is_empty_brown_slab_column(im, 7))
+
+    def test_non_brown_noisy_column_is_not_slab(self):
+        im = Image.new("RGBA", (16, 32), (120, 78, 48, 255))
+        px = im.load()
+        for y in range(32):
+            px[4, y] = (40 + (y * 11) % 90, 120 + (y * 7) % 60, 180 - (y * 5) % 70, 255)
+        self.assertFalse(is_empty_brown_slab_column(im, 4))
+
     def test_ceil_cells_rounds_up(self):
         self.assertEqual(ceil_cells(640), 5)
         self.assertEqual(ceil_cells(641), 6)
@@ -52,6 +72,14 @@ class MeasureFootprintTests(unittest.TestCase):
         self.assertTrue(got["trimmed"])
         self.assertLessEqual(got["rounded_width"], 5)
         self.assertGreaterEqual(got["rounded_width"], 4)
+
+    def test_trimmed_interior_keeps_crop_when_no_full_beam(self):
+        slab = 128
+        width = 768
+        im = _plate(width, 128, (120, 78, 48, 255), slab=slab)
+        got = measure_skin(im, current_width=6)
+        self.assertTrue(got["trimmed"])
+        self.assertEqual(got["span_px"], width - 2 * slab)
 
     def test_cost_and_occupants_scale_half_up(self):
         self.assertEqual(scale_cost(40500, 5, 6), 33750)
