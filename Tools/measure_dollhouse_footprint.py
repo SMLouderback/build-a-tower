@@ -11,6 +11,7 @@ from pathlib import Path
 from PIL import Image
 
 from install_google_office_face import (
+    _is_ibeam_rgb,
     is_hot_magenta_key,
     split_ibeam_frame,
 )
@@ -80,6 +81,8 @@ def is_empty_brown_slab_column(im: Image.Image, x: int) -> bool:
     if edges > h * 0.08:
         return False
     r, g, b = med
+    if _is_ibeam_rgb(r, g, b, 255):
+        return False
     warm = r >= g >= b and (r - b) >= 12
     mx, mn = max(med), min(med)
     beige = (mx - mn) <= 18 and 90 <= ((r + g + b) / 3) <= 190

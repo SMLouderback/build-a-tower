@@ -28,10 +28,10 @@ def bake_leaf(im: Image.Image, new_width: int, height: int) -> Image.Image:
     rgba = im.convert("RGBA")
     target_h = height * PPU
     target_w = new_width * PPU
-    if rgba.size == (target_w, target_h):
-        return rgba
     current_width = max(1, rgba.size[0] // PPU)
     info = measure_skin(rgba, current_width)
+    if not info["trimmed"] and rgba.size == (target_w, target_h):
+        return rgba
     if info["trimmed"]:
         crop = rgba.crop((info["left"], 0, info["right"] + 1, rgba.size[1]))
         use = _use_half_beam_crop(crop)

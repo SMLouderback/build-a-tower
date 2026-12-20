@@ -31,6 +31,11 @@ class MeasureFootprintTests(unittest.TestCase):
         im = Image.new("RGBA", (16, 32), (120, 78, 48, 255))
         self.assertTrue(is_empty_brown_slab_column(im, 3))
 
+    def test_steel_beam_column_is_not_slab(self):
+        for rgba in ((56, 58, 62, 255), (53, 47, 41, 255)):
+            im = Image.new("RGBA", (16, 32), rgba)
+            self.assertFalse(is_empty_brown_slab_column(im, 3))
+
     def test_noisy_interior_column_is_not_slab(self):
         im = _plate(64, 32, (120, 78, 48, 255), slab=0)
         self.assertFalse(is_empty_brown_slab_column(im, 10))

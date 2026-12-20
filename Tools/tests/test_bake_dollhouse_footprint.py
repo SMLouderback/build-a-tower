@@ -94,13 +94,23 @@ class BakeFootprintTests(unittest.TestCase):
         for x in range(8, 632):
             for y in range(128):
                 px[x, y] = (40 + x % 50, 90, 50, 255)
+        self.assertFalse(measure_skin(im, current_width=5)["trimmed"])
         out = bake_leaf(im, new_width=5, height=1)
         self.assertEqual(out.size, (640, 128))
         self.assertEqual(out.tobytes(), im.convert("RGBA").tobytes())
 
+    def test_trimmed_plate_at_target_canvas_still_changes_pixels(self):
+        im = _plate_with_beams(768, 128, slab=128, beam_w=24)
+        self.assertTrue(measure_skin(im, current_width=6)["trimmed"])
+        self.assertEqual(im.size, (6 * PPU, 128))
+        out = bake_leaf(im, new_width=6, height=1)
+        self.assertEqual(out.size, (768, 128))
+        self.assertNotEqual(out.tobytes(), im.tobytes())
+
     def test_bake_leaf_is_idempotent_on_trimmed_plate(self):
         im = _plate_with_beams(768, 128, slab=128, beam_w=24)
         once = bake_leaf(im, new_width=5, height=1)
+        self.assertFalse(measure_skin(once, current_width=5)["trimmed"])
         twice = bake_leaf(once, new_width=5, height=1)
         self.assertEqual(once.tobytes(), twice.tobytes())
 
