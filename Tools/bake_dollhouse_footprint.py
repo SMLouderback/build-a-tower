@@ -18,20 +18,27 @@ DEFAULT_TABLE = ROOT / "Tools/dollhouse-footprint-table.json"
 FACE_SUFFIXES = ("", "_ext", "_L", "_R", "_int")
 
 
+def _use_half_beam_crop(crop: Image.Image) -> Image.Image:
+    """Trim only when a full outer beam remains; live baked leaves are already half-beam."""
+    half, _info = split_ibeam_frame(crop)
+    return half if half.size[0] < crop.size[0] - 2 else crop
+
+
 def bake_leaf(im: Image.Image, new_width: int, height: int) -> Image.Image:
     rgba = im.convert("RGBA")
-    current_width = max(1, rgba.size[0] // PPU)
-    info = measure_skin(rgba, current_width)
     target_h = height * PPU
     target_w = new_width * PPU
-    if not info["trimmed"] and rgba.size == (target_w, target_h):
+    if rgba.size == (target_w, target_h):
         return rgba
+    current_width = max(1, rgba.size[0] // PPU)
+    info = measure_skin(rgba, current_width)
     if info["trimmed"]:
         crop = rgba.crop((info["left"], 0, info["right"] + 1, rgba.size[1]))
-        half, _info = split_ibeam_frame(crop)
-        use = half if half.size[0] < crop.size[0] - 2 else crop
+        use = _use_half_beam_crop(crop)
     else:
         use = rgba
+    if use.size == (target_w, target_h):
+        return use.convert("RGBA")
     scale = target_h / float(use.size[1])
     fitted_w = max(1, int(round(use.size[0] * scale)))
     fitted = use.resize((fitted_w, target_h), Image.Resampling.LANCZOS)

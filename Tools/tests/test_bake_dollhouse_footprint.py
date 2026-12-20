@@ -98,6 +98,12 @@ class BakeFootprintTests(unittest.TestCase):
         self.assertEqual(out.size, (640, 128))
         self.assertEqual(out.tobytes(), im.convert("RGBA").tobytes())
 
+    def test_bake_leaf_is_idempotent_on_trimmed_plate(self):
+        im = _plate_with_beams(768, 128, slab=128, beam_w=24)
+        once = bake_leaf(im, new_width=5, height=1)
+        twice = bake_leaf(once, new_width=5, height=1)
+        self.assertEqual(once.tobytes(), twice.tobytes())
+
 
 if __name__ == "__main__":
     unittest.main()
