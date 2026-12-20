@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import argparse
+import json
 import math
+import re
+import sys
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
@@ -13,6 +17,19 @@ from install_google_office_face import (
 
 PPU = 128
 ROOT = Path(__file__).resolve().parents[1]
+ART_DIR = ROOT / "Assets/Resources/Art/Dollhouse"
+ROOMS_DIR = ROOT / "Assets/Resources/Rooms"
+DOLLHOUSE_ART_CS = ROOT / "Assets/Scripts/Rendering/RoomDollhouseArt.cs"
+ATRIUM_MID_STEM = "atrium_8x3_mid"
+TROPHY_TYPE_ID = "service_trophy_room"
+TROPHY_STEM = "trophy_room_6x1"
+
+_LEAF_LINE_RE = re.compile(r'\["([^"]+)"\] = "([^"]+)"')
+_ROOM_ID_RE = re.compile(r"^  id: (.+)$", re.M)
+_ROOM_SIZE_RE = re.compile(r"size: \{x: (\d+), y: (\d+)\}")
+_ROOM_COST_RE = re.compile(r"buildCost: (\d+)")
+_ROOM_OCC_RE = re.compile(r"maxOccupants: (\d+)")
+_STEM_WH_RE = re.compile(r"(\d+)x(\d+)$")
 
 
 def _opaque_pixels(im: Image.Image, x: int) -> list[tuple[int, int, int]]:
@@ -122,3 +139,162 @@ def measure_skin(im: Image.Image, current_width: int) -> dict:
         "left": left,
         "right": right,
     }
+
+
+def choose_width(base_rounded: int, v2_rounded: int | None) -> int:
+    if v2_rounded is None:
+        return base_rounded
+    return max(base_rounded, v2_rounded)
+
+
+def parse_leaf_by_type_id(cs_text: str) -> dict[str, str]:
+    leaves = {m.group(1): m.group(2) for m in _LEAF_LINE_RE.finditer(cs_text)}
+    leaves.setdefault(TROPHY_TYPE_ID, TROPHY_STEM)
+    return leaves
+
+
+def load_room_catalog() -> dict[str, dict]:
+    catalog: dict[str, dict] = {}
+    for path in sorted(ROOMS_DIR.glob("*.asset")):
+        text = path.read_text(encoding="utf-8")
+        id_m = _ROOM_ID_RE.search(text)
+        size_m = _ROOM_SIZE_RE.search(text)
+        cost_m = _ROOM_COST_RE.search(text)
+        occ_m = _ROOM_OCC_RE.search(text)
+        if not all((id_m, size_m, cost_m, occ_m)):
+            continue
+        type_id = id_m.group(1).strip()
+        catalog[type_id] = {
+            "oldWidth": int(size_m.group(1)),
+            "height": int(size_m.group(2)),
+            "oldCost": int(cost_m.group(1)),
+            "oldOccupants": int(occ_m.group(1)),
+        }
+    return catalog
+
+
+def _ext_png_path(stem: str) -> Path:
+    return ART_DIR / f"{stem}_ext.png"
+
+
+def measure_stem_ext(stem: str, current_width: int) -> dict | None:
+    path = _ext_png_path(stem)
+    if not path.is_file():
+        return None
+    with Image.open(path) as im:
+        return measure_skin(im, current_width)
+
+
+def stretch_ratio(new_width: int, span_pxs: list[int]) -> float:
+    if len(span_pxs) < 2:
+        return 1.0
+    narrow = min(span_pxs)
+    wide = max(span_pxs)
+    if narrow >= wide:
+        return 1.0
+    return new_width * PPU / narrow
+
+
+def new_stem_from(old_stem: str, new_width: int, height: int) -> str:
+    if _STEM_WH_RE.search(old_stem):
+        return _STEM_WH_RE.sub(f"{new_width}x{height}", old_stem)
+    return old_stem
+
+
+def build_table_row(
+    type_id: str,
+    stem: str,
+    room: dict,
+    extra_stems: list[str] | None = None,
+) -> dict:
+    old_w = room["oldWidth"]
+    height = room["height"]
+    base_m = measure_stem_ext(stem, old_w)
+    if base_m is None:
+        raise FileNotFoundError(_ext_png_path(stem))
+
+    v2_stem = f"{stem}_v2"
+    v2_m = measure_stem_ext(v2_stem, old_w)
+
+    extra_ms: list[dict] = []
+    for extra in extra_stems or []:
+        em = measure_stem_ext(extra, old_w)
+        if em is not None:
+            extra_ms.append(em)
+
+    base_rounded = base_m["rounded_width"]
+    v2_rounded = v2_m["rounded_width"] if v2_m else None
+    rounded_candidates = [base_rounded]
+    if v2_rounded is not None:
+        rounded_candidates.append(v2_rounded)
+    for em in extra_ms:
+        rounded_candidates.append(em["rounded_width"])
+    new_w = max(rounded_candidates)
+    new_w = max(1, min(new_w, old_w))
+
+    span_pxs = [base_m["span_px"]]
+    if v2_m:
+        span_pxs.append(v2_m["span_px"])
+    for em in extra_ms:
+        span_pxs.append(em["span_px"])
+
+    return {
+        "typeId": type_id,
+        "oldWidth": old_w,
+        "height": height,
+        "baseSpanPx": base_m["span_px"],
+        "v2SpanPx": v2_m["span_px"] if v2_m else None,
+        "baseRounded": base_rounded,
+        "v2Rounded": v2_rounded,
+        "newWidth": new_w,
+        "oldCost": room["oldCost"],
+        "newCost": scale_cost(room["oldCost"], new_w, old_w),
+        "oldOccupants": room["oldOccupants"],
+        "newOccupants": scale_occupants(room["oldOccupants"], new_w, old_w),
+        "stretchRatio": round(stretch_ratio(new_w, span_pxs), 6),
+        "oldStem": stem,
+        "newStem": new_stem_from(stem, new_w, height),
+    }
+
+
+def build_measurement_table() -> list[dict]:
+    leaves = parse_leaf_by_type_id(DOLLHOUSE_ART_CS.read_text(encoding="utf-8"))
+    rooms = load_room_catalog()
+    rows: list[dict] = []
+    for type_id in sorted(leaves):
+        stem = leaves[type_id]
+        if type_id not in rooms:
+            raise KeyError(f"No RoomTypeSO for mapped type {type_id!r}")
+        extras = [ATRIUM_MID_STEM] if type_id == "leisure_atrium" else None
+        rows.append(build_table_row(type_id, stem, rooms[type_id], extra_stems=extras))
+    return rows
+
+
+def write_table(path: Path, rows: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Measure dollhouse room footprints.")
+    parser.add_argument(
+        "--write",
+        metavar="PATH",
+        help="Write measurement table JSON to PATH",
+    )
+    args = parser.parse_args(argv)
+    if not args.write:
+        parser.print_help()
+        return 1
+    out = Path(args.write)
+    rows = build_measurement_table()
+    write_table(out, rows)
+    temp_out = ROOT / "Temp/dollhouse-footprint-table.json"
+    if out.resolve() != temp_out.resolve():
+        write_table(temp_out, rows)
+    print(f"Wrote {len(rows)} rows to {out}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

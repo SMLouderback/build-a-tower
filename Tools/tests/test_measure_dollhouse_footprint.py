@@ -87,6 +87,12 @@ class MeasureFootprintTests(unittest.TestCase):
         self.assertEqual(scale_occupants(0, 5, 6), 0)
         self.assertEqual(scale_occupants(1, 1, 6), 1)
 
+    def test_table_row_uses_wider_skin(self):
+        from measure_dollhouse_footprint import choose_width
+
+        self.assertEqual(choose_width(5, 6), 6)
+        self.assertEqual(choose_width(4, None), 4)
+
 
 if __name__ == "__main__":
     unittest.main()
