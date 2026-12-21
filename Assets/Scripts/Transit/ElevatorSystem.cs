@@ -603,7 +603,7 @@ namespace BuildATower
                         shaft.Car.Direction = DirectionTo(shaft.Car.Floor, idleTarget);
                         shaft.Car.State = ElevatorCarState.Moving;
                         shaft.Car.StateMinutes = 0f;
-                        shaft.Car.LegTravelMinutes = TravelMinutesForNextFloor(shaft);
+                        BeginLeg(shaft, leftIdle: true);
                         shaft.Car.ContinuousFloor = shaft.Car.Floor;
                         continue;
 
@@ -611,8 +611,8 @@ namespace BuildATower
                         var travelMinutes = shaft.Car.LegTravelMinutes;
                         if (travelMinutes <= 0f)
                         {
-                            travelMinutes = TravelMinutesForNextFloor(shaft);
-                            shaft.Car.LegTravelMinutes = travelMinutes;
+                            BeginLeg(shaft, leftIdle: false);
+                            travelMinutes = shaft.Car.LegTravelMinutes;
                         }
 
                         var travelRemaining = travelMinutes - shaft.Car.StateMinutes;
@@ -639,7 +639,7 @@ namespace BuildATower
                             OpenDoors(shaft);
                         else
                         {
-                            shaft.Car.LegTravelMinutes = TravelMinutesForNextFloor(shaft);
+                            BeginLeg(shaft, leftIdle: false);
                             PublishMotion(shaft, shaft.Car.LegTravelMinutes);
                         }
 
@@ -717,6 +717,14 @@ namespace BuildATower
         bool ShouldStop(ElevatorShaftRuntime shaft) =>
             WillStopAt(shaft, shaft.Car.Floor);
 
+        void BeginLeg(ElevatorShaftRuntime shaft, bool leftIdle)
+        {
+            shaft.Car.LegTravelMinutes = TravelMinutesForNextFloor(shaft);
+            var nextFloor = shaft.Car.Floor +
+                            (shaft.Car.Direction == ElevatorDirection.Up ? 1 : -1);
+            shaft.Car.LegUsesEase = leftIdle || WillStopAt(shaft, nextFloor);
+        }
+
         float TravelMinutesForNextFloor(ElevatorShaftRuntime shaft)
         {
             float baseMinutes;
@@ -786,6 +794,7 @@ namespace BuildATower
             shaft.Car.State = ElevatorCarState.DoorsOpen;
             shaft.Car.StateMinutes = 0f;
             shaft.Car.LegTravelMinutes = 0f;
+            shaft.Car.LegUsesEase = false;
             shaft.Car.ContinuousFloor = shaft.Car.Floor;
             Alight(shaft);
 

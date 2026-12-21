@@ -608,6 +608,63 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void Stop_approach_continuous_floor_eases()
+        {
+            var grid = new TowerGrid();
+            grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _);
+            Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out var elevator));
+            TestPower.Energize(grid);
+            Assert.IsTrue(grid.TryExtendElevator(elevator, 0, 2, out _));
+            TestPower.Energize(grid);
+
+            var system = new ElevatorSystem();
+            system.SyncFromGrid(grid);
+            var shaft = system.Shafts[0];
+            system.SetPassengerDestination(1, 1);
+            Assert.IsTrue(system.TryEnqueue(1, shaft.X, 0, ElevatorDirection.Up));
+
+            system.Tick(ElevatorCar.DoorDwellMinutes);
+            Assert.Contains(1, shaft.Car.PassengerIds);
+
+            system.Tick(ElevatorCar.MinutesPerFloor * 0.5f);
+            Assert.AreEqual(0, shaft.Car.Floor);
+            Assert.AreEqual(ElevatorCarState.Moving, shaft.Car.State);
+            Assert.IsTrue(shaft.Car.LegUsesEase);
+            Assert.AreEqual(CutawayPresentation.EaseInOutQuad(0.5f), shaft.Car.ContinuousFloor, 0.02f);
+        }
+
+        [Test]
+        public void Departing_leg_eases_then_later_pass_is_linear()
+        {
+            var grid = new TowerGrid();
+            grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _);
+            Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out var elevator));
+            TestPower.Energize(grid);
+            Assert.IsTrue(grid.TryExtendElevator(elevator, 0, 4, out _));
+            TestPower.Energize(grid);
+
+            var system = new ElevatorSystem();
+            system.SyncFromGrid(grid);
+            var shaft = system.Shafts[0];
+            system.SetPassengerDestination(1, 4);
+            Assert.IsTrue(system.TryEnqueue(1, shaft.X, 0, ElevatorDirection.Up));
+
+            system.Tick(ElevatorCar.DoorDwellMinutes);
+            system.Tick(ElevatorCar.MinutesPerPassingFloor * 0.5f);
+            Assert.AreEqual(0, shaft.Car.Floor);
+            Assert.AreEqual(ElevatorCarState.Moving, shaft.Car.State);
+            Assert.IsTrue(shaft.Car.LegUsesEase);
+            Assert.AreEqual(CutawayPresentation.EaseInOutQuad(0.5f), shaft.Car.ContinuousFloor, 0.02f);
+
+            system.Tick(ElevatorCar.MinutesPerPassingFloor * 0.5f);
+            Assert.AreEqual(1, shaft.Car.Floor);
+            system.Tick(ElevatorCar.MinutesPerPassingFloor * 0.5f);
+            Assert.AreEqual(1, shaft.Car.Floor);
+            Assert.IsFalse(shaft.Car.LegUsesEase);
+            Assert.AreEqual(1.5f, shaft.Car.ContinuousFloor, 0.02f);
+        }
+
+        [Test]
         public void Later_passing_floor_continuous_floor_is_linear()
         {
             var grid = new TowerGrid();
