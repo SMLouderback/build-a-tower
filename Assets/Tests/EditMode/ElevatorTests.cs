@@ -626,11 +626,52 @@ namespace BuildATower.Tests
             system.Tick(ElevatorCar.DoorDwellMinutes);
             Assert.Contains(1, shaft.Car.PassengerIds);
 
-            system.Tick(ElevatorCar.MinutesPerFloor * 0.5f);
+            system.Tick(ElevatorCar.MinutesPerFloor * 0.25f);
+            Assert.AreEqual(0, shaft.Car.Floor);
+            Assert.AreEqual(ElevatorCarState.Moving, shaft.Car.State);
+            Assert.IsTrue(shaft.Car.LegUsesEase);
+            Assert.AreEqual(CutawayPresentation.EaseInOutQuad(0.25f), shaft.Car.ContinuousFloor, 0.02f);
+
+            system.Tick(ElevatorCar.MinutesPerFloor * 0.25f);
             Assert.AreEqual(0, shaft.Car.Floor);
             Assert.AreEqual(ElevatorCarState.Moving, shaft.Car.State);
             Assert.IsTrue(shaft.Car.LegUsesEase);
             Assert.AreEqual(CutawayPresentation.EaseInOutQuad(0.5f), shaft.Car.ContinuousFloor, 0.02f);
+        }
+
+        [Test]
+        public void Down_stop_approach_continuous_floor_eases()
+        {
+            var grid = new TowerGrid();
+            grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _);
+            Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out var elevator));
+            TestPower.Energize(grid);
+            Assert.IsTrue(grid.TryExtendElevator(elevator, 0, 4, out _));
+            TestPower.Energize(grid);
+
+            var system = new ElevatorSystem();
+            system.SyncFromGrid(grid);
+            var shaft = system.Shafts[0];
+            const int startFloor = 4;
+            shaft.Car.Floor = startFloor;
+            shaft.Car.ContinuousFloor = startFloor;
+            shaft.Car.State = ElevatorCarState.Idle;
+
+            system.SetPassengerDestination(1, 3);
+            Assert.IsTrue(system.TryEnqueue(1, shaft.X, startFloor, ElevatorDirection.Down));
+
+            system.Tick(ElevatorCar.DoorDwellMinutes);
+            Assert.Contains(1, shaft.Car.PassengerIds);
+
+            system.Tick(ElevatorCar.MinutesPerFloor * 0.25f);
+            Assert.AreEqual(startFloor, shaft.Car.Floor);
+            Assert.AreEqual(ElevatorDirection.Down, shaft.Car.Direction);
+            Assert.AreEqual(ElevatorCarState.Moving, shaft.Car.State);
+            Assert.IsTrue(shaft.Car.LegUsesEase);
+            Assert.AreEqual(
+                startFloor - CutawayPresentation.EaseInOutQuad(0.25f),
+                shaft.Car.ContinuousFloor,
+                0.02f);
         }
 
         [Test]
@@ -650,7 +691,13 @@ namespace BuildATower.Tests
             Assert.IsTrue(system.TryEnqueue(1, shaft.X, 0, ElevatorDirection.Up));
 
             system.Tick(ElevatorCar.DoorDwellMinutes);
-            system.Tick(ElevatorCar.MinutesPerPassingFloor * 0.5f);
+            system.Tick(ElevatorCar.MinutesPerPassingFloor * 0.25f);
+            Assert.AreEqual(0, shaft.Car.Floor);
+            Assert.AreEqual(ElevatorCarState.Moving, shaft.Car.State);
+            Assert.IsTrue(shaft.Car.LegUsesEase);
+            Assert.AreEqual(CutawayPresentation.EaseInOutQuad(0.25f), shaft.Car.ContinuousFloor, 0.02f);
+
+            system.Tick(ElevatorCar.MinutesPerPassingFloor * 0.25f);
             Assert.AreEqual(0, shaft.Car.Floor);
             Assert.AreEqual(ElevatorCarState.Moving, shaft.Car.State);
             Assert.IsTrue(shaft.Car.LegUsesEase);
@@ -658,7 +705,12 @@ namespace BuildATower.Tests
 
             system.Tick(ElevatorCar.MinutesPerPassingFloor * 0.5f);
             Assert.AreEqual(1, shaft.Car.Floor);
-            system.Tick(ElevatorCar.MinutesPerPassingFloor * 0.5f);
+            system.Tick(ElevatorCar.MinutesPerPassingFloor * 0.25f);
+            Assert.AreEqual(1, shaft.Car.Floor);
+            Assert.IsFalse(shaft.Car.LegUsesEase);
+            Assert.AreEqual(1.25f, shaft.Car.ContinuousFloor, 0.02f);
+
+            system.Tick(ElevatorCar.MinutesPerPassingFloor * 0.25f);
             Assert.AreEqual(1, shaft.Car.Floor);
             Assert.IsFalse(shaft.Car.LegUsesEase);
             Assert.AreEqual(1.5f, shaft.Car.ContinuousFloor, 0.02f);
@@ -687,7 +739,12 @@ namespace BuildATower.Tests
             Assert.AreEqual(1, shaft.Car.Floor);
             Assert.AreEqual(ElevatorCarState.Moving, shaft.Car.State);
 
-            system.Tick(ElevatorCar.MinutesPerPassingFloor * 0.5f);
+            system.Tick(ElevatorCar.MinutesPerPassingFloor * 0.25f);
+            Assert.AreEqual(1, shaft.Car.Floor);
+            Assert.AreEqual(ElevatorCarState.Moving, shaft.Car.State);
+            Assert.AreEqual(1.25f, shaft.Car.ContinuousFloor, 0.02f);
+
+            system.Tick(ElevatorCar.MinutesPerPassingFloor * 0.25f);
             Assert.AreEqual(1, shaft.Car.Floor);
             Assert.AreEqual(ElevatorCarState.Moving, shaft.Car.State);
             Assert.AreEqual(1.5f, shaft.Car.ContinuousFloor, 0.02f);

@@ -21,8 +21,12 @@ namespace BuildATower.Tests
                 Floor = 4,
                 Direction = ElevatorDirection.Up,
                 State = ElevatorCarState.Moving,
-                StateMinutes = ElevatorCar.MinutesPerFloor * 0.5f
+                StateMinutes = ElevatorCar.MinutesPerFloor * 0.25f
             };
+            var yQuarter = CutawayPresentation.CarVisualFloor(car, ElevatorCar.MinutesPerFloor, usesEase: true);
+            Assert.AreEqual(4f + CutawayPresentation.EaseInOutQuad(0.25f), yQuarter, 0.0001f);
+
+            car.StateMinutes = ElevatorCar.MinutesPerFloor * 0.5f;
             var y = CutawayPresentation.CarVisualFloor(car, ElevatorCar.MinutesPerFloor, usesEase: true);
             Assert.AreEqual(4f + CutawayPresentation.EaseInOutQuad(0.5f), y, 0.0001f);
         }
@@ -35,8 +39,12 @@ namespace BuildATower.Tests
                 Floor = 2,
                 Direction = ElevatorDirection.Up,
                 State = ElevatorCarState.Moving,
-                StateMinutes = ElevatorCar.MinutesPerPassingFloor * 0.5f
+                StateMinutes = ElevatorCar.MinutesPerPassingFloor * 0.25f
             };
+            var yQuarter = CutawayPresentation.CarVisualFloor(car, ElevatorCar.MinutesPerPassingFloor, usesEase: false);
+            Assert.AreEqual(2.25f, yQuarter, 0.0001f);
+
+            car.StateMinutes = ElevatorCar.MinutesPerPassingFloor * 0.5f;
             var y = CutawayPresentation.CarVisualFloor(car, ElevatorCar.MinutesPerPassingFloor, usesEase: false);
             Assert.AreEqual(2.5f, y, 0.0001f);
         }

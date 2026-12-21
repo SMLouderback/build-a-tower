@@ -158,10 +158,16 @@ namespace BuildATower.Tests
             system.SetPassengerDestination(1, 1);
             Assert.IsTrue(system.TryEnqueue(1, shaft.X, 0, ElevatorDirection.Up));
             system.Tick(ElevatorCar.DoorDwellMinutes);
-            system.Tick(ElevatorCar.MinutesPerFloor * 0.5f);
+            system.Tick(ElevatorCar.MinutesPerFloor * 0.25f);
 
             Assert.AreEqual(ElevatorCarState.Moving, shaft.Car.State);
             Assert.AreEqual(0, shaft.Car.Floor);
+            var easedQuarter = CutawayPresentation.EaseInOutQuad(0.25f);
+            Assert.AreEqual(easedQuarter, shaft.Car.ContinuousFloor, 0.0001f);
+            Assert.AreEqual(shaft.Car.ContinuousFloor, ElevatorTrafficAnimator.VisualFloor(shaft), 0.0001f);
+
+            system.Tick(ElevatorCar.MinutesPerFloor * 0.25f);
+
             var eased = CutawayPresentation.EaseInOutQuad(0.5f);
             Assert.AreEqual(eased, shaft.Car.ContinuousFloor, 0.0001f);
             Assert.AreEqual(shaft.Car.ContinuousFloor, ElevatorTrafficAnimator.VisualFloor(shaft), 0.0001f);
