@@ -23,7 +23,8 @@ namespace BuildATower
         public const int AgentOnShaftSort = 24;
         public const int IconSort = 28;
 
-        public const float VacantLight = 0.72f;
+        // Slight dim only — vacant rooms must still read as solid dollhouse, not grey ghosts.
+        public const float VacantLight = 0.92f;
         public const float StressCrimeStart = 25f;
         public const float IconFadeStartOrtho = 14f;
         public const float IconFadeEndOrtho = 28f;
@@ -38,13 +39,17 @@ namespace BuildATower
         /// Visual floor while <see cref="ElevatorCarState.Moving"/>. The sim floor is the
         /// floor the car has left until the leg completes.
         /// </summary>
-        public static float CarVisualFloor(ElevatorCar car, float travelMinutes)
+        public static float CarVisualFloor(ElevatorCar car, float travelMinutes, bool usesEase)
         {
             if (car == null) return 0f;
             if (car.State != ElevatorCarState.Moving || travelMinutes <= 0f)
                 return car.Floor;
 
-            var t = EaseInOutQuad(car.StateMinutes / travelMinutes);
+            var t = car.StateMinutes / travelMinutes;
+            if (t < 0f) t = 0f;
+            if (t > 1f) t = 1f;
+            if (usesEase)
+                t = EaseInOutQuad(t);
             var step = car.Direction == ElevatorDirection.Down ? -t : t;
             return car.Floor + step;
         }

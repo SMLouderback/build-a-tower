@@ -23,9 +23,22 @@ namespace BuildATower.Tests
                 State = ElevatorCarState.Moving,
                 StateMinutes = ElevatorCar.MinutesPerFloor * 0.5f
             };
-            var y = CutawayPresentation.CarVisualFloor(car, ElevatorCar.MinutesPerFloor);
-            Assert.Greater(y, 4f);
-            Assert.Less(y, 5f);
+            var y = CutawayPresentation.CarVisualFloor(car, ElevatorCar.MinutesPerFloor, usesEase: true);
+            Assert.AreEqual(4f + CutawayPresentation.EaseInOutQuad(0.5f), y, 0.0001f);
+        }
+
+        [Test]
+        public void Moving_car_later_pass_is_linear()
+        {
+            var car = new ElevatorCar
+            {
+                Floor = 2,
+                Direction = ElevatorDirection.Up,
+                State = ElevatorCarState.Moving,
+                StateMinutes = ElevatorCar.MinutesPerPassingFloor * 0.5f
+            };
+            var y = CutawayPresentation.CarVisualFloor(car, ElevatorCar.MinutesPerPassingFloor, usesEase: false);
+            Assert.AreEqual(2.5f, y, 0.0001f);
         }
 
         [Test]
