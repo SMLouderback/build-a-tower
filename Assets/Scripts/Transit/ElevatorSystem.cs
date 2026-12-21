@@ -771,9 +771,11 @@ namespace BuildATower
                 return;
             }
 
-            var t = CutawayPresentation.EaseInOutQuad(car.StateMinutes / travelMinutes);
+            var t = car.StateMinutes / travelMinutes;
             if (t < 0f) t = 0f;
             if (t > 1f) t = 1f;
+            if (car.LegUsesEase)
+                t = CutawayPresentation.EaseInOutQuad(t);
             var step = car.Direction == ElevatorDirection.Down ? -t : t;
             car.ContinuousFloor = car.Floor + step;
         }

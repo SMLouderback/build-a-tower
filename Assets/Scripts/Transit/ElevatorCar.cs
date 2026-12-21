@@ -45,5 +45,8 @@ namespace BuildATower
 
         /// <summary>Game minutes for the leg that started at <see cref="Floor"/>.</summary>
         public float LegTravelMinutes;
+
+        /// <summary>True when this moving leg eases in and out.</summary>
+        public bool LegUsesEase;
     }
 }

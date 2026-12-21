@@ -606,5 +606,34 @@ namespace BuildATower.Tests
             Assert.AreEqual(shaft.MaxFloor, shaft.Car.Floor);
             Assert.LessOrEqual(shaft.Car.Floor, shaft.MaxFloor);
         }
+
+        [Test]
+        public void Later_passing_floor_continuous_floor_is_linear()
+        {
+            var grid = new TowerGrid();
+            grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _);
+            Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out var elevator));
+            TestPower.Energize(grid);
+            Assert.IsTrue(grid.TryExtendElevator(elevator, 0, 4, out _));
+            TestPower.Energize(grid);
+
+            var system = new ElevatorSystem();
+            system.SyncFromGrid(grid);
+            var shaft = system.Shafts[0];
+            system.SetPassengerDestination(1, 4);
+            Assert.IsTrue(system.TryEnqueue(1, shaft.X, 0, ElevatorDirection.Up));
+
+            system.Tick(ElevatorCar.DoorDwellMinutes);
+            Assert.AreEqual(1, shaft.Car.PassengerIds.Count);
+
+            system.Tick(ElevatorCar.MinutesPerPassingFloor);
+            Assert.AreEqual(1, shaft.Car.Floor);
+            Assert.AreEqual(ElevatorCarState.Moving, shaft.Car.State);
+
+            system.Tick(ElevatorCar.MinutesPerPassingFloor * 0.5f);
+            Assert.AreEqual(1, shaft.Car.Floor);
+            Assert.AreEqual(ElevatorCarState.Moving, shaft.Car.State);
+            Assert.AreEqual(1.5f, shaft.Car.ContinuousFloor, 0.02f);
+        }
     }
 }
