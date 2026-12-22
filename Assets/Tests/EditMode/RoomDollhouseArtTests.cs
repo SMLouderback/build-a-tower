@@ -57,16 +57,23 @@ namespace BuildATower.Tests
         }
 
         [Test]
-        public void Atrium_mid_context_resolves_to_open_well_leaf_not_roof_leaf()
+        public void Maps_atrium_base_mid_cap_stems()
         {
-            Assert.AreEqual("atrium_8x3", RoomDollhouseArt.ResourceLeaf("leisure_atrium"));
-            Assert.AreEqual("atrium_8x3", RoomDollhouseArt.ResourceLeafForContext("leisure_atrium", AtriumStackRole.Roof));
-            Assert.AreEqual("atrium_8x3", RoomDollhouseArt.ResourceLeafForContext("leisure_atrium", AtriumStackRole.Solo));
+            Assert.AreEqual("atrium_base_8x3", RoomDollhouseArt.ResourceLeaf("leisure_atrium_base"));
+            Assert.AreEqual("atrium_mid_8x3", RoomDollhouseArt.ResourceLeaf("leisure_atrium_mid"));
+            Assert.AreEqual("atrium_cap_8x3", RoomDollhouseArt.ResourceLeaf("leisure_atrium_cap"));
+        }
 
-            var midLeaf = RoomDollhouseArt.ResourceLeafForContext("leisure_atrium", AtriumStackRole.Mid);
-            Assert.AreEqual("atrium_8x3_mid", midLeaf);
-            Assert.AreNotEqual(RoomDollhouseArt.ResourceLeaf("leisure_atrium"), midLeaf);
-            Assert.AreEqual("Art/Dollhouse/atrium_8x3_mid", RoomDollhouseArt.ResourcePathForContext("leisure_atrium", AtriumStackRole.Mid));
+        [Test]
+        public void ResourceLeafForContext_ignores_stack_role_for_atrium_pieces()
+        {
+            foreach (var id in new[] { "leisure_atrium_base", "leisure_atrium_mid", "leisure_atrium_cap" })
+            {
+                var leaf = RoomDollhouseArt.ResourceLeaf(id);
+                Assert.AreEqual(leaf, RoomDollhouseArt.ResourceLeafForContext(id, AtriumStackRole.Solo), id);
+                Assert.AreEqual(leaf, RoomDollhouseArt.ResourceLeafForContext(id, AtriumStackRole.Mid), id);
+                Assert.AreEqual(leaf, RoomDollhouseArt.ResourceLeafForContext(id, AtriumStackRole.Roof), id);
+            }
         }
 
         [Test]
@@ -90,8 +97,9 @@ namespace BuildATower.Tests
                 "micro_office_3x1",
                 "micro_office_3x1_ext",
                 "Art/Dollhouse/studio_office_4x1_L",
-                "atrium_8x3_mid",
-                "atrium_8x3_mid_ext",
+                "atrium_base_8x3",
+                "atrium_mid_8x3_ext",
+                "atrium_cap_8x3",
                 "corporate_14x1_v2",
                 "corporate_14x1_v2_ext",
                 "Art/Dollhouse/mid_office_8x1_v2_L")]
@@ -247,7 +255,7 @@ namespace BuildATower.Tests
         [Test]
         public void Catalog_count_matches_approved_attachment_list()
         {
-            Assert.AreEqual(74, Catalog.Length);
+            Assert.AreEqual(76, Catalog.Length);
         }
 
         [Test]
@@ -331,19 +339,6 @@ namespace BuildATower.Tests
                 if (!id.StartsWith("leisure_") && id != "metro_station") continue;
                 AssertFaceVariantsExist(id, leaf);
             }
-
-            // Atrium mid open-well leaf also has face plates.
-            var dir = System.IO.Path.Combine(Application.dataPath, "Resources/Art/Dollhouse");
-            var midStem = RoomDollhouseArt.ResourceLeafForContext("leisure_atrium", AtriumStackRole.Mid);
-            Assert.AreEqual("atrium_8x3_mid", midStem);
-            foreach (var suffix in new[] { "_ext", "_L", "_R", "_int" })
-            {
-                var png = System.IO.Path.Combine(dir, midStem + suffix + ".png");
-                var bytes = System.IO.Path.Combine(dir, midStem + suffix + ".bytes");
-                Assert.IsTrue(System.IO.File.Exists(png), "Missing face PNG " + png);
-                Assert.IsTrue(System.IO.File.Exists(bytes), "Missing face bytes " + bytes);
-                Assert.Greater(new System.IO.FileInfo(png).Length, 1024, png + " is too small");
-            }
         }
 
         static void AssertFaceVariantsExist(string typeId, string expectedStem)
@@ -359,20 +354,6 @@ namespace BuildATower.Tests
                 Assert.IsTrue(System.IO.File.Exists(bytes), "Missing face bytes " + bytes);
                 Assert.Greater(new System.IO.FileInfo(png).Length, 1024, png + " is too small");
             }
-        }
-
-        [Test]
-        public void Committed_png_bytes_exist_for_atrium_mid_context_leaf()
-        {
-            var dir = System.IO.Path.Combine(Application.dataPath, "Resources/Art/Dollhouse");
-            var leaf = RoomDollhouseArt.ResourceLeafForContext("leisure_atrium", AtriumStackRole.Mid);
-            var png = System.IO.Path.Combine(dir, leaf + ".png");
-            var bytes = System.IO.Path.Combine(dir, leaf + ".bytes");
-
-            Assert.IsTrue(System.IO.File.Exists(png), "Missing committed PNG " + png);
-            Assert.IsTrue(System.IO.File.Exists(bytes), "Missing committed bytes " + bytes);
-            Assert.Greater(new System.IO.FileInfo(png).Length, 1024, png + " is too small");
-            Assert.Greater(new System.IO.FileInfo(bytes).Length, 1024, bytes + " is too small");
         }
 
         static readonly (string id, string leaf)[] Catalog =
@@ -445,7 +426,9 @@ namespace BuildATower.Tests
             ("leisure_nightclub", "nightclub_8x1"),
             ("leisure_chapel", "chapel_6x1"),
             ("leisure_cathedral", "cathedral_10x2"),
-            ("leisure_atrium", "atrium_8x3"),
+            ("leisure_atrium_base", "atrium_base_8x3"),
+            ("leisure_atrium_mid", "atrium_mid_8x3"),
+            ("leisure_atrium_cap", "atrium_cap_8x3"),
             ("leisure_arcade", "arcade_6x1"),
             ("leisure_rec_room", "rec_room_6x1"),
             ("leisure_observation", "observation_10x2"),

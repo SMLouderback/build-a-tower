@@ -14,18 +14,17 @@ namespace BuildATower.Tests
         }
 
         [Test]
-        public void Single_plate_keeps_side_glass_regardless_of_neighbors()
+        public void Exterior_sides_keep_authored_side_glass()
         {
             var type = Type("office_micro", BuildFamily.Office);
             var baseSprite = SpriteWithLeftWindowBand();
             var window = Pixel(baseSprite, 0, 4);
-            // Force face-leaf miss so this asserts bake (not Resource face plates).
             RoomDollhouseArt.LoadSpriteForTests = _ => null;
 
             var baked = DollhouseContextArt.GetSprite(
                 type,
-                leftExterior: false,
-                rightExterior: false,
+                leftExterior: true,
+                rightExterior: true,
                 AtriumStackRole.Solo,
                 BuildFamily.Office,
                 baseSprite);
@@ -34,30 +33,42 @@ namespace BuildATower.Tests
         }
 
         [Test]
-        public void Exterior_flags_do_not_change_baked_pixels_when_face_leaves_missing()
+        public void Interior_contact_edge_fills_near_clear_pixels_flush_to_cell()
         {
             var type = Type("office_micro", BuildFamily.Office);
             var baseSprite = SpriteWithLeftWindowBand();
             RoomDollhouseArt.LoadSpriteForTests = _ => null;
 
-            var open = DollhouseContextArt.GetSprite(
+            var baked = DollhouseContextArt.GetSprite(
                 type,
-                leftExterior: true,
+                leftExterior: false,
                 rightExterior: true,
                 AtriumStackRole.Solo,
                 BuildFamily.Office,
                 baseSprite);
-            DollhouseContextArt.ResetForTests();
-            var closed = DollhouseContextArt.GetSprite(
-                type,
-                leftExterior: false,
-                rightExterior: false,
-                AtriumStackRole.Solo,
-                BuildFamily.Office,
-                baseSprite);
 
-            Assert.Less(ColorDistance(Pixel(open, 0, 4), Pixel(closed, 0, 4)), 0.001f);
-            Assert.Less(ColorDistance(Pixel(open, 10, 4), Pixel(closed, 10, 4)), 0.001f);
+            Assert.Greater(Pixel(baked, 0, 4).a, 0.9f);
+            Assert.Greater(Pixel(baked, 1, 4).a, 0.9f);
+        }
+
+        [Test]
+        public void EnsureInteriorContactOpaque_only_touches_near_clear_interior_band()
+        {
+            const int w = 16;
+            const int h = 12;
+            var px = new Color[w * h];
+            for (var i = 0; i < px.Length; i++)
+                px[i] = new Color(0.55f, 0.48f, 0.40f, 1f);
+            px[4 * w + 0] = Color.clear;
+            px[4 * w + 1] = new Color(0.1f, 0.1f, 0.1f, 0.2f);
+            px[4 * w + 8] = new Color(0.2f, 0.3f, 0.8f, 1f); // furniture stays
+
+            DollhouseContextArt.EnsureInteriorContactOpaque(
+                px, w, h, leftExterior: false, rightExterior: true);
+
+            Assert.Greater(px[4 * w + 0].a, 0.9f);
+            Assert.Greater(px[4 * w + 1].a, 0.9f);
+            Assert.Less(ColorDistance(px[4 * w + 8], new Color(0.2f, 0.3f, 0.8f, 1f)), 0.001f);
         }
 
         [Test]
@@ -273,13 +284,20 @@ namespace BuildATower.Tests
         }
 
         [Test]
-        public void Atrium_mid_uses_mid_leaf_when_available()
+        public void Atrium_mid_uses_mapped_stem_not_legacy_open_well()
         {
-            var type = Type("leisure_atrium", BuildFamily.Leisure, isAtrium: true);
+            var type = Type("leisure_atrium_mid", BuildFamily.Leisure, isAtrium: true);
             var baseSprite = SolidSprite(new Color(0.45f, 0.38f, 0.30f, 1f));
             var midSprite = SolidSprite(new Color(0.12f, 0.34f, 0.56f, 1f));
+            var legacyMid = SolidSprite(new Color(0.90f, 0.10f, 0.10f, 1f));
             RoomDollhouseArt.LoadSpriteForTests = path =>
-                path == "Art/Dollhouse/atrium_8x3_mid" ? midSprite : null;
+            {
+                if (path == "Art/Dollhouse/atrium_mid_8x3_ext") return midSprite;
+                if (path == "Art/Dollhouse/atrium_mid_8x3") return midSprite;
+                if (path == "Art/Dollhouse/atrium_8x3_mid_ext") return legacyMid;
+                if (path == "Art/Dollhouse/atrium_8x3_mid") return legacyMid;
+                return null;
+            };
 
             var baked = DollhouseContextArt.GetSprite(
                 type,
@@ -289,15 +307,13 @@ namespace BuildATower.Tests
                 BuildFamily.Leisure,
                 baseSprite);
 
-            Assert.Less(
-                ColorDistance(Pixel(baked, 4, 4), Pixel(midSprite, 4, 4)),
-                ColorDistance(Pixel(baked, 4, 4), Pixel(baseSprite, 4, 4)));
+            Assert.Less(ColorDistance(Pixel(baked, 4, 4), Pixel(midSprite, 4, 4)), 0.001f);
         }
 
         [Test]
-        public void Atrium_mid_falls_back_to_base_sprite_when_mid_leaf_is_missing()
+        public void Atrium_piece_falls_back_to_base_sprite_when_leaf_is_missing()
         {
-            var type = Type("leisure_atrium", BuildFamily.Leisure, isAtrium: true);
+            var type = Type("leisure_atrium_mid", BuildFamily.Leisure, isAtrium: true);
             var baseSprite = SolidSprite(new Color(0.45f, 0.38f, 0.30f, 1f));
             RoomDollhouseArt.LoadSpriteForTests = _ => null;
 

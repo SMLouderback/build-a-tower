@@ -13,7 +13,6 @@ namespace BuildATower
     {
         public const string ResourceRoot = "Art/Dollhouse/";
         public const float PixelsPerUnit = 128f;
-        const string AtriumMidLeaf = "atrium_8x3_mid";
         /// <summary>Below rooms tilemap transit (15) and stairs overlay (20).</summary>
         public const int SortingOrder = 5;
 
@@ -91,7 +90,9 @@ namespace BuildATower
             ["leisure_nightclub"] = "nightclub_8x1",
             ["leisure_chapel"] = "chapel_6x1",
             ["leisure_cathedral"] = "cathedral_10x2",
-            ["leisure_atrium"] = "atrium_8x3",
+            ["leisure_atrium_base"] = "atrium_base_8x3",
+            ["leisure_atrium_mid"] = "atrium_mid_8x3",
+            ["leisure_atrium_cap"] = "atrium_cap_8x3",
             ["leisure_arcade"] = "arcade_6x1",
             ["leisure_rec_room"] = "rec_room_6x1",
             ["leisure_observation"] = "observation_10x2",
@@ -109,8 +110,7 @@ namespace BuildATower
 
         public static string ResourceLeafForContext(string typeId, AtriumStackRole atriumRole)
         {
-            if (typeId == "leisure_atrium" && atriumRole == AtriumStackRole.Mid)
-                return AtriumMidLeaf;
+            _ = atriumRole;
             return ResourceLeaf(typeId);
         }
 
@@ -246,6 +246,8 @@ namespace BuildATower
             // Atrium mid faces are stem_mid_{ext|L|R|int}; strip context after face.
             if (leaf.EndsWith("_mid", StringComparison.Ordinal))
                 leaf = leaf.Substring(0, leaf.Length - 4);
+            // Variant skins: corporate_14x1_v2 → corporate_14x1
+            leaf = Regex.Replace(leaf, @"_v\d+$", "", RegexOptions.CultureInvariant);
 
             var m = Regex.Match(leaf, @"(\d+)x(\d+)$", RegexOptions.CultureInvariant);
             if (!m.Success) return false;

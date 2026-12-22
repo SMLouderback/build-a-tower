@@ -17,69 +17,75 @@ namespace BuildATower
             bool rightExterior,
             AtriumStackRole atriumRole,
             BuildFamily family,
-            Sprite baseSprite = null)
+            Sprite baseSprite = null,
+            int artVariant = 1)
         {
             _ = family;
             var typeId = type == null ? null : type.id;
-            var key = new CacheKey(typeId, atriumRole, leftExterior, rightExterior);
+            var variant = RoomDollhouseArt.ResolveVariant(artVariant);
+            var key = new CacheKey(typeId, atriumRole, leftExterior, rightExterior, variant);
             if (Cache.TryGetValue(key, out var cached) && cached != null)
                 return cached;
 
-            var source = ResolveSourceSprite(type, leftExterior, rightExterior, atriumRole, baseSprite);
+            var source = ResolveSourceSprite(
+                type, leftExterior, rightExterior, atriumRole, baseSprite, variant);
             if (source == null)
                 return null;
 
-            var baked = Bake(source);
+            var baked = Bake(source, leftExterior, rightExterior);
             Cache[key] = baked;
             return baked;
         }
 
         public static void ResetForTests() => Cache.Clear();
 
-        /// <summary>Kept for tests / tools; runtime bake no longer seals sides.</summary>
+        /// <summary>Legacy wide seal band retained for tests / missing-leaf tools.</summary>
         public const float InteriorSealFrac = 0.30f;
+
+        /// <summary>
+        /// Thin contact strip at shared sides so soft/keyed plate edges meet the cell
+        /// boundary flush (no sky gaps between adjacent rooms).
+        /// </summary>
+        public const int InteriorContactEdgePixels = 2;
 
         static Sprite ResolveSourceSprite(
             RoomTypeSO type,
             bool leftExterior,
             bool rightExterior,
             AtriumStackRole atriumRole,
-            Sprite baseSprite)
+            Sprite baseSprite,
+            int artVariant)
         {
             if (type == null)
                 return baseSprite;
 
             var cells = type.size.x > 0 && type.size.y > 0 ? type.size : new Vector2Int(1, 1);
-
-            if (IsAtrium(type) && atriumRole == AtriumStackRole.Mid)
-            {
-                var midFacePath = RoomDollhouseArt.ResourcePathForFaces(
-                    type.id, leftExterior, rightExterior, atriumRole);
-                var midFace = RoomDollhouseArt.LoadSpriteAtResourcePath(midFacePath, cells);
-                if (midFace != null)
-                    return midFace;
-
-                var midPath = RoomDollhouseArt.ResourcePathForContext(type.id, atriumRole);
-                var mid = RoomDollhouseArt.LoadSpriteAtResourcePath(midPath, cells);
-                if (mid != null)
-                    return mid;
-                return baseSprite;
-            }
+            var variant = RoomDollhouseArt.ResolveVariant(artVariant);
 
             var facePath = RoomDollhouseArt.ResourcePathForFaces(
-                type.id, leftExterior, rightExterior, atriumRole);
+                type.id, leftExterior, rightExterior, atriumRole, variant);
             var face = RoomDollhouseArt.LoadSpriteAtResourcePath(facePath, cells);
             if (face != null)
                 return face;
 
+            // Missing vN face → primary skin faces.
+            if (variant > 1)
+            {
+                facePath = RoomDollhouseArt.ResourcePathForFaces(
+                    type.id, leftExterior, rightExterior, atriumRole, 1);
+                face = RoomDollhouseArt.LoadSpriteAtResourcePath(facePath, cells);
+                if (face != null)
+                    return face;
+            }
+
             if (baseSprite != null)
                 return baseSprite;
 
-            var path = RoomDollhouseArt.ResourcePathForContext(type.id, atriumRole);
+            var path = RoomDollhouseArt.ResourcePathForContext(type.id, atriumRole, variant);
             return RoomDollhouseArt.LoadSpriteAtResourcePath(path, cells);
         }
 
-        static Sprite Bake(Sprite source)
+        static Sprite Bake(Sprite source, bool leftExterior, bool rightExterior)
         {
             var sourceTex = source.texture;
             var pixels = ReadPixels(sourceTex);
@@ -88,6 +94,8 @@ namespace BuildATower
 
             var w = sourceTex.width;
             var h = sourceTex.height;
+            EnsureInteriorContactOpaque(pixels, w, h, leftExterior, rightExterior);
+
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
             {
                 filterMode = sourceTex.filterMode,
@@ -105,8 +113,53 @@ namespace BuildATower
         }
 
         /// <summary>
-        /// Legacy helper retained for EditMode coverage of plaster sampling.
-        /// Not used by <see cref="Bake"/>.
+        /// Fills near-clear pixels on shared (non-exterior) sides so the painted wall
+        /// meets the cell edge. Leaves authored plaster/furniture alone when already opaque.
+        /// </summary>
+        public static void EnsureInteriorContactOpaque(
+            Color[] px,
+            int w,
+            int h,
+            bool leftExterior,
+            bool rightExterior)
+        {
+            if (px == null || w < 4 || h < 4)
+                return;
+
+            var wall = SampleWallColor(px, w, h);
+            wall.a = 1f;
+            var y0 = Mathf.Max(0, Mathf.RoundToInt(h * 0.08f));
+            var y1 = Mathf.Min(h, Mathf.RoundToInt(h * 0.92f));
+            var band = Mathf.Clamp(InteriorContactEdgePixels, 2, Mathf.Max(2, w / 8));
+
+            if (!leftExterior)
+                FillNearClearBand(px, w, 0, band, y0, y1, wall);
+            if (!rightExterior)
+                FillNearClearBand(px, w, w - band, w, y0, y1, wall);
+        }
+
+        static void FillNearClearBand(
+            Color[] px,
+            int w,
+            int x0,
+            int x1,
+            int y0,
+            int y1,
+            Color wall)
+        {
+            x0 = Mathf.Max(0, x0);
+            x1 = Mathf.Min(w, x1);
+            for (var y = y0; y < y1; y++)
+            for (var x = x0; x < x1; x++)
+            {
+                var i = y * w + x;
+                if (px[i].a >= 0.85f) continue;
+                px[i] = wall;
+            }
+        }
+
+        /// <summary>
+        /// Legacy wide seal for missing-leaf tools / EditMode plaster sampling.
         /// </summary>
         public static void SealInteriorSides(
             Color[] px,
@@ -183,7 +236,7 @@ namespace BuildATower
             }
 
             if (n == 0)
-                return new Color(0.49f, 0.54f, 0.60f, 1f);
+                return new Color(0.58f, 0.48f, 0.38f, 1f);
             return new Color(r / n, g / n, b / n, 1f);
         }
 
@@ -250,13 +303,6 @@ namespace BuildATower
             }
         }
 
-        static bool IsAtrium(RoomTypeSO type)
-        {
-            if (type == null)
-                return false;
-            return type.isAtrium || type.id == "leisure_atrium";
-        }
-
         static void DestroyObject(Object obj)
         {
             if (obj == null)
@@ -273,17 +319,20 @@ namespace BuildATower
             readonly AtriumStackRole AtriumRole;
             readonly bool LeftExterior;
             readonly bool RightExterior;
+            readonly int ArtVariant;
 
             public CacheKey(
                 string typeId,
                 AtriumStackRole atriumRole,
                 bool leftExterior,
-                bool rightExterior)
+                bool rightExterior,
+                int artVariant)
             {
                 TypeId = typeId ?? "";
                 AtriumRole = atriumRole;
                 LeftExterior = leftExterior;
                 RightExterior = rightExterior;
+                ArtVariant = artVariant;
             }
 
             public override int GetHashCode()
@@ -294,6 +343,7 @@ namespace BuildATower
                     hash = (hash * 397) ^ (int)AtriumRole;
                     hash = (hash * 397) ^ (LeftExterior ? 1 : 0);
                     hash = (hash * 397) ^ (RightExterior ? 1 : 0);
+                    hash = (hash * 397) ^ ArtVariant;
                     return hash;
                 }
             }
@@ -304,7 +354,8 @@ namespace BuildATower
                 TypeId == other.TypeId &&
                 AtriumRole == other.AtriumRole &&
                 LeftExterior == other.LeftExterior &&
-                RightExterior == other.RightExterior;
+                RightExterior == other.RightExterior &&
+                ArtVariant == other.ArtVariant;
         }
     }
 }
