@@ -2928,6 +2928,22 @@ namespace BuildATower
             int floorsCrossedAfterStep,
             out bool refused)
         {
+            return TryApplyStairFloorCrossing(
+                agent,
+                floorsCrossedAfterStep,
+                ElevatorRouting.StairsOverCapStressPerFloor,
+                out refused);
+        }
+
+        /// <summary>
+        /// Over-cap crossing using <paramref name="stressPerFloor"/> (stairs 25, atrium 6.25).
+        /// </summary>
+        public static bool TryApplyStairFloorCrossing(
+            Agent agent,
+            int floorsCrossedAfterStep,
+            float stressPerFloor,
+            out bool refused)
+        {
             refused = false;
             if (agent == null)
             {
@@ -2944,16 +2960,14 @@ namespace BuildATower
                 return false;
             }
 
-            agent.Stress = Mathf.Min(
-                100f,
-                agent.Stress + ElevatorRouting.StairsOverCapStressPerFloor);
+            agent.Stress = Mathf.Min(100f, agent.Stress + stressPerFloor);
             return true;
         }
 
         /// <summary>
-        /// One vertical step on a Stairs leg. Atrium-internal steps are free (no comfort count,
-        /// no over-cap stress) and reset the chain. Landing on any transfer floor (lobby,
-        /// sky lobby, atrium) restarts the comfort chain after the crossing is charged.
+        /// One vertical step on a Stairs leg. Atrium-internal steps share the comfort chain
+        /// and add atrium over-cap stress after floor 3. Landing on a lobby or sky lobby
+        /// restarts the chain after the crossing is charged.
         /// </summary>
         public static bool TryApplyStairStep(
             Agent agent,
@@ -2969,20 +2983,18 @@ namespace BuildATower
                 return false;
             }
 
-            if (IsAtriumInternalVerticalStep(grid, from, to))
-            {
-                agent.StairsFloorsCrossedThisLeg = 0;
-                return true;
-            }
-
+            var atrium = IsAtriumInternalVerticalStep(grid, from, to);
             agent.StairsFloorsCrossedThisLeg++;
-            if (!TryApplyStairFloorCrossing(agent, agent.StairsFloorsCrossedThisLeg, out refused))
+            var stress = atrium
+                ? ElevatorRouting.AtriumOverCapStressPerFloor
+                : ElevatorRouting.StairsOverCapStressPerFloor;
+            if (!TryApplyStairFloorCrossing(agent, agent.StairsFloorsCrossedThisLeg, stress, out refused))
             {
                 agent.StairsFloorsCrossedThisLeg--;
                 return false;
             }
 
-            if (grid != null && grid.IsTransferLobbyFloor(to.y))
+            if (grid != null && grid.IsLobbyFloor(to.y))
                 agent.StairsFloorsCrossedThisLeg = 0;
             return true;
         }

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace BuildATower
 {
     /// <summary>
-    /// Stair comfort span helpers. Transfer floors (lobby, sky lobby, atrium floors)
+    /// Stair comfort span helpers. Transfer floors (lobby and sky lobby only)
     /// reset the comfort chain, so only the longest segment between them counts.
     /// </summary>
     public static class StairSpanMath

@@ -3,6 +3,7 @@ using UnityEngine;
 
 namespace BuildATower
 {
+    /// <summary>Sorted transfer floors from <see cref="TowerGrid.GetTransferFloors"/> (lobby and sky lobby only).</summary>
     public static class TransferFloorProvider
     {
         public static List<int> GetSortedTransferFloors(TowerGrid grid)

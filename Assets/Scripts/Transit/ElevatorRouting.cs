@@ -7,6 +7,7 @@ namespace BuildATower
         public const int StairsComfortFloorSpan = 3;
         public const float StairsOverCapPenaltyPerFloor = 40f;
         public const float StairsOverCapStressPerFloor = 25f;
+        public const float AtriumOverCapStressPerFloor = 6.25f;
 
         public const float WaitWeight = 3f;
         public const float BoardCycleMinutes = 2f;

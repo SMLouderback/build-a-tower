@@ -183,12 +183,12 @@ namespace BuildATower
         }
 
         /// <summary>Ground lobby + sky lobby floors only (sky-lobby spacing, Express stops).</summary>
-        public List<int> GetLobbyFloors() => CollectFloors(includeAtrium: false);
+        public List<int> GetLobbyFloors() => CollectFloors();
 
-        /// <summary>Lobby, sky lobby and atrium floors (stair comfort reset, router transfers).</summary>
-        public List<int> GetTransferFloors() => CollectFloors(includeAtrium: true);
+        /// <summary>Lobby and sky lobby only (stair comfort reset, router transfers).</summary>
+        public List<int> GetTransferFloors() => GetLobbyFloors();
 
-        List<int> CollectFloors(bool includeAtrium)
+        List<int> CollectFloors()
         {
             var floors = new List<int>();
             if (HasLobby)
@@ -199,14 +199,6 @@ namespace BuildATower
                 {
                     if (!floors.Contains(room.Origin.y))
                         floors.Add(room.Origin.y);
-                }
-                else if (includeAtrium && room?.Type != null && room.Type.isAtrium)
-                {
-                    for (var y = room.Origin.y; y < room.Origin.y + room.Size.y; y++)
-                    {
-                        if (!floors.Contains(y))
-                            floors.Add(y);
-                    }
                 }
             }
 
@@ -222,14 +214,7 @@ namespace BuildATower
             return TryGetSkyLobbyOnFloor(floor, out _);
         }
 
-        public bool IsTransferLobbyFloor(int floor)
-        {
-            if (floor == LobbyFloor && HasLobby)
-                return true;
-            if (TryGetSkyLobbyOnFloor(floor, out _))
-                return true;
-            return IsAtriumFloor(floor);
-        }
+        public bool IsTransferLobbyFloor(int floor) => IsLobbyFloor(floor);
 
         public bool IsAtriumFloor(int floor)
         {

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using BuildATower;
 using NUnit.Framework;
 using UnityEngine;
@@ -22,6 +21,25 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryPlace(StairsSo(), new Vector2Int(8, 3), out _), "stairs A");
             Assert.IsTrue(grid.TryPlace(StairsSo(), new Vector2Int(10, 4), out _), "stairs B");
             return grid;
+        }
+
+        static TowerGrid TallAtriumGrid()
+        {
+            var grid = new TowerGrid();
+            Assert.IsTrue(grid.TryPlaceLobby(LobbySo(), 0, 40, 0, out _));
+            Assert.IsTrue(grid.TryPlace(AtriumSo(), new Vector2Int(0, 1), out _), "base");
+            Assert.IsTrue(grid.TryPlace(AtriumMidSo(), new Vector2Int(0, 4), out _), "mid");
+            return grid;
+        }
+
+        static void Climb(Agent agent, TowerGrid grid, int fromY, int toY, int x)
+        {
+            var step = toY > fromY ? 1 : -1;
+            for (var y = fromY; y != toY; y += step)
+            {
+                Assert.IsTrue(AgentSystem.TryApplyStairStep(
+                    agent, grid, new Vector2Int(x, y), new Vector2Int(x, y + step), out _));
+            }
         }
 
         [Test]
@@ -54,20 +72,6 @@ namespace BuildATower.Tests
         }
 
         [Test]
-        public void Atrium_floors_are_transfer_floors()
-        {
-            var grid = BuildGrid();
-
-            Assert.IsTrue(grid.IsTransferLobbyFloor(0));
-            Assert.IsTrue(grid.IsTransferLobbyFloor(1));
-            Assert.IsTrue(grid.IsTransferLobbyFloor(2));
-            Assert.IsTrue(grid.IsTransferLobbyFloor(3));
-            Assert.IsFalse(grid.IsTransferLobbyFloor(4));
-            CollectionAssert.AreEqual(new[] { 0, 1, 2, 3 }, grid.GetTransferFloors());
-            CollectionAssert.AreEqual(new[] { 0, 1, 2, 3 }, TransferFloorProvider.GetSortedTransferFloors(grid));
-        }
-
-        [Test]
         public void Atrium_floors_are_not_lobby_floors()
         {
             var grid = BuildGrid();
@@ -76,7 +80,7 @@ namespace BuildATower.Tests
             CollectionAssert.AreEqual(new[] { 0 }, grid.GetLobbyFloors());
             Assert.IsTrue(grid.IsLobbyFloor(0));
             Assert.IsFalse(grid.IsLobbyFloor(2));
-            Assert.IsTrue(grid.IsTransferLobbyFloor(2));
+            Assert.IsFalse(grid.IsTransferLobbyFloor(2));
         }
 
         [Test]
@@ -94,88 +98,89 @@ namespace BuildATower.Tests
         }
 
         [Test]
-        public void Atrium_internal_crossing_adds_no_stress_or_span()
+        public void Four_atrium_floors_add_6_25_stress()
         {
-            var grid = BuildGrid();
+            var grid = TallAtriumGrid();
             var agent = new Agent(1, AgentRole.OfficeWorker, null, Vector2Int.zero);
             agent.Stress = 0f;
-
-            Assert.IsTrue(AgentSystem.TryApplyStairStep(
-                agent, grid, new Vector2Int(7, 1), new Vector2Int(7, 2), out var refused));
-            Assert.IsFalse(refused);
-            Assert.IsTrue(AgentSystem.TryApplyStairStep(
-                agent, grid, new Vector2Int(7, 2), new Vector2Int(7, 3), out refused));
-            Assert.IsFalse(refused);
-
-            Assert.AreEqual(0f, agent.Stress);
-            Assert.AreEqual(0, agent.StairsFloorsCrossedThisLeg);
-        }
-
-        [Test]
-        public void External_stairs_from_atrium_top_restart_comfort_chain()
-        {
-            var grid = BuildGrid();
-            var agent = new Agent(1, AgentRole.OfficeWorker, null, Vector2Int.zero);
-            agent.Stress = 0f;
-            // Already climbed 3 floors before reaching an atrium floor.
-            agent.StairsFloorsCrossedThisLeg = 3;
-            Assert.IsTrue(AgentSystem.TryApplyStairStep(
-                agent, grid, new Vector2Int(0, 2), new Vector2Int(0, 3), out _));
-            Assert.AreEqual(0, agent.StairsFloorsCrossedThisLeg);
-
-            Assert.IsTrue(AgentSystem.TryApplyStairStep(
-                agent, grid, new Vector2Int(8, 3), new Vector2Int(8, 4), out _));
-            Assert.IsTrue(AgentSystem.TryApplyStairStep(
-                agent, grid, new Vector2Int(10, 4), new Vector2Int(10, 5), out _));
-
-            Assert.AreEqual(2, agent.StairsFloorsCrossedThisLeg);
-            Assert.AreEqual(0f, agent.Stress);
-        }
-
-        [Test]
-        public void Non_atrium_stairs_over_cap_still_adds_stress()
-        {
-            var grid = BuildGrid();
-            var agent = new Agent(1, AgentRole.OfficeWorker, null, Vector2Int.zero);
-            agent.Stress = 0f;
-            agent.StairsFloorsCrossedThisLeg = 3;
-
-            Assert.IsTrue(AgentSystem.TryApplyStairStep(
-                agent, grid, new Vector2Int(8, 3), new Vector2Int(8, 4), out _));
+            Climb(agent, grid, 1, 5, 3);
             Assert.AreEqual(4, agent.StairsFloorsCrossedThisLeg);
+            Assert.AreEqual(ElevatorRouting.AtriumOverCapStressPerFloor, agent.Stress);
+        }
+
+        [Test]
+        public void Four_stair_floors_still_add_25_stress()
+        {
+            var grid = BuildGrid();
+            var agent = new Agent(1, AgentRole.OfficeWorker, null, Vector2Int.zero);
+            agent.Stress = 0f;
+            agent.StairsFloorsCrossedThisLeg = 3;
+            Assert.IsTrue(AgentSystem.TryApplyStairStep(
+                agent, grid, new Vector2Int(8, 3), new Vector2Int(8, 4), out _));
             Assert.AreEqual(ElevatorRouting.StairsOverCapStressPerFloor, agent.Stress);
         }
 
         [Test]
-        public void StairSpanMath_resets_at_transfer_floors()
+        public void Mixed_fourth_step_uses_atrium_rate()
         {
-            var transfers = new List<int> { 0, 1, 2, 3 };
-
-            Assert.AreEqual(4, StairSpanMath.MaxSegmentSpan(1, 5, new List<int>()));
-            // Atrium top (3) + 2 floors: span 2, not atrium 3 + 2.
-            Assert.AreEqual(2, StairSpanMath.MaxSegmentSpan(3, 5, transfers));
-            Assert.AreEqual(2, StairSpanMath.MaxSegmentSpan(1, 5, transfers));
-            Assert.AreEqual(2, StairSpanMath.MaxSegmentSpan(5, 1, transfers));
-            Assert.AreEqual(0, StairSpanMath.MaxSegmentSpan(4, 4, transfers));
+            var grid = BuildGrid();
+            var agent = new Agent(1, AgentRole.OfficeWorker, null, Vector2Int.zero);
+            agent.Stress = 0f;
+            agent.StairsFloorsCrossedThisLeg = 3;
+            Assert.IsTrue(AgentSystem.TryApplyStairStep(
+                agent, grid, new Vector2Int(3, 1), new Vector2Int(3, 2), out _));
+            Assert.AreEqual(ElevatorRouting.AtriumOverCapStressPerFloor, agent.Stress);
         }
 
         [Test]
-        public void Router_treats_stairs_from_atrium_bottom_as_affordable_for_stressed_agent()
+        public void Lobby_resets_chain_atrium_floor_does_not()
+        {
+            var grid = BuildGrid();
+            var agent = new Agent(1, AgentRole.OfficeWorker, null, Vector2Int.zero);
+            agent.StairsFloorsCrossedThisLeg = 3;
+            Assert.IsTrue(AgentSystem.TryApplyStairStep(
+                agent, grid, new Vector2Int(3, 2), new Vector2Int(3, 3), out _));
+            Assert.AreEqual(4, agent.StairsFloorsCrossedThisLeg);
+
+            agent.StairsFloorsCrossedThisLeg = 3;
+            Assert.IsTrue(AgentSystem.TryApplyStairStep(
+                agent, grid, new Vector2Int(8, 1), new Vector2Int(8, 0), out _));
+            Assert.AreEqual(0, agent.StairsFloorsCrossedThisLeg);
+        }
+
+        [Test]
+        public void Transfer_floors_omit_atrium()
+        {
+            var grid = BuildGrid();
+            CollectionAssert.AreEqual(new[] { 0 }, grid.GetTransferFloors());
+            CollectionAssert.AreEqual(new[] { 0 }, TransferFloorProvider.GetSortedTransferFloors(grid));
+            Assert.IsFalse(grid.IsTransferLobbyFloor(2));
+            Assert.IsTrue(grid.IsAtriumFloor(2));
+        }
+
+        [Test]
+        public void Stair_span_through_atrium_is_unsplit()
+        {
+            var grid = BuildGrid();
+            var transfers = TransferFloorProvider.GetSortedTransferFloors(grid);
+            Assert.AreEqual(4, StairSpanMath.MaxSegmentSpan(1, 5, transfers));
+        }
+
+        [Test]
+        public void Router_does_not_split_atrium_for_stressed_agent()
         {
             var grid = BuildGrid();
             var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
             router.Rebuild(grid);
 
-            // Raw |dy| = 4 would be over comfort and unaffordable at stress 100;
-            // atrium floors reset the chain so the longest segment is 2.
-            Assert.IsTrue(router.TryPlanTrip(
+            // Raw |dy| = 4 is over the comfort band. Atrium floors no longer reset the
+            // chain, so a stressed agent cannot take this as a stairs-only trip.
+            Assert.IsFalse(router.TryPlanTrip(
                 new Vector2Int(7, 1),
                 new Vector2Int(10, 5),
                 agentStress: 100f,
                 agentRole: AgentRole.OfficeWorker,
-                out var legs));
-            Assert.AreEqual(1, legs.Count);
-            Assert.AreEqual(TransitLegKind.Stairs, legs[0].Kind);
+                out _));
         }
 
         static RoomTypeSO LobbySo()
@@ -213,7 +218,19 @@ namespace BuildATower.Tests
         static RoomTypeSO AtriumSo()
         {
             var so = ScriptableObject.CreateInstance<RoomTypeSO>();
-            so.id = "leisure_atrium";
+            so.id = "leisure_atrium_base";
+            so.category = RoomCategory.Commercial;
+            so.buildFamily = BuildFamily.Leisure;
+            so.size = new Vector2Int(8, 3);
+            so.allowAboveGround = true;
+            so.isAtrium = true;
+            return so;
+        }
+
+        static RoomTypeSO AtriumMidSo()
+        {
+            var so = ScriptableObject.CreateInstance<RoomTypeSO>();
+            so.id = "leisure_atrium_mid";
             so.category = RoomCategory.Commercial;
             so.buildFamily = BuildFamily.Leisure;
             so.size = new Vector2Int(8, 3);
