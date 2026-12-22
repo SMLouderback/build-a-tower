@@ -47,9 +47,18 @@ namespace BuildATower
         public static bool BlocksNonCapOnOpenStack(TowerGrid grid, RoomTypeSO type, Vector2Int origin)
         {
             if (grid == null || type == null || IsCap(type)) return false;
-            if (!grid.TryGetRoomAt(new Vector2Int(origin.x, origin.y - 1), out var below))
-                return false;
-            return below?.Type != null && IsBaseOrMid(below.Type);
+            var width = Mathf.Max(1, type.size.x);
+            for (var x = 0; x < width; x++)
+            {
+                if (grid.TryGetRoomAt(new Vector2Int(origin.x + x, origin.y - 1), out var below) &&
+                    below?.Type != null &&
+                    IsBaseOrMid(below.Type))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public static bool DemolishBlockedByAtriumAbove(TowerGrid grid, RoomInstance room)

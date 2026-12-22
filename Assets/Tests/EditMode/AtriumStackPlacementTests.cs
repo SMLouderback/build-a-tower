@@ -72,6 +72,28 @@ namespace BuildATower.Tests
             Assert.IsTrue(grid.TryDemolishAt(bas.Origin, out _));
         }
 
+        [Test]
+        public void Wide_non_cap_room_warns_when_origin_or_any_footprint_cell_overlaps_base_top()
+        {
+            var grid = GridWithLobby();
+            Assert.IsTrue(grid.TryPlace(BaseSo(), new Vector2Int(0, 1), out _));
+
+            var wide = WideSo(8);
+
+            // 8-wide non-Cap room whose origin is on the atrium top warns / BlocksNonCapOnOpenStack is true:
+            Assert.IsTrue(AtriumStackRules.BlocksNonCapOnOpenStack(grid, wide, new Vector2Int(0, 4)));
+
+            // Origin is off the stack but another footprint cell sits on the Base top:
+            Assert.IsTrue(AtriumStackRules.BlocksNonCapOnOpenStack(grid, wide, new Vector2Int(-4, 4)));
+
+            // Completely off the stack does not warn:
+            Assert.IsFalse(AtriumStackRules.BlocksNonCapOnOpenStack(grid, wide, new Vector2Int(-8, 4)));
+            Assert.IsFalse(AtriumStackRules.BlocksNonCapOnOpenStack(grid, wide, new Vector2Int(8, 4)));
+
+            // Cap on the atrium top does not trigger non-cap warning:
+            Assert.IsFalse(AtriumStackRules.BlocksNonCapOnOpenStack(grid, CapSo(), new Vector2Int(0, 4)));
+        }
+
         static TowerGrid GridWithLobby()
         {
             var grid = new TowerGrid();
@@ -94,6 +116,15 @@ namespace BuildATower.Tests
             var so = ScriptableObject.CreateInstance<RoomTypeSO>();
             so.id = "hotel_single";
             so.size = Vector2Int.one;
+            so.allowAboveGround = true;
+            return so;
+        }
+
+        static RoomTypeSO WideSo(int width = 8)
+        {
+            var so = ScriptableObject.CreateInstance<RoomTypeSO>();
+            so.id = $"office_{width}x1";
+            so.size = new Vector2Int(width, 1);
             so.allowAboveGround = true;
             return so;
         }
