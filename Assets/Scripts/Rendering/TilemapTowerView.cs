@@ -1155,7 +1155,8 @@ namespace BuildATower
             bool rightExterior)
         {
             // Single-plate dollhouse: no adjacency party-wall underlay (always open sides).
-            var infra = DollhouseInfrastructureArt.GetSprite(room.Size, leftExterior: true, rightExterior: true);
+            var skipCeiling = AtriumStackRules.IsCap(room.Type);
+            var infra = DollhouseInfrastructureArt.GetSprite(room.Size, leftExterior: true, rightExterior: true, skipCeiling);
             if (infra == null)
             {
                 ClearDollhouseInfrastructureOverlay(room.InstanceId);

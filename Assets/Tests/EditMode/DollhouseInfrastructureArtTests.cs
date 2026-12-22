@@ -44,6 +44,18 @@ namespace BuildATower.Tests
             Assert.Less(DollhouseInfrastructureArt.SortingOrder, RoomDollhouseArt.SortingOrder);
         }
 
+        [Test]
+        public void GetSprite_skip_ceiling_keeps_floor_omits_ceiling_band()
+        {
+            var withCeil = DollhouseInfrastructureArt.GetSprite(new Vector2Int(8, 3), true, true);
+            var noCeil = DollhouseInfrastructureArt.GetSprite(new Vector2Int(8, 3), true, true, skipCeiling: true);
+            var h = withCeil.texture.height;
+            var x = withCeil.texture.width / 2;
+            Assert.Greater(withCeil.texture.GetPixel(x, h - 2).a, 0.9f);
+            Assert.Less(noCeil.texture.GetPixel(x, h - 2).a, 0.1f);
+            Assert.Greater(noCeil.texture.GetPixel(x, 2).a, 0.9f);
+        }
+
         static float ColorDistance(Color a, Color b)
         {
             var dr = a.r - b.r;

@@ -68,7 +68,7 @@ A Middle or Cap also requires the supporting piece to occupy all 8 cells on the 
 
 After a Cap is placed, `CanPlace` refuses any room, stair, elevator, or scaffold whose footprint overlaps the 8 cells on the floor immediately above that Cap.
 
-When the selected room is not a Cap and the ghost sits on a Base or Middle, `HelpText` warns that placing it prevents a later Cap on that stack. The click still places.
+When the selected room is not an atrium piece and its origin sits on the floor immediately above a Base or Middle (footprint overlapping that top), `HelpText` warns that placing it prevents a later Cap on that stack. A Middle does not trigger this warning. The click still places.
 
 Illegal placement refuses and leaves the tower unchanged.
 

@@ -149,6 +149,19 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void Atrium_step_in_elevator_column_uses_atrium_rate()
+        {
+            var grid = TallAtriumGrid();
+            Assert.IsTrue(grid.TryPlace(ElevatorSo(), new Vector2Int(0, 1), out var shaft));
+            Assert.IsTrue(grid.TryExtendElevator(shaft, 1, 5, out _));
+            var agent = new Agent(1, AgentRole.OfficeWorker, null, Vector2Int.zero);
+            agent.Stress = 0f;
+            Climb(agent, grid, 1, 5, 0);
+            Assert.AreEqual(4, agent.StairsFloorsCrossedThisLeg);
+            Assert.AreEqual(ElevatorRouting.AtriumOverCapStressPerFloor, agent.Stress);
+        }
+
+        [Test]
         public void Transfer_floors_omit_atrium()
         {
             var grid = BuildGrid();
@@ -236,6 +249,17 @@ namespace BuildATower.Tests
             so.size = new Vector2Int(8, 3);
             so.allowAboveGround = true;
             so.isAtrium = true;
+            return so;
+        }
+
+        static RoomTypeSO ElevatorSo()
+        {
+            var so = ScriptableObject.CreateInstance<RoomTypeSO>();
+            so.id = "elevator_normal";
+            so.isElevatorShaft = true;
+            so.size = new Vector2Int(1, 2);
+            so.allowAboveGround = true;
+            so.allowBasement = true;
             return so;
         }
     }

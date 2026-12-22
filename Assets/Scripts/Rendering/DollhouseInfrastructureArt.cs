@@ -23,16 +23,20 @@ namespace BuildATower
 
         public static void ResetForTests() => Cache.Clear();
 
-        public static Sprite GetSprite(Vector2Int cellSize, bool leftExterior, bool rightExterior)
+        public static Sprite GetSprite(
+            Vector2Int cellSize,
+            bool leftExterior,
+            bool rightExterior,
+            bool skipCeiling = false)
         {
             if (cellSize.x < 1 || cellSize.y < 1)
                 return null;
 
-            var key = new CacheKey(cellSize.x, cellSize.y, leftExterior, rightExterior);
+            var key = new CacheKey(cellSize.x, cellSize.y, leftExterior, rightExterior, skipCeiling);
             if (Cache.TryGetValue(key, out var cached) && cached != null)
                 return cached;
 
-            var tex = Bake(cellSize, leftExterior, rightExterior);
+            var tex = Bake(cellSize, leftExterior, rightExterior, skipCeiling);
             var sprite = Sprite.Create(
                 tex,
                 new Rect(0f, 0f, tex.width, tex.height),
@@ -42,7 +46,7 @@ namespace BuildATower
             return sprite;
         }
 
-        static Texture2D Bake(Vector2Int cellSize, bool leftExterior, bool rightExterior)
+        static Texture2D Bake(Vector2Int cellSize, bool leftExterior, bool rightExterior, bool skipCeiling)
         {
             var w = Mathf.Max(1, Mathf.RoundToInt(cellSize.x * RoomDollhouseArt.PixelsPerUnit));
             var h = Mathf.Max(1, Mathf.RoundToInt(cellSize.y * RoomDollhouseArt.PixelsPerUnit));
@@ -59,8 +63,11 @@ namespace BuildATower
             // Darker floor edge line.
             FillRect(px, w, h, 0, floorH - 1, w, 1, CementDark);
 
-            FillRect(px, w, h, 0, h - ceilH, w, ceilH, Cement);
-            FillRect(px, w, h, 0, h - ceilH, w, 1, CementDark);
+            if (!skipCeiling)
+            {
+                FillRect(px, w, h, 0, h - ceilH, w, ceilH, Cement);
+                FillRect(px, w, h, 0, h - ceilH, w, 1, CementDark);
+            }
 
             if (!leftExterior)
                 FillRect(px, w, h, 0, 0, wallW, h, Cement);
@@ -95,13 +102,15 @@ namespace BuildATower
             readonly int H;
             readonly bool LeftExt;
             readonly bool RightExt;
+            readonly bool SkipCeil;
 
-            public CacheKey(int w, int h, bool leftExt, bool rightExt)
+            public CacheKey(int w, int h, bool leftExt, bool rightExt, bool skipCeil)
             {
                 W = w;
                 H = h;
                 LeftExt = leftExt;
                 RightExt = rightExt;
+                SkipCeil = skipCeil;
             }
 
             public override int GetHashCode()
@@ -112,6 +121,7 @@ namespace BuildATower
                     hash = (hash * 397) ^ H;
                     hash = (hash * 397) ^ LeftExt.GetHashCode();
                     hash = (hash * 397) ^ RightExt.GetHashCode();
+                    hash = (hash * 397) ^ SkipCeil.GetHashCode();
                     return hash;
                 }
             }
@@ -119,7 +129,8 @@ namespace BuildATower
             public override bool Equals(object obj) => obj is CacheKey other && Equals(other);
 
             bool Equals(CacheKey other) =>
-                W == other.W && H == other.H && LeftExt == other.LeftExt && RightExt == other.RightExt;
+                W == other.W && H == other.H && LeftExt == other.LeftExt &&
+                RightExt == other.RightExt && SkipCeil == other.SkipCeil;
         }
     }
 }

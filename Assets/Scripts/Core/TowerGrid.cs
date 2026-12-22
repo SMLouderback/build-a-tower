@@ -40,6 +40,32 @@ namespace BuildATower
         public bool TryGetRoomAt(Vector2Int cell, out RoomInstance room) =>
             _cells.TryGetValue(cell, out room);
 
+        /// <summary>
+        /// Visible owner, or the room under stairs/elevator/ramp when transit covers the cell.
+        /// </summary>
+        public bool TryGetRoomUnderTransit(Vector2Int cell, out RoomInstance room)
+        {
+            if (!TryGetRoomAt(cell, out room) || room == null)
+                return false;
+            if (IsElevator(room) &&
+                _underElevator.TryGetValue(cell, out var underEl) &&
+                underEl != null)
+            {
+                room = underEl;
+                return true;
+            }
+
+            if ((IsStairs(room) || IsParkingRamp(room)) &&
+                _underStairs.TryGetValue(cell, out var underSt) &&
+                underSt != null)
+            {
+                room = underSt;
+                return true;
+            }
+
+            return true;
+        }
+
         public bool IsElevatorCoveringCell(Vector2Int cell) => IsElevatorColumnAt(cell);
 
         public bool IsElevatorColumnAt(Vector2Int cell) => IsElevatorColumnAt(cell.x, cell.y);
@@ -237,6 +263,7 @@ namespace BuildATower
             if (!IsSkyLobbySpacingValid(floor)) return false;
 
             var footprint = BuildSkyLobbyFootprint(minX, maxX, floor);
+            if (AtriumStackRules.CanopyBlocks(this, footprint)) return false;
             foreach (var cell in footprint)
             {
                 if (_cells.TryGetValue(cell, out var occupant))
@@ -308,6 +335,7 @@ namespace BuildATower
                 return false;
 
             var footprint = BuildSkyLobbyFootprint(newMinX, newMaxX, floor);
+            if (AtriumStackRules.CanopyBlocks(this, footprint)) return false;
             foreach (var cell in footprint)
             {
                 if (_cells.TryGetValue(cell, out var occupant))
@@ -484,7 +512,7 @@ namespace BuildATower
             }
 
             room = new RoomInstance(_nextId++, type, origin, type.size);
-            OfficeCutawayArt.AssignArtVariantIfUnset(room);
+            RoomArtVariants.AssignIfUnset(room);
             RegisterBehindTransit(room, footprint);
             return true;
         }

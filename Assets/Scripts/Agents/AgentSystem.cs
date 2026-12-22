@@ -3002,9 +3002,9 @@ namespace BuildATower
         public static bool IsAtriumInternalVerticalStep(TowerGrid grid, Vector2Int from, Vector2Int to)
         {
             if (grid == null || from.y == to.y) return false;
-            if (!grid.TryGetRoomAt(from, out var a) || a?.Type == null || !a.Type.isAtrium)
+            if (!grid.TryGetRoomUnderTransit(from, out var a) || a?.Type == null || !a.Type.isAtrium)
                 return false;
-            return grid.TryGetRoomAt(to, out var b) && b?.Type != null && b.Type.isAtrium;
+            return grid.TryGetRoomUnderTransit(to, out var b) && b?.Type != null && b.Type.isAtrium;
         }
 
         void StepMovement(Agent agent, float deltaGameMinutes, TowerGrid grid)

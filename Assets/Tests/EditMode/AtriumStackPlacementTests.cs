@@ -73,6 +73,51 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void Elevator_extended_through_cap_then_one_floor_further_is_refused()
+        {
+            var grid = GridWithLobby();
+            Assert.IsTrue(grid.TryPlace(BaseSo(), new Vector2Int(0, 1), out _));
+            Assert.IsTrue(grid.TryPlace(CapSo(), new Vector2Int(0, 4), out _));
+            Assert.IsTrue(grid.TryPlace(ElevatorSo(), new Vector2Int(0, 1), out var shaft));
+            Assert.IsTrue(grid.TryExtendElevator(shaft, 1, 6, out _));
+            Assert.IsTrue(grid.TryGetRoomAt(new Vector2Int(0, 1), out shaft));
+            Assert.IsFalse(grid.CanExtendElevator(shaft, 1, 7));
+        }
+
+        [Test]
+        public void Second_stair_flight_through_cap_is_refused()
+        {
+            var grid = GridWithLobby();
+            Assert.IsTrue(grid.TryPlace(BaseSo(), new Vector2Int(0, 1), out _));
+            Assert.IsTrue(grid.TryPlace(CapSo(), new Vector2Int(0, 4), out _));
+            Assert.IsTrue(grid.TryPlace(StairsSo(), new Vector2Int(0, 5), out _));
+            Assert.IsFalse(grid.CanPlace(StairsSo(), new Vector2Int(0, 6)));
+        }
+
+        [Test]
+        public void Middle_and_cap_place_when_shaft_occupies_support_top()
+        {
+            var grid = GridWithLobby();
+            Assert.IsTrue(grid.TryPlace(BaseSo(), new Vector2Int(0, 1), out _));
+            Assert.IsTrue(grid.TryPlace(ElevatorSo(), new Vector2Int(0, 1), out var shaft));
+            Assert.IsTrue(grid.TryExtendElevator(shaft, 1, 3, out _));
+            Assert.IsTrue(grid.TryPlace(MidSo(), new Vector2Int(0, 4), out _));
+            Assert.IsTrue(grid.TryGetRoomAt(new Vector2Int(0, 1), out shaft));
+            Assert.IsTrue(grid.TryExtendElevator(shaft, 1, 6, out _));
+            Assert.IsTrue(grid.TryPlace(CapSo(), new Vector2Int(0, 7), out _));
+        }
+
+        [Test]
+        public void Middle_on_base_does_not_warn_hotel_on_base_still_warns()
+        {
+            var grid = GridWithLobby();
+            Assert.IsTrue(grid.TryPlace(BaseSo(), new Vector2Int(0, 1), out _));
+            Assert.IsFalse(AtriumStackRules.BlocksNonCapOnOpenStack(grid, MidSo(), new Vector2Int(0, 4)));
+            Assert.IsTrue(AtriumStackRules.BlocksNonCapOnOpenStack(grid, PadSo(), new Vector2Int(0, 4)));
+            Assert.IsFalse(AtriumStackRules.BlocksNonCapOnOpenStack(grid, StairsSo(), new Vector2Int(0, 2)));
+        }
+
+        [Test]
         public void Wide_non_cap_room_warns_when_origin_or_any_footprint_cell_overlaps_base_top()
         {
             var grid = GridWithLobby();
