@@ -131,7 +131,7 @@ namespace BuildATower.Tests
         static RoomTypeSO AtriumSo(bool isAtrium = true)
         {
             var so = ScriptableObject.CreateInstance<RoomTypeSO>();
-            so.id = "leisure_atrium";
+            so.id = "leisure_atrium_base";
             so.category = RoomCategory.Commercial;
             so.buildFamily = BuildFamily.Leisure;
             so.size = new Vector2Int(8, 3);
@@ -143,7 +143,7 @@ namespace BuildATower.Tests
         static RoomTypeSO NarrowAtriumSo()
         {
             var so = ScriptableObject.CreateInstance<RoomTypeSO>();
-            so.id = "leisure_atrium";
+            so.id = "leisure_atrium_base";
             so.category = RoomCategory.Commercial;
             so.buildFamily = BuildFamily.Leisure;
             so.size = new Vector2Int(6, 3);

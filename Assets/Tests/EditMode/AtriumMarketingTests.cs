@@ -64,6 +64,17 @@ namespace BuildATower.Tests
             Assert.IsTrue(AtriumMarketing.HasAtrium(grid));
         }
 
+        [Test]
+        public void Base_only_atrium_grants_marketing_and_HasAtrium()
+        {
+            var grid = BuildGrid();
+            var so = AtriumSo(isAtrium: true);
+            so.id = "leisure_atrium_base";
+            Assert.IsTrue(grid.TryPlace(so, new Vector2Int(0, 1), out _));
+
+            Assert.IsTrue(AtriumMarketing.HasAtrium(grid));
+        }
+
         static TowerGrid BuildGrid()
         {
             var grid = new TowerGrid();
@@ -84,7 +95,7 @@ namespace BuildATower.Tests
         static RoomTypeSO AtriumSo(bool isAtrium)
         {
             var so = ScriptableObject.CreateInstance<RoomTypeSO>();
-            so.id = "leisure_atrium";
+            so.id = "leisure_atrium_base";
             so.category = RoomCategory.Commercial;
             so.buildFamily = BuildFamily.Leisure;
             so.size = new Vector2Int(6, 3);

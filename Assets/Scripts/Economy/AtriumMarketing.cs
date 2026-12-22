@@ -14,7 +14,7 @@ namespace BuildATower
             {
                 if (room?.Type == null || room.IsBroken) continue;
                 if (room.Type.isAtrium) return true;
-                if (room.Type.id == "leisure_atrium") return true;
+                if (room.Type.id != null && room.Type.id.StartsWith("leisure_atrium", System.StringComparison.Ordinal)) return true;
             }
 
             return false;

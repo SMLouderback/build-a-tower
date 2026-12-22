@@ -124,7 +124,7 @@ namespace BuildATower
                 return false;
             if (type.isAtrium)
                 return true;
-            return type.id == "leisure_atrium";
+            return type.id != null && type.id.StartsWith("leisure_atrium", System.StringComparison.Ordinal);
         }
 
         static int TopY(RoomInstance room) => room.Origin.y + room.Size.y - 1;

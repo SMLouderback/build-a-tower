@@ -243,7 +243,7 @@ namespace BuildATower.Tests
         static RoomTypeSO AtriumType()
         {
             var so = ScriptableObject.CreateInstance<RoomTypeSO>();
-            so.id = "leisure_atrium";
+            so.id = "leisure_atrium_base";
             so.isAtrium = true;
             so.size = new Vector2Int(6, 3);
             return so;

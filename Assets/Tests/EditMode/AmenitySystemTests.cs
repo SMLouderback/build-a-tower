@@ -84,7 +84,7 @@ namespace BuildATower.Tests
             condoType.category = RoomCategory.Condo;
             condoType.size = new Vector2Int(6, 1);
             condoType.allowAboveGround = true;
-            var atriumType = LeisureSo("leisure_atrium", new Vector2Int(6, 1), isAtrium: true);
+            var atriumType = LeisureSo("leisure_atrium_base", new Vector2Int(6, 1), isAtrium: true);
 
             var inRangeGrid = new TowerGrid();
             inRangeGrid.TryPlaceLobby(LobbySo(), 0, 40, 0, out _);
@@ -130,6 +130,9 @@ namespace BuildATower.Tests
         [TestCase("leisure_nightclub", 2f)]
         [TestCase("leisure_chapel", 4f)]
         [TestCase("leisure_atrium", 5f)]
+        [TestCase("leisure_atrium_base", 5f)]
+        [TestCase("leisure_atrium_mid", 5f)]
+        [TestCase("leisure_atrium_cap", 5f)]
         [TestCase("leisure_arcade", 2f)]
         [TestCase("leisure_rec", 3f)]
         [TestCase("leisure_observation", 4f)]
