@@ -14,17 +14,18 @@ namespace BuildATower.Tests
         }
 
         [Test]
-        public void Exterior_sides_keep_authored_side_glass()
+        public void Single_plate_keeps_side_glass_regardless_of_neighbors()
         {
             var type = Type("office_micro", BuildFamily.Office);
             var baseSprite = SpriteWithLeftWindowBand();
             var window = Pixel(baseSprite, 0, 4);
+            // Force face-leaf miss so this asserts bake (not Resource face plates).
             RoomDollhouseArt.LoadSpriteForTests = _ => null;
 
             var baked = DollhouseContextArt.GetSprite(
                 type,
-                leftExterior: true,
-                rightExterior: true,
+                leftExterior: false,
+                rightExterior: false,
                 AtriumStackRole.Solo,
                 BuildFamily.Office,
                 baseSprite);
@@ -33,42 +34,30 @@ namespace BuildATower.Tests
         }
 
         [Test]
-        public void Interior_contact_edge_fills_near_clear_pixels_flush_to_cell()
+        public void Exterior_flags_do_not_change_baked_pixels_when_face_leaves_missing()
         {
             var type = Type("office_micro", BuildFamily.Office);
             var baseSprite = SpriteWithLeftWindowBand();
             RoomDollhouseArt.LoadSpriteForTests = _ => null;
 
-            var baked = DollhouseContextArt.GetSprite(
+            var open = DollhouseContextArt.GetSprite(
                 type,
-                leftExterior: false,
+                leftExterior: true,
                 rightExterior: true,
                 AtriumStackRole.Solo,
                 BuildFamily.Office,
                 baseSprite);
+            DollhouseContextArt.ResetForTests();
+            var closed = DollhouseContextArt.GetSprite(
+                type,
+                leftExterior: false,
+                rightExterior: false,
+                AtriumStackRole.Solo,
+                BuildFamily.Office,
+                baseSprite);
 
-            Assert.Greater(Pixel(baked, 0, 4).a, 0.9f);
-            Assert.Greater(Pixel(baked, 1, 4).a, 0.9f);
-        }
-
-        [Test]
-        public void EnsureInteriorContactOpaque_only_touches_near_clear_interior_band()
-        {
-            const int w = 16;
-            const int h = 12;
-            var px = new Color[w * h];
-            for (var i = 0; i < px.Length; i++)
-                px[i] = new Color(0.55f, 0.48f, 0.40f, 1f);
-            px[4 * w + 0] = Color.clear;
-            px[4 * w + 1] = new Color(0.1f, 0.1f, 0.1f, 0.2f);
-            px[4 * w + 8] = new Color(0.2f, 0.3f, 0.8f, 1f); // furniture stays
-
-            DollhouseContextArt.EnsureInteriorContactOpaque(
-                px, w, h, leftExterior: false, rightExterior: true);
-
-            Assert.Greater(px[4 * w + 0].a, 0.9f);
-            Assert.Greater(px[4 * w + 1].a, 0.9f);
-            Assert.Less(ColorDistance(px[4 * w + 8], new Color(0.2f, 0.3f, 0.8f, 1f)), 0.001f);
+            Assert.Less(ColorDistance(Pixel(open, 0, 4), Pixel(closed, 0, 4)), 0.001f);
+            Assert.Less(ColorDistance(Pixel(open, 10, 4), Pixel(closed, 10, 4)), 0.001f);
         }
 
         [Test]
