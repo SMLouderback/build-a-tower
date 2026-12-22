@@ -3442,11 +3442,6 @@ namespace BuildATower
             if (room == null)
                 return;
 
-            // Shaft edge-drag / place-extend must reach the tower; hide the bubble while resizing.
-            var isElevator = room.Type != null && room.Type.isElevatorShaft;
-            if (isElevator && build.IsElevatorResizeInProgress)
-                return;
-
             var cam = Camera.main;
             if (cam == null)
                 return;
@@ -3472,43 +3467,22 @@ namespace BuildATower
             var contentH = statusH + controlsH + (shown.Count > 0 && controlsH > 0f ? 4f : 0f);
             var bubbleH = bubblePad * 2f + contentH;
             var roomCenterX = roomGui.x + roomGui.width * 0.5f;
+            var bubbleX = Mathf.Clamp(
+                roomCenterX - bubbleWidth * 0.5f,
+                margin,
+                Screen.width - bubbleWidth - margin);
 
-            float bubbleX;
+            var placeBelow = roomGui.y - bubbleH - tailGap < margin;
             float bubbleY;
-            var placeBelow = false;
-            var drawTail = true;
-            if (isElevator)
-            {
-                // Park elevator info to the side of the shaft so edge handles stay free.
-                bubbleX = roomCenterX < Screen.width * 0.5f
-                    ? Screen.width - bubbleWidth - margin
-                    : margin;
-                var topClear = _topBarRect.height > 0f ? _topBarRect.yMax + margin : margin + 40f;
-                bubbleY = Mathf.Clamp(topClear, margin, Screen.height - margin - bubbleH);
-                drawTail = false;
-            }
+            if (placeBelow)
+                bubbleY = Mathf.Min(roomGui.yMax + tailGap, Screen.height - margin - bubbleH);
             else
-            {
-                bubbleX = Mathf.Clamp(
-                    roomCenterX - bubbleWidth * 0.5f,
-                    margin,
-                    Screen.width - bubbleWidth - margin);
+                bubbleY = Mathf.Max(margin, roomGui.y - bubbleH - tailGap);
 
-                placeBelow = roomGui.y - bubbleH - tailGap < margin;
-                if (placeBelow)
-                    bubbleY = Mathf.Min(roomGui.yMax + tailGap, Screen.height - margin - bubbleH);
-                else
-                    bubbleY = Mathf.Max(margin, roomGui.y - bubbleH - tailGap);
-
-                bubbleY = Mathf.Clamp(bubbleY, margin, Screen.height - margin - bubbleH);
-            }
-
+            bubbleY = Mathf.Clamp(bubbleY, margin, Screen.height - margin - bubbleH);
             _roomBubbleRect = new Rect(bubbleX, bubbleY, bubbleWidth, bubbleH);
 
-            if (drawTail)
-                DrawRoomBubbleChrome(_roomBubbleRect, roomGui, placeBelow);
-            else
-                DrawRoomBubbleChromeParked(_roomBubbleRect);
+            DrawRoomBubbleChrome(_roomBubbleRect, roomGui, placeBelow);
 
             var cx = _roomBubbleRect.x + bubblePad;
             var cy = _roomBubbleRect.y + bubblePad;
@@ -3527,22 +3501,6 @@ namespace BuildATower
             if (Event.current.type == EventType.MouseDown &&
                 _roomBubbleRect.Contains(Event.current.mousePosition))
                 Event.current.Use();
-        }
-
-        void DrawRoomBubbleChromeParked(Rect bubble)
-        {
-            EnsureWhiteTex();
-            var edge = new Color(0.42f, 0.38f, 0.32f, 0.95f);
-            GUI.DrawTexture(
-                bubble,
-                _whiteTex,
-                ScaleMode.StretchToFill,
-                false,
-                0f,
-                RoomBubbleLayout.PanelColor,
-                0f,
-                0f);
-            DrawRoomBubbleOutline(bubble, edge);
         }
 
         static Rect SelectedRoomGuiBounds(Camera cam, RoomInstance room)
