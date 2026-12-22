@@ -410,6 +410,8 @@ namespace BuildATower
             if (type.isParkingRamp)
                 return CanPlaceParkingRamp(type, origin, footprint);
 
+            if (!AtriumStackRules.CanPlacePiece(this, type, origin)) return false;
+
             foreach (var cell in footprint)
             {
                 if (cell.y == LobbyFloor) return false;
@@ -451,6 +453,7 @@ namespace BuildATower
                 !ParkingStalls.WouldBeVehicleAccessible(this, type, origin))
                 return false;
 
+            if (!AtriumStackRules.CanPlacePiece(this, type, origin)) return false;
             return true;
         }
 
@@ -551,6 +554,7 @@ namespace BuildATower
             restoredUnderStairs = new List<RoomInstance>();
             if (!_cells.TryGetValue(cell, out var room)) return false;
             if (room.Type != null && room.Type.isLobby) return false;
+            if (AtriumStackRules.DemolishBlockedByAtriumAbove(this, room)) return false;
 
             if (IsScaffolding(room) && IsLoadBearingCell(cell))
                 return false;
@@ -661,6 +665,8 @@ namespace BuildATower
 
         bool CanPlaceStairs(RoomTypeSO type, Vector2Int origin, HashSet<Vector2Int> footprint)
         {
+            if (AtriumStackRules.CanopyBlocks(this, footprint)) return false;
+
             foreach (var cell in footprint)
             {
                 if (!IsFloorAllowed(type, cell.y)) return false;
@@ -913,6 +919,8 @@ namespace BuildATower
             HashSet<Vector2Int> footprint,
             RoomInstance extendingShaft)
         {
+            if (AtriumStackRules.CanopyBlocks(this, footprint)) return false;
+
             var width = type.size.x;
             if (width < 1 || width > 2) return false;
 
@@ -953,6 +961,7 @@ namespace BuildATower
                 if (!HasSupportForStairs(cell, footprint)) return false;
             }
 
+            if (AtriumStackRules.CanopyBlocks(this, footprint)) return false;
             return true;
         }
 
@@ -1273,6 +1282,7 @@ namespace BuildATower
             if (_cells.ContainsKey(cell)) return false;
             // Match scaffolding type: above-ground and basement allowed.
             if (cell.y == LobbyFloor) return false;
+            if (AtriumStackRules.CanopyBlocks(this, new[] { cell })) return false;
             return HasSupportFromAdjacentLevel(cell, new HashSet<Vector2Int> { cell });
         }
 

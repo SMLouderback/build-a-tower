@@ -28,6 +28,11 @@ namespace BuildATower
         public event Action StateChanged;
         public event Action GridChanged;
 
+        const string AtriumOpenStackWarning =
+            "Placing this room prevents a later Atrium Cap on this stack.";
+        const string AtriumDemolishBlockedHelp =
+            "Remove the atrium pieces above first.";
+
         const int GuideMinX = -5;
         const int GuideMaxX = 40;
         /// <summary>Full-width underground dirt band (wider than lobby guides).</summary>
@@ -710,8 +715,15 @@ namespace BuildATower
             var cost = SelectedRoomType.isElevatorShaft
                 ? BuildEconomy.PlacementCost(SelectedRoomType, SelectedRoomType.size.y)
                 : BuildEconomy.PlacementCost(SelectedRoomType);
-            if (!Grid.CanPlace(SelectedRoomType, cell) ||
-                !BuildEconomy.TrySpendCharged(Wallet, cost))
+            if (!Grid.CanPlace(SelectedRoomType, cell))
+            {
+                SetAtriumRefusalHelp(SelectedRoomType, cell);
+                return false;
+            }
+
+            var warnOpenStack = AtriumStackRules.BlocksNonCapOnOpenStack(
+                Grid, SelectedRoomType, cell);
+            if (!BuildEconomy.TrySpendCharged(Wallet, cost))
                 return false;
             if (!Grid.TryPlace(SelectedRoomType, cell, out var room, out var clearedScaffolding))
             {
@@ -735,6 +747,8 @@ namespace BuildATower
 
             PlayBuildPlaceSfx();
             RefreshHelpText();
+            if (warnOpenStack)
+                HelpText = AtriumOpenStackWarning;
             NotifyGridChanged();
             StateChanged?.Invoke();
             return true;
@@ -952,6 +966,14 @@ namespace BuildATower
 
         public bool TryDemolishAt(Vector2Int cell)
         {
+            if (Grid.TryGetRoomAt(cell, out var blocked) &&
+                AtriumStackRules.DemolishBlockedByAtriumAbove(Grid, blocked))
+            {
+                HelpText = AtriumDemolishBlockedHelp;
+                StateChanged?.Invoke();
+                return false;
+            }
+
             if (!Grid.TryDemolishAt(cell, out var removed, out var scaffoldsPlaced, out _))
                 return false;
             var simulation = GetComponent<TowerSimulation>();
@@ -1427,6 +1449,10 @@ namespace BuildATower
                 : BuildEconomy.PlacementCost(SelectedRoomType);
             var roomValid = Grid.CanPlace(SelectedRoomType, cell) && BuildEconomy.CanAffordCharged(Wallet, roomCost);
             view.SetGhost(cell, SelectedRoomType.size, TowerLookPalette.ForRoom(SelectedRoomType), roomValid);
+            if (AtriumStackRules.BlocksNonCapOnOpenStack(Grid, SelectedRoomType, cell))
+                HelpText = AtriumOpenStackWarning;
+            else if (HelpText == AtriumOpenStackWarning)
+                RefreshHelpText();
         }
 
         void ClearFloorOneHintIfNeeded()
@@ -1612,6 +1638,23 @@ namespace BuildATower
             CurrentTool == BuildTool.PlaceRoom &&
             SelectedRoomType != null &&
             SelectedRoomType.isElevatorShaft;
+
+        void SetAtriumRefusalHelp(RoomTypeSO type, Vector2Int origin)
+        {
+            if (type == null) return;
+            var cells = new List<Vector2Int>(Mathf.Max(1, type.size.x * type.size.y));
+            for (var y = 0; y < type.size.y; y++)
+            for (var x = 0; x < type.size.x; x++)
+                cells.Add(new Vector2Int(origin.x + x, origin.y + y));
+
+            if (AtriumStackRules.CanopyBlocks(Grid, cells))
+                HelpText = "Cannot place on the Atrium Cap canopy.";
+            else if (!AtriumStackRules.CanPlacePiece(Grid, type, origin))
+                HelpText = "Atrium Middle and Cap need a matching Base or Middle below.";
+            else
+                return;
+            StateChanged?.Invoke();
+        }
 
         static string ElevatorHelpText(RoomTypeSO type)
         {
