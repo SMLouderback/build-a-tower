@@ -37,15 +37,27 @@ namespace BuildATower.Tests
             AssertRoom(Load("LeisureNightclub"), "leisure_nightclub", 8, 1, 3, true);
             AssertRoom(Load("LeisureChapel"), "leisure_chapel", 6, 1, 2, true);
 
-            var atrium = Load("LeisureAtrium");
-            Assert.IsNotNull(atrium);
-            Assert.AreEqual("leisure_atrium", atrium.id);
-            Assert.AreEqual(new Vector2Int(8, 3), atrium.size);
-            Assert.AreEqual(3, atrium.requiredStars);
-            Assert.AreEqual(IncomeModel.None, atrium.incomeModel);
-            Assert.IsTrue(atrium.isAtrium);
-            Assert.AreEqual(0, atrium.maxOccupants);
-            Assert.IsFalse(ShopVisitRules.IsTrafficVenue(atrium));
+            AssertAtriumPiece(Load("LeisureAtriumBase"), "leisure_atrium_base", "Atrium Base", 200000);
+            AssertAtriumPiece(Load("LeisureAtriumMid"), "leisure_atrium_mid", "Atrium Middle", 150000);
+            AssertAtriumPiece(Load("LeisureAtriumCap"), "leisure_atrium_cap", "Atrium Cap", 200000);
+            Assert.IsNull(Load("LeisureAtrium"));
+        }
+
+        static void AssertAtriumPiece(RoomTypeSO so, string id, string display, int cost)
+        {
+            Assert.IsNotNull(so, id);
+            Assert.AreEqual(id, so.id);
+            Assert.AreEqual(display, so.displayName);
+            Assert.AreEqual(new Vector2Int(8, 3), so.size);
+            Assert.AreEqual(3, so.requiredStars);
+            Assert.AreEqual(cost, so.buildCost);
+            Assert.AreEqual(IncomeModel.None, so.incomeModel);
+            Assert.IsTrue(so.isAtrium);
+            Assert.AreEqual(0, so.maxOccupants);
+            Assert.IsTrue(so.allowAboveGround);
+            Assert.IsFalse(so.allowBasement);
+            Assert.AreEqual(BuildFamily.Leisure, so.ResolvedBuildFamily());
+            Assert.IsFalse(ShopVisitRules.IsTrafficVenue(so));
         }
 
         [Test]

@@ -10,13 +10,13 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 00fe1abdabb23524093ed643f4aca030, type: 3}
-  m_Name: LeisureAtrium
+  m_Name: LeisureAtriumCap
   m_EditorClassIdentifier: BuildATower.Runtime::BuildATower.RoomTypeSO
-  id: leisure_atrium
-  displayName: Atrium
+  id: leisure_atrium_cap
+  displayName: Atrium Cap
   category: 4
   size: {x: 8, y: 3}
-  buildCost: 450000
+  buildCost: 200000
   placeholderColor: {r: 0.55, g: 0.62, b: 0.68, a: 1}
   incomeModel: 0
   baseIncome: 0

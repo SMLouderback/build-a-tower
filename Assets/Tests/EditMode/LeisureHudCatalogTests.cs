@@ -33,19 +33,20 @@ namespace BuildATower.Tests
         }
 
         [Test]
-        public void BuildMenuCatalogForTests_loads_fourteen_leisure_rooms()
+        public void BuildMenuCatalogForTests_loads_sixteen_leisure_rooms()
         {
             var catalog = TowerHudController.BuildMenuCatalogForTests(new List<RoomTypeSO>());
             var leisure = catalog.FirstOrDefault(entry => entry.Family == BuildFamily.Leisure);
 
             Assert.IsNotNull(leisure, "Leisure family should appear in build menu catalog");
             Assert.AreEqual("Leisure", leisure.Label);
-            Assert.AreEqual(14, leisure.Rooms.Count);
+            Assert.AreEqual(16, leisure.Rooms.Count);
             CollectionAssert.AreEquivalent(
                 new[]
                 {
                     "leisure_gym", "leisure_spa", "leisure_pool", "leisure_bowling", "leisure_theater",
-                    "leisure_casino", "leisure_nightclub", "leisure_chapel", "leisure_cathedral", "leisure_atrium",
+                    "leisure_casino", "leisure_nightclub", "leisure_chapel", "leisure_cathedral",
+                    "leisure_atrium_base", "leisure_atrium_mid", "leisure_atrium_cap",
                     "leisure_arcade", "leisure_rec_room", "leisure_observation", "leisure_sky_lounge"
                 },
                 leisure.Rooms.Select(room => room.id).ToArray());

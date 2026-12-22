@@ -123,7 +123,9 @@ namespace BuildATower.Tests
             AssertFootprint("leisure_pool", 8, 2);
             AssertFootprint("leisure_theater", 8, 2);
             AssertFootprint("leisure_cathedral", 10, 2);
-            AssertFootprint("leisure_atrium", 8, 3);
+            AssertFootprint("leisure_atrium_base", 8, 3);
+            AssertFootprint("leisure_atrium_mid", 8, 3);
+            AssertFootprint("leisure_atrium_cap", 8, 3);
             AssertFootprint("metro_station", 8, 3);
         }
     }
