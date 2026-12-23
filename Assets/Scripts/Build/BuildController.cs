@@ -25,8 +25,6 @@ namespace BuildATower
         public IEnumerable<RoomTypeSO> CatalogRoomTypes =>
             hud == null ? Array.Empty<RoomTypeSO>() : hud.EnumerateKnownRoomTypes();
         public ElevatorCorrectionWindow ActiveCorrectionWindow { get; private set; }
-        /// <summary>True while the player is dragging to place-extend or edge-resize an elevator shaft.</summary>
-        public bool IsElevatorResizeInProgress => _draggingElevator || _draggingElevatorEdge;
         public event Action StateChanged;
         public event Action GridChanged;
 
