@@ -1628,10 +1628,7 @@ namespace BuildATower
             }
 
             if (HasLandSelection)
-            {
                 ClearLandSelection();
-                return;
-            }
 
             if (CurrentTool == BuildTool.Select)
             {
