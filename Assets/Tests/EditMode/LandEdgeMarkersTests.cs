@@ -36,5 +36,13 @@ namespace BuildATower.Tests
             Assert.IsTrue(LandEdgeMarkers.TryHit(new Vector3(-40.5f, 0.4f, 0f), out var side));
             Assert.AreEqual(LandSide.Left, side);
         }
+
+        [Test]
+        public void TryHit_selects_right_sign_near_starter_edge()
+        {
+            LandParcel.ResetToStarter();
+            Assert.IsTrue(LandEdgeMarkers.TryHit(new Vector3(50.5f, 0.4f, 0f), out var side));
+            Assert.AreEqual(LandSide.Right, side);
+        }
     }
 }
