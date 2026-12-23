@@ -43,8 +43,8 @@ namespace BuildATower.Tests
             AssertRoom("Rooms/Maintenance", "service_maintenance", 2, RoomCategory.Service, BuildFamily.Utility);
             AssertRoom("Rooms/SecurityPost", "service_security", 3, RoomCategory.Service, BuildFamily.Utility);
             AssertRoom("Rooms/ResearchLab", "service_research", 3, RoomCategory.Service, BuildFamily.Utility);
-            AssertRoom("Rooms/Conference", "service_conference", 3, RoomCategory.Service, BuildFamily.Utility);
-            AssertRoom("Rooms/EventHall", "service_event_hall", 4, RoomCategory.Service, BuildFamily.Utility);
+            AssertRoom("Rooms/Conference", "service_conference", 3, RoomCategory.Service, BuildFamily.Leisure);
+            AssertRoom("Rooms/EventHall", "service_event_hall", 4, RoomCategory.Service, BuildFamily.Leisure);
             AssertRoom("Rooms/ShopFineDining", "shop_food_fine", 3, RoomCategory.Commercial, BuildFamily.Shops);
             var fine = Resources.Load<RoomTypeSO>("Rooms/ShopFineDining");
             Assert.AreEqual(BuildSubgroup.Food, fine.ResolvedBuildSubgroup());
@@ -76,7 +76,7 @@ namespace BuildATower.Tests
             Assert.AreEqual(120, hall.eventCapacity);
             Assert.AreEqual(218000, hall.buildCost);
             Assert.AreEqual(RoomCategory.Service, hall.category);
-            Assert.AreEqual(BuildFamily.Utility, hall.ResolvedBuildFamily());
+            Assert.AreEqual(BuildFamily.Leisure, hall.ResolvedBuildFamily());
         }
 
         [Test]
@@ -97,8 +97,8 @@ namespace BuildATower.Tests
             AssertUtilitySubgroup("Rooms/TrophyRoom", BuildSubgroup.Services);
             AssertUtilitySubgroup("Rooms/ServiceMail", BuildSubgroup.BusinessSupport);
             AssertUtilitySubgroup("Rooms/ServiceLoadingDock", BuildSubgroup.BusinessSupport);
-            AssertUtilitySubgroup("Rooms/Conference", BuildSubgroup.BusinessSupport);
-            AssertUtilitySubgroup("Rooms/EventHall", BuildSubgroup.BusinessSupport);
+            AssertUtilitySubgroup("Rooms/Conference", BuildSubgroup.Venues);
+            AssertUtilitySubgroup("Rooms/EventHall", BuildSubgroup.Venues);
         }
 
         static void AssertUtilitySubgroup(string path, BuildSubgroup expected)

@@ -86,9 +86,9 @@ namespace BuildATower.Tests
                 Make("service_mail", "Mail", RoomCategory.Service).ResolvedBuildSubgroup());
             Assert.AreEqual(BuildSubgroup.BusinessSupport,
                 Make("service_loading_dock", "Dock", RoomCategory.Service).ResolvedBuildSubgroup());
-            Assert.AreEqual(BuildSubgroup.BusinessSupport,
+            Assert.AreEqual(BuildSubgroup.Venues,
                 Make("service_conference", "Conference", RoomCategory.Service).ResolvedBuildSubgroup());
-            Assert.AreEqual(BuildSubgroup.BusinessSupport,
+            Assert.AreEqual(BuildSubgroup.Venues,
                 Make("service_event_hall", "Event Hall", RoomCategory.Service).ResolvedBuildSubgroup());
             Assert.AreEqual(BuildSubgroup.Services,
                 Make("service_trophy_room", "Trophy", RoomCategory.Service).ResolvedBuildSubgroup());
@@ -127,9 +127,9 @@ namespace BuildATower.Tests
                 new[] { "service_pump", "service_treatment" },
                 water.Rooms.Select(r => r.id).ToArray());
             Assert.IsNotNull(businessSupport);
-            Assert.AreEqual(4, businessSupport.Rooms.Count);
+            Assert.AreEqual(2, businessSupport.Rooms.Count);
             CollectionAssert.AreEquivalent(
-                new[] { "service_mail", "service_loading_dock", "service_conference", "service_event_hall" },
+                new[] { "service_mail", "service_loading_dock" },
                 businessSupport.Rooms.Select(r => r.id).ToArray());
             Assert.IsNotNull(services);
             Assert.AreEqual(1, services.Rooms.Count);

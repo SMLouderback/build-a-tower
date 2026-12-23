@@ -68,8 +68,10 @@ namespace BuildATower.Tests
             var leisure = catalog.FirstOrDefault(entry => entry.Family == BuildFamily.Leisure);
 
             Assert.IsNotNull(leisure, "Leisure family should appear in build menu catalog.");
+            var amenities = leisure.Subgroups.FirstOrDefault(sg => sg.Subgroup == BuildSubgroup.Amenities);
+            Assert.IsNotNull(amenities, "Leisure should have Amenities folder.");
             CollectionAssert.Contains(
-                leisure.Rooms.Select(room => room.id).ToArray(),
+                amenities.Rooms.Select(room => room.id).ToArray(),
                 "leisure_cathedral");
         }
 

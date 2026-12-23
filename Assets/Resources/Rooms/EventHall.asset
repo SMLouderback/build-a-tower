@@ -35,5 +35,5 @@ MonoBehaviour:
   requiredStars: 4
   maxOccupants: 0
   eventCapacity: 120
-  buildFamily: 5
-  buildSubgroup: 7
+  buildFamily: 7
+  buildSubgroup: 9

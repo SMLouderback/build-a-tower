@@ -81,6 +81,14 @@ namespace BuildATower
                     if (entry.Subgroups.Count == 0)
                         continue;
                 }
+                else if (family == BuildFamily.Leisure)
+                {
+                    AddSubgroup(entry, BuildSubgroup.Amenities, list);
+                    AddSubgroup(entry, BuildSubgroup.Venues, list);
+                    AddSubgroup(entry, BuildSubgroup.Atrium, list);
+                    if (entry.Subgroups.Count == 0)
+                        continue;
+                }
                 else
                 {
                     entry.Rooms.AddRange(list);
@@ -131,6 +139,9 @@ namespace BuildATower
             BuildSubgroup.Water => "Water",
             BuildSubgroup.BusinessSupport => "Business Support",
             BuildSubgroup.Services => "Services",
+            BuildSubgroup.Amenities => "Amenities",
+            BuildSubgroup.Venues => "Venues",
+            BuildSubgroup.Atrium => "Atrium",
             _ => "Other"
         };
     }

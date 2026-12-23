@@ -39,6 +39,9 @@ namespace BuildATower
 
         public BuildFamily ResolvedBuildFamily()
         {
+            if (!string.IsNullOrEmpty(id) &&
+                (id == "service_conference" || id == "service_event_hall"))
+                return BuildFamily.Leisure;
             if (buildFamily != BuildFamily.None) return buildFamily;
             if (isStairs || isElevatorShaft || isParkingRamp) return BuildFamily.Transit;
             if (!string.IsNullOrEmpty(id) &&
@@ -113,6 +116,21 @@ namespace BuildATower
                 return BuildSubgroup.Retail;
             }
 
+            if (family == BuildFamily.Leisure && !string.IsNullOrEmpty(id))
+            {
+                if (id is "leisure_atrium_base" or "leisure_atrium_mid" or "leisure_atrium_cap")
+                    return BuildSubgroup.Atrium;
+                if (id is "service_conference" or "service_event_hall")
+                    return BuildSubgroup.Venues;
+                return BuildSubgroup.Amenities;
+            }
+
+            if (!string.IsNullOrEmpty(id))
+            {
+                if (id is "service_conference" or "service_event_hall")
+                    return BuildSubgroup.Venues;
+            }
+
             if (family != BuildFamily.Utility || string.IsNullOrEmpty(id))
                 return BuildSubgroup.None;
 
@@ -123,7 +141,7 @@ namespace BuildATower
                     => BuildSubgroup.HealthSanitation,
                 "service_power" => BuildSubgroup.Power,
                 "service_pump" or "service_treatment" => BuildSubgroup.Water,
-                "service_mail" or "service_loading_dock" or "service_conference" or "service_event_hall"
+                "service_mail" or "service_loading_dock"
                     => BuildSubgroup.BusinessSupport,
                 "service_security" or "service_maintenance" or "service_research" or "service_trophy_room"
                     or CrimeSystem.FireStationId

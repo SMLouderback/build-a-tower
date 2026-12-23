@@ -21,6 +21,9 @@ namespace BuildATower
         Power,
         Water,
         Services,
-        BusinessSupport
+        BusinessSupport,
+        Amenities,
+        Venues,
+        Atrium
     }
 }
