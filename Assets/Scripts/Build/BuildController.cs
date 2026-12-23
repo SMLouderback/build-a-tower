@@ -25,6 +25,9 @@ namespace BuildATower
         public IEnumerable<RoomTypeSO> CatalogRoomTypes =>
             hud == null ? Array.Empty<RoomTypeSO>() : hud.EnumerateKnownRoomTypes();
         public ElevatorCorrectionWindow ActiveCorrectionWindow { get; private set; }
+        public LandSide? SelectedLandSide { get; private set; }
+        public bool HasLandSelection => SelectedLandSide.HasValue;
+        public int NextLandPrice => LandPurchaseEconomy.ChargedPrice(LandParcel.Current.PurchaseCount);
         public event Action StateChanged;
         public event Action GridChanged;
 
@@ -180,6 +183,66 @@ namespace BuildATower
             if (markers == null)
                 markers = gameObject.AddComponent<LandEdgeMarkers>();
             markers.EnsureSigns();
+        }
+
+        void RefreshOwnedLandVisuals()
+        {
+            if (view != null)
+                view.PaintStarterGuides(GuideMinX, GuideMaxX, DirtMinX, DirtMaxX, DirtDepth);
+
+            var markers = GetComponent<LandEdgeMarkers>();
+            if (markers != null)
+            {
+                var root = markers.transform;
+                var left = root.Find("ForSaleSignLeft");
+                var right = root.Find("ForSaleSignRight");
+                if (left != null)
+                    left.position = LandEdgeMarkers.LeftSignPosition();
+                if (right != null)
+                    right.position = LandEdgeMarkers.RightSignPosition();
+            }
+        }
+
+        static bool OwnsLobbySpan(int minX, int maxX) => LandParcel.Current.ContainsSpan(minX, maxX);
+
+        public void SelectLandSide(LandSide side)
+        {
+            SelectedLandSide = side;
+            HelpText = $"Land section: ${NextLandPrice:N0}. Click again or Buy.";
+            StateChanged?.Invoke();
+        }
+
+        public void ClearLandSelection()
+        {
+            if (!HasLandSelection) return;
+            SelectedLandSide = null;
+            RefreshHelpText();
+            StateChanged?.Invoke();
+        }
+
+        public bool TryBuySelectedLand()
+        {
+            if (!SelectedLandSide.HasValue) return false;
+            var price = NextLandPrice;
+            if (!BuildEconomy.CanAffordCharged(Wallet, price))
+            {
+                HelpText = "Not enough cash to buy this land.";
+                StateChanged?.Invoke();
+                return false;
+            }
+
+            if (!BuildEconomy.TrySpendCharged(Wallet, price))
+                return false;
+            if (SelectedLandSide.Value == LandSide.Left)
+                LandParcel.Current.ExpandLeft();
+            else
+                LandParcel.Current.ExpandRight();
+
+            SelectedLandSide = null;
+            RefreshOwnedLandVisuals();
+            RefreshHelpText();
+            StateChanged?.Invoke();
+            return true;
         }
 
         void Start()
@@ -547,6 +610,12 @@ namespace BuildATower
         public bool TryPlaceLobby(int minX, int maxX)
         {
             if (lobbyType == null || maxX < minX) return false;
+            if (!OwnsLobbySpan(minX, maxX))
+            {
+                HelpText = "Buy the adjacent land first.";
+                StateChanged?.Invoke();
+                return false;
+            }
 
             var cost = BuildEconomy.PlacementCost(lobbyType, maxX - minX + 1);
             if (!Grid.CanPlaceLobby(minX, maxX, TowerGrid.LobbyFloor) ||
@@ -574,6 +643,13 @@ namespace BuildATower
         public bool TryExtendLobby(int newMinX, int newMaxX)
         {
             if (lobbyType == null || newMaxX < newMinX) return false;
+            if (!OwnsLobbySpan(newMinX, newMaxX))
+            {
+                HelpText = "Buy the adjacent land first.";
+                StateChanged?.Invoke();
+                return false;
+            }
+
             if (!Grid.CanExtendLobby(newMinX, newMaxX)) return false;
 
             var added = (newMaxX - newMinX + 1) - (Grid.MaxX - Grid.MinX + 1);
@@ -1124,7 +1200,9 @@ namespace BuildATower
                 var maxX = Mathf.Max(_dragStartX, cell.x);
                 var width = maxX - minX + 1;
                 var cost = BuildEconomy.PlacementCost(lobbyType, width);
-                var valid = Grid.CanPlaceLobby(minX, maxX, TowerGrid.LobbyFloor) && BuildEconomy.CanAffordCharged(Wallet, cost);
+                var valid = Grid.CanPlaceLobby(minX, maxX, TowerGrid.LobbyFloor) &&
+                            BuildEconomy.CanAffordCharged(Wallet, cost) &&
+                            OwnsLobbySpan(minX, maxX);
                 view.SetGhost(
                     new Vector2Int(minX, TowerGrid.LobbyFloor),
                     new Vector2Int(width, 1),
@@ -1150,7 +1228,8 @@ namespace BuildATower
             var extendCost = BuildEconomy.PlacementCost(lobbyType, added);
             var extendValid = added > 0 &&
                               Grid.CanExtendLobby(newMin, newMax) &&
-                              BuildEconomy.CanAffordCharged(Wallet, extendCost);
+                              BuildEconomy.CanAffordCharged(Wallet, extendCost) &&
+                              OwnsLobbySpan(newMin, newMax);
 
             view.SetGhost(
                 new Vector2Int(newMin, TowerGrid.LobbyFloor),
