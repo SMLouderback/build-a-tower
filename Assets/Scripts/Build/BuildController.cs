@@ -198,17 +198,7 @@ namespace BuildATower
             if (view != null)
                 view.PaintStarterGuides(GuideMinX, GuideMaxX, DirtMinX, DirtMaxX, DirtDepth);
 
-            var markers = GetComponent<LandEdgeMarkers>();
-            if (markers != null)
-            {
-                var root = markers.transform;
-                var left = root.Find("ForSaleSignLeft");
-                var right = root.Find("ForSaleSignRight");
-                if (left != null)
-                    left.position = LandEdgeMarkers.LeftSignPosition();
-                if (right != null)
-                    right.position = LandEdgeMarkers.RightSignPosition();
-            }
+            GetComponent<LandEdgeMarkers>()?.RefreshPositions();
         }
 
         static bool OwnsLobbySpan(int minX, int maxX) => LandParcel.Current.ContainsSpan(minX, maxX);
@@ -275,6 +265,8 @@ namespace BuildATower
         void Update()
         {
             SyncConditionVisuals();
+            if (Input.GetKeyDown(KeyCode.Escape))
+                ClearLandSelection();
             if (worldCamera == null) return;
 
             // Scaffold paints while dragging; mouse-up over the dock/info is otherwise missed
@@ -333,6 +325,7 @@ namespace BuildATower
                 SelectedRoomType = null;
             if (tool != BuildTool.Select)
                 ClearSelection();
+            ClearLandSelection();
             ClearScaffoldDrag();
             view.ClearGhost();
             RefreshHelpText();
@@ -356,6 +349,7 @@ namespace BuildATower
             SelectedRoomType = type;
             CurrentTool = BuildTool.PlaceRoom;
             ClearSelection();
+            ClearLandSelection();
             ClearScaffoldDrag();
             RefreshHelpText();
             StateChanged?.Invoke();
@@ -367,6 +361,7 @@ namespace BuildATower
             SelectedRoomType = lobbyType;
             CurrentTool = BuildTool.PlaceRoom;
             ClearSelection();
+            ClearLandSelection();
             ClearScaffoldDrag();
             RefreshHelpText();
             StateChanged?.Invoke();
@@ -378,6 +373,7 @@ namespace BuildATower
             SelectedRoomType = ResolveSkyLobbyType();
             CurrentTool = BuildTool.PlaceRoom;
             ClearSelection();
+            ClearLandSelection();
             ClearScaffoldDrag();
             RefreshHelpText();
             StateChanged?.Invoke();
@@ -387,6 +383,7 @@ namespace BuildATower
         {
             CurrentTool = BuildTool.Select;
             SelectedRoomType = null;
+            ClearLandSelection();
             ClearScaffoldDrag();
             view.ClearGhost();
             RefreshHelpText();
@@ -398,6 +395,7 @@ namespace BuildATower
             CurrentTool = BuildTool.Scaffold;
             SelectedRoomType = null;
             ClearSelection();
+            ClearLandSelection();
             ClearScaffoldDrag();
             view.ClearGhost();
             RefreshHelpText();
@@ -1618,6 +1616,22 @@ namespace BuildATower
                 _draggingElevatorEdge ||
                 _draggingScaffold)
                 return;
+
+            var world = worldCamera.ScreenToWorldPoint(Input.mousePosition);
+            if (LandEdgeMarkers.TryHit(world, out var hitSide))
+            {
+                if (SelectedLandSide == hitSide)
+                    TryBuySelectedLand();
+                else
+                    SelectLandSide(hitSide);
+                return;
+            }
+
+            if (HasLandSelection)
+            {
+                ClearLandSelection();
+                return;
+            }
 
             if (CurrentTool == BuildTool.Select)
             {

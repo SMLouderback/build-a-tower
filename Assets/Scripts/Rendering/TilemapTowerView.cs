@@ -201,18 +201,7 @@ namespace BuildATower
                 return;
             }
 
-            if (OfficeCutawayArt.IsOffice(room.Type) && TryPaintOfficeArt(room, occupied, skipCell))
-            {
-                FinishOfficeBrokenVisuals(room, occupied, skipCell, artTilesPainted: true);
-                return;
-            }
-
-            if (HotelCutawayArt.IsHotel(room.Type) && TryPaintHotelArt(room, occupied, skipCell))
-            {
-                FinishHotelConditionVisuals(room, occupied, skipCell, artTilesPainted: true);
-                return;
-            }
-
+            // Brown Art/Offices + Art/Hotels pans retired — no mid-tier cutaway fallback.
             var map = UsesStructureMap(room) ? structureTilemap : roomsTilemap;
             foreach (var cell in occupied)
             {
@@ -309,28 +298,7 @@ namespace BuildATower
                 return;
             }
 
-            if (OfficeCutawayArt.IsOffice(room.Type) &&
-                OfficeCutawayArt.TryOfficeTile(room, cell.x, out var officeTile))
-            {
-                var tc = ToTileCell(cell);
-                roomsTilemap.SetTile(tc, officeTile);
-                roomsTilemap.SetColor(
-                    tc,
-                    room.IsBroken ? OfficeCondemnedOverlay.BrokenTileTint : Color.white);
-                SyncOfficeCondemnedOverlay(room);
-                return;
-            }
-
-            if (HotelCutawayArt.IsHotel(room.Type) &&
-                HotelCutawayArt.TryHotelTile(room, cell.x, out var hotelTile))
-            {
-                var tc = ToTileCell(cell);
-                roomsTilemap.SetTile(tc, hotelTile);
-                roomsTilemap.SetColor(tc, HotelRoomOverlays.CutawayTileTint(room));
-                SyncHotelCautionOverlay(room);
-                return;
-            }
-
+            // Brown Art/Offices + Art/Hotels pans retired — no mid-tier cutaway fallback.
             var map = UsesStructureMap(room) ? structureTilemap : roomsTilemap;
             var fallbackTc = ToTileCell(cell);
             map.SetTile(fallbackTc, ResolvePaintTile(room, cell, occupied, color));
@@ -601,6 +569,22 @@ namespace BuildATower
         /// <param name="dirtMinX">Inclusive left of underground dirt.</param>
         /// <param name="dirtMaxX">Inclusive right of underground dirt.</param>
         /// <param name="dirtDepth">How many floors below G to paint dirt (default 10).</param>
+        /// <summary>Former starter dirt band before owned-parcel slice; clears stale tiles outside live edges.</summary>
+        public const int LegacyPaintedDirtMinX = -80;
+        public const int LegacyPaintedDirtMaxX = 100;
+
+        public void ClearStructureDirtOutsideOwnedSpan(int ownedMinX, int ownedMaxX, int depth)
+        {
+            if (structureTilemap == null) return;
+            var d = Mathf.Max(1, depth);
+            for (var x = LegacyPaintedDirtMinX; x <= LegacyPaintedDirtMaxX; x++)
+            {
+                if (x >= ownedMinX && x <= ownedMaxX) continue;
+                for (var y = -1; y >= -d; y--)
+                    structureTilemap.SetTile(new Vector3Int(x, y, 0), null);
+            }
+        }
+
         public void PaintStarterGuides(
             int lobbyMinX,
             int lobbyMaxX,
@@ -608,6 +592,7 @@ namespace BuildATower
             int dirtMaxX,
             int dirtDepth = 10)
         {
+            ClearStructureDirtOutsideOwnedSpan(dirtMinX, dirtMaxX, dirtDepth);
             var lobbyGuide = GetTile(new Color(0.95f, 0.82f, 0.28f, 1f), EdgeMask.None);
 
             for (var x = lobbyMinX; x <= lobbyMaxX; x++)
@@ -994,7 +979,8 @@ namespace BuildATower
                 rightExterior,
                 atriumRole,
                 family,
-                baseSprite);
+                baseSprite,
+                room.ArtVariant);
             if (sprite == null)
                 return false;
 
@@ -1109,10 +1095,15 @@ namespace BuildATower
             if (states == null)
                 states = gameObject.AddComponent<RoomStateVisualController>();
             tint = states.Apply(room, tint, occupied);
+            var subterranean = IsSubterranean(room);
+            var skyBlend = subterranean
+                ? InteriorLighting.SubterraneanSkyBlend
+                : InteriorLighting.MidTowerInteriorSkyBlend;
             return InteriorLighting.Apply(
                 tint,
                 CurrentMinuteOfDay(),
-                IsSubterranean(room));
+                subterranean,
+                skyBlend);
         }
 
         HashSet<int> CollectOccupiedRoomIds()
@@ -1139,6 +1130,13 @@ namespace BuildATower
                 if (room == null) continue;
                 if (!_dollhouseOverlays.TryGetValue(room.InstanceId, out var sr) || sr == null)
                     continue;
+                // Always refresh living/work rooms so fluorescent flicker + occupancy glow animate.
+                if (RoomStateVisuals.IsLivingOrWork(room.Type))
+                {
+                    sr.color = DollhouseTint(room, occupied);
+                    continue;
+                }
+
                 var crime = simulation != null && simulation.Crime != null
                     ? simulation.Crime.GetCrime(room.Origin.y)
                     : 0f;
@@ -1154,9 +1152,9 @@ namespace BuildATower
             bool leftExterior,
             bool rightExterior)
         {
-            // Single-plate dollhouse: no adjacency party-wall underlay (always open sides).
+            // Party walls on shared sides so transparent plate edges never flash sky between rooms.
             var skipCeiling = AtriumStackRules.IsCap(room.Type);
-            var infra = DollhouseInfrastructureArt.GetSprite(room.Size, leftExterior: true, rightExterior: true, skipCeiling);
+            var infra = DollhouseInfrastructureArt.GetSprite(room.Size, leftExterior, rightExterior, skipCeiling);
             if (infra == null)
             {
                 ClearDollhouseInfrastructureOverlay(room.InstanceId);

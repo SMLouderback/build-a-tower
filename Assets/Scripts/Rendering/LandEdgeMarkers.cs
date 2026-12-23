@@ -3,7 +3,7 @@ using UnityEngine;
 namespace BuildATower
 {
     /// <summary>
-    /// Non-interactive For Sale signposts at dirt parcel horizontal edges (visual only).
+    /// For Sale signposts at dirt parcel horizontal edges; clickable to select and buy land.
     /// </summary>
     public sealed class LandEdgeMarkers : MonoBehaviour
     {
@@ -26,6 +26,35 @@ namespace BuildATower
             SpawnSign("ForSaleSignLeft", LeftSignPosition(), flipX: false);
             SpawnSign("ForSaleSignRight", RightSignPosition(), flipX: true);
         }
+
+        public void RefreshPositions()
+        {
+            var left = transform.Find("ForSaleSignLeft");
+            var right = transform.Find("ForSaleSignRight");
+            if (left != null) left.position = LeftSignPosition();
+            if (right != null) right.position = RightSignPosition();
+        }
+
+        public static bool TryHit(Vector3 world, out LandSide side)
+        {
+            side = LandSide.Left;
+            if (Near(world, LeftSignPosition()))
+            {
+                side = LandSide.Left;
+                return true;
+            }
+
+            if (Near(world, RightSignPosition()))
+            {
+                side = LandSide.Right;
+                return true;
+            }
+
+            return false;
+        }
+
+        static bool Near(Vector3 world, Vector3 sign) =>
+            Mathf.Abs(world.x - sign.x) <= 0.75f && world.y >= -0.25f && world.y <= 2.5f;
 
         void SpawnSign(string objectName, Vector3 position, bool flipX)
         {

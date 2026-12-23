@@ -20,5 +20,21 @@ namespace BuildATower.Tests
         {
             Assert.AreEqual(new Vector3(50.5f, 0f, 0f), LandEdgeMarkers.RightSignPosition());
         }
+
+        [Test]
+        public void Positions_follow_parcel_after_left_buy()
+        {
+            LandParcel.Current.ExpandLeft();
+            Assert.AreEqual(new Vector3(-60.5f, 0f, 0f), LandEdgeMarkers.LeftSignPosition());
+            Assert.AreEqual(new Vector3(50.5f, 0f, 0f), LandEdgeMarkers.RightSignPosition());
+            LandParcel.ResetToStarter();
+        }
+
+        [Test]
+        public void TryHit_selects_left_sign_near_starter_edge()
+        {
+            Assert.IsTrue(LandEdgeMarkers.TryHit(new Vector3(-40.5f, 0.4f, 0f), out var side));
+            Assert.AreEqual(LandSide.Left, side);
+        }
     }
 }

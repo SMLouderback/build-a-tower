@@ -3871,10 +3871,18 @@ namespace BuildATower
             var helpHeight = Mathf.Clamp(label.CalcHeight(new GUIContent(help), inner), row, row * 4f);
             GUI.Label(new Rect(cx, cy + 4f, inner, helpHeight), help, label);
 
+            var belowHelpY = cy + helpHeight + 8f;
+            if (build.HasLandSelection)
+            {
+                if (GUI.Button(new Rect(cx, belowHelpY, 80f, row), "Buy"))
+                    build.TryBuySelectedLand();
+                belowHelpY += row + 8f;
+            }
+
             if (!build.HoverCell.HasValue) return;
             var c = build.HoverCell.Value;
             var floorLabel = c.y > 0 ? c.y.ToString() : c.y < 0 ? $"B{-c.y}" : "G";
-            GUI.Label(new Rect(cx, cy + helpHeight + 8f, inner, row), $"Cell: ({c.x}, floor {floorLabel})", label);
+            GUI.Label(new Rect(cx, belowHelpY, inner, row), $"Cell: ({c.x}, floor {floorLabel})", label);
         }
 
         float DrawFamilyIcons(float cx, float cy, GUIStyle iconStyle)
