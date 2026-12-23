@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Tilemaps;
 
@@ -616,6 +616,20 @@ namespace BuildATower
             }
         }
 
+        void ClearLegacyStarterDirtOutsideOwnedSpan(int ownedMinX, int ownedMaxX, int depth)
+        {
+            if (structureTilemap == null) return;
+            const int legacyMinX = -80;
+            const int legacyMaxX = 100;
+            var d = Mathf.Max(1, depth);
+            for (var x = legacyMinX; x <= legacyMaxX; x++)
+            {
+                if (x >= ownedMinX && x <= ownedMaxX) continue;
+                for (var y = -1; y >= -d; y--)
+                    structureTilemap.SetTile(new Vector3Int(x, y, 0), null);
+            }
+        }
+
         public void PaintStarterGuides(
             int lobbyMinX,
             int lobbyMaxX,
@@ -623,13 +637,15 @@ namespace BuildATower
             int dirtMaxX,
             int dirtDepth = 10)
         {
-            ClearStructureDirtOutsideOwnedSpan(dirtMinX, dirtMaxX, dirtDepth);
+            var depth = Mathf.Max(1, dirtDepth);
+            if (!_hasPaintedDirtSpan)
+                ClearLegacyStarterDirtOutsideOwnedSpan(dirtMinX, dirtMaxX, depth);
+            ClearStructureDirtOutsideOwnedSpan(dirtMinX, dirtMaxX, depth);
             var lobbyGuide = GetTile(new Color(0.95f, 0.82f, 0.28f, 1f), EdgeMask.None);
 
             for (var x = lobbyMinX; x <= lobbyMaxX; x++)
                 structureTilemap.SetTile(new Vector3Int(x, TowerGrid.LobbyFloor, 0), lobbyGuide);
 
-            var depth = Mathf.Max(1, dirtDepth);
             for (var x = dirtMinX; x <= dirtMaxX; x++)
             {
                 for (var y = -1; y >= -depth; y--)
