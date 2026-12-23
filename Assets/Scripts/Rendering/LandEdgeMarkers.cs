@@ -21,6 +21,7 @@ namespace BuildATower
 
         public void EnsureSigns()
         {
+            LandBuyHud.Ensure(GetComponent<BuildController>());
             if (transform.Find("ForSaleSignLeft") != null) return;
 
             SpawnSign("ForSaleSignLeft", LeftSignPosition(), flipX: false);
