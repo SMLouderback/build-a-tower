@@ -86,6 +86,9 @@ namespace BuildATower
             BuildSubgroup.Water => "subgroup_water",
             BuildSubgroup.BusinessSupport => "subgroup_business",
             BuildSubgroup.Services => "subgroup_services",
+            BuildSubgroup.Amenities => "subgroup_amenities",
+            BuildSubgroup.Venues => "subgroup_venues",
+            BuildSubgroup.Atrium => "subgroup_atrium",
             _ => null
         };
 
@@ -135,6 +138,8 @@ namespace BuildATower
         Rect _mapsLegendRect;
         readonly List<RoomTypeSO> _roomButtons = new();
         List<BuildCatalogFamily> _catalog = new();
+        List<BuildCatalogFamily> _visibleCatalog = new();
+        int _visibleCatalogStars = int.MinValue;
 
         enum TopInfoPanel
         {
@@ -520,14 +525,14 @@ namespace BuildATower
                 Screen.width,
                 Screen.height,
                 BuildToolIconCount,
-                _catalog.Count,
+                VisibleCatalog.Count,
                 edgeGapPixels);
 
         void FitDockHeightToContent()
         {
             var showStatus = !string.IsNullOrEmpty(_bulkOpsStatus) &&
                              Time.realtimeSinceStartup <= _bulkOpsStatusUntil;
-            var needed = BuildMenuLayoutDefaults.DockContentHeight(BuildToolIconCount, _catalog.Count)
+            var needed = BuildMenuLayoutDefaults.DockContentHeight(BuildToolIconCount, VisibleCatalog.Count)
                          + TowerBulkOpsHudLayout.ExtraDockHeight(showStatus);
             if (_dockRect.height + 0.5f >= needed)
                 return;
@@ -737,6 +742,59 @@ namespace BuildATower
                 expressElevatorRoom,
                 serviceElevatorRoom);
             _catalog = BuildCatalog.Group(_roomButtons);
+            _visibleCatalogStars = int.MinValue;
+        }
+
+        List<BuildCatalogFamily> VisibleCatalog =>
+            _visibleCatalogStars == int.MinValue ? _catalog : _visibleCatalog;
+
+        void RefreshVisibleCatalog(int currentStars)
+        {
+            if (_visibleCatalogStars == currentStars)
+                return;
+
+            _visibleCatalog = BuildMenuReveal.Filter(_catalog, currentStars);
+            _visibleCatalogStars = currentStars;
+            PruneExpandedBuildSelection();
+        }
+
+        void PruneExpandedBuildSelection()
+        {
+            if (!_expandedFamily.HasValue)
+                return;
+
+            BuildCatalogFamily active = null;
+            foreach (var family in VisibleCatalog)
+            {
+                if (family.Family == _expandedFamily)
+                {
+                    active = family;
+                    break;
+                }
+            }
+
+            if (active == null)
+            {
+                _expandedFamily = null;
+                _expandedShopSubgroup = null;
+                return;
+            }
+
+            if (!FamilyUsesSubgroups(active.Family))
+                return;
+
+            if (_expandedShopSubgroup.HasValue)
+            {
+                foreach (var subgroup in active.Subgroups)
+                {
+                    if (subgroup.Subgroup == _expandedShopSubgroup)
+                        return;
+                }
+            }
+
+            _expandedShopSubgroup = active.Subgroups.Count > 0
+                ? active.Subgroups[0].Subgroup
+                : null;
         }
 
         /// <summary>Builds the HUD menu catalog the same way as <see cref="EnsureElevatorAndCatalog"/>.</summary>
@@ -932,6 +990,7 @@ namespace BuildATower
             };
 
             var stars = simulation?.Stars;
+            RefreshVisibleCatalog(stars?.CurrentStars ?? 0);
             var agents = simulation?.Agents;
             var population = agents != null ? agents.Population : 0;
             var averageStress = agents != null ? agents.AverageStress : 0f;
@@ -3382,7 +3441,7 @@ namespace BuildATower
         }
 
         static bool FamilyUsesSubgroups(BuildFamily family) =>
-            family == BuildFamily.Shops || family == BuildFamily.Utility;
+            family == BuildFamily.Shops || family == BuildFamily.Utility || family == BuildFamily.Leisure;
 
         void DrawBuildInfoPanel(
             GUIStyle title,
@@ -3811,11 +3870,11 @@ namespace BuildATower
         {
             return DrawIconRow(
                 cy,
-                _catalog.Count,
+                VisibleCatalog.Count,
                 MenuStripColumns,
                 i =>
                 {
-                    var family = _catalog[i];
+                    var family = VisibleCatalog[i];
                     var selected = _expandedFamily == family.Family;
                     var tip = $"{family.Label}\nClick to {(selected ? "collapse" : "expand")}";
                     var iconRect = IconRect(cx, cy, i, MenuStripColumns);
@@ -3842,7 +3901,7 @@ namespace BuildATower
             if (!_expandedFamily.HasValue)
                 return null;
 
-            foreach (var family in _catalog)
+            foreach (var family in VisibleCatalog)
                 if (family.Family == _expandedFamily)
                     return family;
             return null;
@@ -4624,6 +4683,9 @@ namespace BuildATower
             BuildSubgroup.Water => "Wa",
             BuildSubgroup.BusinessSupport => "Bs",
             BuildSubgroup.Services => "Sv",
+            BuildSubgroup.Amenities => "Am",
+            BuildSubgroup.Venues => "Ve",
+            BuildSubgroup.Atrium => "At",
             _ => "?"
         };
 
