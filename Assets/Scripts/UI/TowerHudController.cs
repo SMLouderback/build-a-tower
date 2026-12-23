@@ -783,18 +783,7 @@ namespace BuildATower
             if (!FamilyUsesSubgroups(active.Family))
                 return;
 
-            if (_expandedShopSubgroup.HasValue)
-            {
-                foreach (var subgroup in active.Subgroups)
-                {
-                    if (subgroup.Subgroup == _expandedShopSubgroup)
-                        return;
-                }
-            }
-
-            _expandedShopSubgroup = active.Subgroups.Count > 0
-                ? active.Subgroups[0].Subgroup
-                : null;
+            _expandedShopSubgroup = ResolveBuildMenuSubgroup(active, _expandedShopSubgroup);
         }
 
         /// <summary>Builds the HUD menu catalog the same way as <see cref="EnsureElevatorAndCatalog"/>.</summary>
@@ -809,6 +798,30 @@ namespace BuildATower
             var buttons = new List<RoomTypeSO>();
             CollectMenuRoomButtons(buttons, scenePlaceableRooms, stairs, elevator, express, service);
             return BuildCatalog.Group(buttons);
+        }
+
+        /// <summary>
+        /// Keeps a folder only when it belongs to the open family. A leftover folder
+        /// from another family (Leisure Amenities, Utility Power) falls back to the
+        /// first remaining subgroup so Shops still shows Food rooms.
+        /// </summary>
+        public static BuildSubgroup? ResolveBuildMenuSubgroup(
+            BuildCatalogFamily family,
+            BuildSubgroup? expanded)
+        {
+            if (family?.Subgroups == null || family.Subgroups.Count == 0)
+                return null;
+
+            if (expanded.HasValue)
+            {
+                foreach (var subgroup in family.Subgroups)
+                {
+                    if (subgroup != null && subgroup.Subgroup == expanded)
+                        return expanded;
+                }
+            }
+
+            return family.Subgroups[0].Subgroup;
         }
 
         static void CollectMenuRoomButtons(
@@ -3332,10 +3345,8 @@ namespace BuildATower
                 return;
             }
 
-            if (FamilyUsesSubgroups(active.Family) &&
-                !_expandedShopSubgroup.HasValue &&
-                active.Subgroups.Count > 0)
-                _expandedShopSubgroup = active.Subgroups[0].Subgroup;
+            if (FamilyUsesSubgroups(active.Family))
+                _expandedShopSubgroup = ResolveBuildMenuSubgroup(active, _expandedShopSubgroup);
 
             var popoutSize = PopoutSize(active);
             var side = BuildMenuPopoutLayout.ChooseSide(_dockRect, popoutSize, Screen.width, BuildPopoutGap);
@@ -3890,8 +3901,7 @@ namespace BuildATower
                             iconStyle))
                     {
                         _expandedFamily = selected ? null : family.Family;
-                        if (_expandedFamily != BuildFamily.Shops)
-                            _expandedShopSubgroup = null;
+                        _expandedShopSubgroup = null;
                     }
                 });
         }

@@ -23,14 +23,24 @@ namespace BuildATower.Tests
             elevator.isElevatorShaft = true;
             elevator.requiredStars = 1;
 
-            var grouped = BuildCatalog.Group(new[] { gym, office, elevator });
-            var atZero = BuildMenuReveal.Filter(grouped, 0);
-            Assert.IsFalse(atZero.Any(f => f.Family == BuildFamily.Leisure));
-            Assert.IsTrue(atZero.Any(f => f.Family == BuildFamily.Transit));
+            try
+            {
+                var grouped = BuildCatalog.Group(new[] { gym, office, elevator });
+                var atZero = BuildMenuReveal.Filter(grouped, 0);
+                Assert.IsFalse(atZero.Any(f => f.Family == BuildFamily.Leisure));
+                Assert.IsTrue(atZero.Any(f => f.Family == BuildFamily.Transit));
+                Assert.IsTrue(atZero.Any(f => f.Family == BuildFamily.Office));
 
-            var atOne = BuildMenuReveal.Filter(grouped, 1);
-            var leisure = atOne.First(f => f.Family == BuildFamily.Leisure);
-            Assert.AreEqual("leisure_gym", leisure.Subgroups.SelectMany(s => s.Rooms).Single().id);
+                var atOne = BuildMenuReveal.Filter(grouped, 1);
+                var leisure = atOne.First(f => f.Family == BuildFamily.Leisure);
+                Assert.AreEqual("leisure_gym", leisure.Subgroups.SelectMany(s => s.Rooms).Single().id);
+            }
+            finally
+            {
+                Object.DestroyImmediate(gym);
+                Object.DestroyImmediate(office);
+                Object.DestroyImmediate(elevator);
+            }
         }
 
         [Test]
@@ -47,20 +57,53 @@ namespace BuildATower.Tests
             retail.buildSubgroup = BuildSubgroup.Retail;
             retail.requiredStars = 3;
 
-            var grouped = BuildCatalog.Group(new[] { food, retail });
-            var shopsBefore = grouped.First(f => f.Family == BuildFamily.Shops);
-            Assert.AreEqual(2, shopsBefore.Subgroups.Count);
+            try
+            {
+                var grouped = BuildCatalog.Group(new[] { food, retail });
+                var shopsBefore = grouped.First(f => f.Family == BuildFamily.Shops);
+                Assert.AreEqual(2, shopsBefore.Subgroups.Count);
 
-            var filtered = BuildMenuReveal.Filter(grouped, 0);
-            var shops = filtered.First(f => f.Family == BuildFamily.Shops);
-            Assert.AreEqual(1, shops.Subgroups.Count);
+                var filtered = BuildMenuReveal.Filter(grouped, 0);
+                var shops = filtered.First(f => f.Family == BuildFamily.Shops);
+                Assert.AreEqual(1, shops.Subgroups.Count);
+                Assert.AreEqual(BuildSubgroup.Food, shops.Subgroups[0].Subgroup);
+                Assert.AreEqual("shop_cafe", shops.Subgroups[0].Rooms.Single().id);
+
+                Assert.AreEqual(2, shopsBefore.Subgroups.Count);
+                Assert.AreEqual(BuildSubgroup.Retail, shopsBefore.Subgroups[1].Subgroup);
+                Assert.AreEqual("shop_boutique", shopsBefore.Subgroups[1].Rooms.Single().id);
+                Assert.AreNotSame(grouped, filtered);
+            }
+            finally
+            {
+                Object.DestroyImmediate(food);
+                Object.DestroyImmediate(retail);
+            }
+        }
+
+        [Test]
+        public void ResolveBuildMenuSubgroup_replaces_leftover_folder_when_opening_shops()
+        {
+            var catalog = TowerHudController.BuildMenuCatalogForTests(System.Array.Empty<RoomTypeSO>());
+            var shops = catalog.First(entry => entry.Family == BuildFamily.Shops);
+            var leisure = catalog.First(entry => entry.Family == BuildFamily.Leisure);
+            var utility = catalog.First(entry => entry.Family == BuildFamily.Utility);
+
+            Assert.AreEqual(BuildSubgroup.Amenities, leisure.Subgroups[0].Subgroup);
             Assert.AreEqual(BuildSubgroup.Food, shops.Subgroups[0].Subgroup);
-            Assert.AreEqual("shop_cafe", shops.Subgroups[0].Rooms.Single().id);
 
-            Assert.AreEqual(2, shopsBefore.Subgroups.Count);
-            Assert.AreEqual(BuildSubgroup.Retail, shopsBefore.Subgroups[1].Subgroup);
-            Assert.AreEqual("shop_boutique", shopsBefore.Subgroups[1].Rooms.Single().id);
-            Assert.AreNotSame(grouped, filtered);
+            Assert.AreEqual(
+                BuildSubgroup.Food,
+                TowerHudController.ResolveBuildMenuSubgroup(shops, BuildSubgroup.Amenities));
+            Assert.AreEqual(
+                BuildSubgroup.Food,
+                TowerHudController.ResolveBuildMenuSubgroup(shops, utility.Subgroups[0].Subgroup));
+            Assert.AreEqual(
+                BuildSubgroup.Retail,
+                TowerHudController.ResolveBuildMenuSubgroup(shops, BuildSubgroup.Retail));
+            Assert.AreEqual(
+                BuildSubgroup.Food,
+                TowerHudController.ResolveBuildMenuSubgroup(shops, null));
         }
     }
 }
