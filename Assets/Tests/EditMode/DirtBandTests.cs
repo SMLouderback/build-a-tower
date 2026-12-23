@@ -6,6 +6,9 @@ namespace BuildATower.Tests
 {
     public class DirtBandTests
     {
+        [SetUp]
+        public void SetUp() => LandParcel.ResetToStarter();
+
         [Test]
         public void IsCrownRow_OnlyNegativeOne()
         {

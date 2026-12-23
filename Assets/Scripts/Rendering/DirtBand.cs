@@ -7,8 +7,8 @@ namespace BuildATower
     /// </summary>
     public static class DirtBand
     {
-        public const int MinX = -80;
-        public const int MaxX = 100;
+        public static int MinX => LandParcel.Current.MinX;
+        public static int MaxX => LandParcel.Current.MaxX;
         public const int Depth = 10;
         // Richer earth brown so dirt reads against sky / rooms.
         public static readonly Color Color = new(0.55f, 0.36f, 0.18f, 1f);

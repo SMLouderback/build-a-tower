@@ -6,16 +6,19 @@ namespace BuildATower.Tests
 {
     public class LandEdgeMarkersTests
     {
+        [SetUp]
+        public void SetUp() => LandParcel.ResetToStarter();
+
         [Test]
         public void LeftSignPosition_AtMinXMinusHalf()
         {
-            Assert.AreEqual(new Vector3(-80.5f, 0f, 0f), LandEdgeMarkers.LeftSignPosition());
+            Assert.AreEqual(new Vector3(-40.5f, 0f, 0f), LandEdgeMarkers.LeftSignPosition());
         }
 
         [Test]
         public void RightSignPosition_AtMaxXPlusHalf()
         {
-            Assert.AreEqual(new Vector3(100.5f, 0f, 0f), LandEdgeMarkers.RightSignPosition());
+            Assert.AreEqual(new Vector3(50.5f, 0f, 0f), LandEdgeMarkers.RightSignPosition());
         }
     }
 }

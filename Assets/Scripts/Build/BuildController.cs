@@ -25,6 +25,8 @@ namespace BuildATower
         public IEnumerable<RoomTypeSO> CatalogRoomTypes =>
             hud == null ? Array.Empty<RoomTypeSO>() : hud.EnumerateKnownRoomTypes();
         public ElevatorCorrectionWindow ActiveCorrectionWindow { get; private set; }
+        /// <summary>True while the player is dragging to place-extend or edge-resize an elevator shaft.</summary>
+        public bool IsElevatorResizeInProgress => _draggingElevator || _draggingElevatorEdge;
         public event Action StateChanged;
         public event Action GridChanged;
 
@@ -36,8 +38,8 @@ namespace BuildATower
         const int GuideMinX = -5;
         const int GuideMaxX = 40;
         /// <summary>Full-width underground dirt band (wider than lobby guides).</summary>
-        const int DirtMinX = DirtBand.MinX;
-        const int DirtMaxX = DirtBand.MaxX;
+        static int DirtMinX => DirtBand.MinX;
+        static int DirtMaxX => DirtBand.MaxX;
         const int DirtDepth = DirtBand.Depth;
 
         bool _draggingLobby;
@@ -133,6 +135,7 @@ namespace BuildATower
 
         void ApplyCleanNewGameTower(bool reuseExistingGrid)
         {
+            LandParcel.ResetToStarter();
             GameSession.EnsureDefault();
             if (!reuseExistingGrid || Grid == null)
                 Grid = new TowerGrid();
