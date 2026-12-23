@@ -122,5 +122,13 @@ namespace BuildATower.Tests
             Assert.AreEqual("Buy the adjacent land first.", _build.HelpText);
             Assert.AreEqual(40, _build.Grid.MaxX);
         }
+
+        [Test]
+        public void Lobby_cannot_place_past_owned_land()
+        {
+            Assert.IsFalse(_build.TryPlaceLobby(-41, 0));
+            Assert.AreEqual("Buy the adjacent land first.", _build.HelpText);
+            Assert.IsFalse(_build.Grid.HasLobby);
+        }
     }
 }
