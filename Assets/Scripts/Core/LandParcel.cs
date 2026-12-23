@@ -20,6 +20,17 @@ namespace BuildATower
 
         public static void ResetToStarter() => Current = new LandParcel();
 
+        public static void RestoreFromSave(bool present, int minX, int maxX, int purchaseCount)
+        {
+            if (!present)
+            {
+                ResetToStarter();
+                return;
+            }
+
+            Current.Restore(minX, maxX, purchaseCount);
+        }
+
         public bool ContainsX(int x) => x >= MinX && x <= MaxX;
 
         public bool ContainsSpan(int minX, int maxX) =>

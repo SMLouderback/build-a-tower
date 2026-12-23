@@ -25,6 +25,8 @@ namespace BuildATower
         public IEnumerable<RoomTypeSO> CatalogRoomTypes =>
             hud == null ? Array.Empty<RoomTypeSO>() : hud.EnumerateKnownRoomTypes();
         public ElevatorCorrectionWindow ActiveCorrectionWindow { get; private set; }
+        /// <summary>True while the player is dragging to place-extend or edge-resize an elevator shaft.</summary>
+        public bool IsElevatorResizeInProgress => _draggingElevator || _draggingElevatorEdge;
         public LandSide? SelectedLandSide { get; private set; }
         public bool HasLandSelection => SelectedLandSide.HasValue;
         public int NextLandPrice => LandPurchaseEconomy.ChargedPrice(LandParcel.Current.PurchaseCount);
@@ -125,7 +127,15 @@ namespace BuildATower
                 FallBackToCleanTower(
                     SessionLoadError.WalletRestoreFailed,
                     "The saved wallet could not be restored.");
+                return;
             }
+
+            LandParcel.RestoreFromSave(
+                pending.landPresent,
+                pending.landMinX,
+                pending.landMaxX,
+                pending.landPurchaseCount);
+            RefreshOwnedLandVisuals();
         }
 
         void FallBackToCleanTower(SessionLoadError error, string errorMessage)

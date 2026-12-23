@@ -9,9 +9,14 @@ namespace BuildATower.Tests
 {
     public sealed class TowerSnapshotMapperTests
     {
+        [SetUp]
+        public void SetUp() => LandParcel.ResetToStarter();
+
         [TearDown]
         public void TearDown()
         {
+            LandParcel.ResetToStarter();
+
             foreach (var build in UnityEngine.Object.FindObjectsByType<BuildController>(
                          FindObjectsInactive.Include,
                          FindObjectsSortMode.None))
@@ -309,6 +314,21 @@ namespace BuildATower.Tests
                 research.GetNodeProgress(ResearchBranch.Elevator, 2),
                 restored.GetNodeProgress(ResearchBranch.Elevator, 2),
                 0.001f);
+        }
+
+        [Test]
+        public void Capture_includes_owned_land_parcel()
+        {
+            LandParcel.Current.ExpandLeft();
+            LandParcel.Current.ExpandRight();
+            var build = CreateBuild(out var simulation);
+
+            var snapshot = TowerSnapshotMapper.Capture("save", "Tower", build, simulation, DateTime.UtcNow);
+
+            Assert.IsTrue(snapshot.landPresent);
+            Assert.AreEqual(-60, snapshot.landMinX);
+            Assert.AreEqual(70, snapshot.landMaxX);
+            Assert.AreEqual(2, snapshot.landPurchaseCount);
         }
 
         [Test]

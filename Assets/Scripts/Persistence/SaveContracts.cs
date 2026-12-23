@@ -58,6 +58,10 @@ namespace BuildATower
         public CleanlinessSnapshotV1 cleanliness;
         /// <summary>Optional: null or absent (older saves) restores a fresh rewards state.</summary>
         public RewardsSnapshotV1 rewards;
+        public bool landPresent;
+        public int landMinX;
+        public int landMaxX;
+        public int landPurchaseCount;
         public RoomSnapshotV1[] rooms;
     }
 

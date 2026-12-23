@@ -71,6 +71,10 @@ namespace BuildATower
                     percent = simulation.Cleanliness
                 },
                 rewards = simulation.Rewards?.CaptureSnapshot(),
+                landPresent = true,
+                landMinX = LandParcel.Current.MinX,
+                landMaxX = LandParcel.Current.MaxX,
+                landPurchaseCount = LandParcel.Current.PurchaseCount,
                 rooms = build.Grid.CaptureRooms(Time.realtimeSinceStartup).ToArray()
             };
         }
