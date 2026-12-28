@@ -4,7 +4,7 @@ using UnityEngine.Tilemaps;
 
 namespace BuildATower
 {
-    public sealed class TilemapTowerView : MonoBehaviour
+    public sealed partial class TilemapTowerView : MonoBehaviour
     {
         const int TilePixels = 16;
         const int BorderThickness = 2;
@@ -141,7 +141,8 @@ namespace BuildATower
                 simulation?.Agents,
                 simulation?.Stars?.CurrentStars ?? 0,
                 simulation?.Climate?.ComfortTierOffset ?? 0,
-                pressure);
+                pressure,
+                CurrentViewport());
             var ortho = Camera.main != null ? Camera.main.orthographicSize : 12f;
             _issueBadges.Pulse(Time.time, ortho);
             PulseRoomReadability();
@@ -154,6 +155,16 @@ namespace BuildATower
         public void PaintRoom(RoomInstance room, System.Func<Vector2Int, bool> skipCell = null)
         {
             if (room?.Type == null) return;
+            if (!RoomInView(room))
+            {
+                if (IsRoomPainted(room))
+                {
+                    ReleaseRoomVisuals(room);
+                    _viewportInitialized = false;
+                }
+                return;
+            }
+            TrackPaintedRoom(room);
 
             var repaintNeighbors = !_suppressDollhouseNeighborRepaint;
             try
@@ -241,6 +252,16 @@ namespace BuildATower
         public void PaintCell(Vector2Int cell, RoomInstance room)
         {
             if (room?.Type == null) return;
+            if (!RoomInView(room))
+            {
+                if (IsRoomPainted(room))
+                {
+                    ReleaseRoomVisuals(room);
+                    _viewportInitialized = false;
+                }
+                return;
+            }
+            TrackPaintedRoom(room);
             var occupied = CollectOccupied(room);
             var color = RoomPaintColor(room);
 
@@ -357,6 +378,8 @@ namespace BuildATower
 
         public void ClearRoom(RoomInstance room)
         {
+            if (IsRoomPainted(room))
+                _paintedRooms.Remove(room.InstanceId);
             var repaintNeighbors = room != null && !_suppressDollhouseNeighborRepaint;
             try
             {
@@ -923,10 +946,7 @@ namespace BuildATower
             var root = StairsOverlayRoot();
             if (!_stairsOverlays.TryGetValue(room.InstanceId, out var sr) || sr == null)
             {
-                var go = new GameObject($"StairsOverlay_{room.InstanceId}");
-                go.transform.SetParent(root, false);
-                sr = go.AddComponent<SpriteRenderer>();
-                sr.sortingOrder = StairsOverlaySort;
+                sr = RentOverlay(StairsOverlayRoot(), $"StairsOverlay_{room.InstanceId}", StairsOverlaySort);
                 _stairsOverlays[room.InstanceId] = sr;
             }
 
@@ -951,6 +971,8 @@ namespace BuildATower
             {
                 if (room?.Type == null || !room.Type.isStairs) continue;
                 if (!StructureCutawayArt.TryStairsSprite(out var sprite)) continue;
+                if (!RoomInView(room)) continue;
+                TrackPaintedRoom(room);
                 SetStairsOverlay(room, sprite, Color.white);
             }
         }
@@ -962,6 +984,8 @@ namespace BuildATower
             {
                 if (room?.Type == null || !room.Type.isParkingRamp) continue;
                 if (!StructureCutawayArt.TryRampSprite(out var sprite)) continue;
+                if (!RoomInView(room)) continue;
+                TrackPaintedRoom(room);
                 SetRampOverlay(room, sprite, Color.white);
             }
         }
@@ -971,9 +995,7 @@ namespace BuildATower
             var root = RampOverlayRoot();
             if (!_rampOverlays.TryGetValue(room.InstanceId, out var sr) || sr == null)
             {
-                var go = new GameObject($"RampOverlay_{room.InstanceId}");
-                go.transform.SetParent(root, false);
-                sr = go.AddComponent<SpriteRenderer>();
+                sr = RentOverlay(RampOverlayRoot(), $"RampOverlay_{room.InstanceId}", StairsOverlaySort + room.Origin.y);
                 _rampOverlays[room.InstanceId] = sr;
             }
 
@@ -992,7 +1014,7 @@ namespace BuildATower
         {
             if (!_stairsOverlays.TryGetValue(instanceId, out var sr)) return;
             if (sr != null)
-                Destroy(sr.gameObject);
+                _overlayPool.Release(sr);
             _stairsOverlays.Remove(instanceId);
         }
 
@@ -1000,7 +1022,7 @@ namespace BuildATower
         {
             if (!_rampOverlays.TryGetValue(instanceId, out var sr)) return;
             if (sr != null)
-                Destroy(sr.gameObject);
+                _overlayPool.Release(sr);
             _rampOverlays.Remove(instanceId);
         }
 
@@ -1080,7 +1102,7 @@ namespace BuildATower
             {
                 foreach (var neighbor in neighbors)
                 {
-                    if (neighbor?.Type == null)
+                    if (neighbor?.Type == null || !RoomInView(neighbor))
                         continue;
                     var occupied = CollectOccupied(neighbor);
                     TryPaintDollhouseArt(
@@ -1108,10 +1130,7 @@ namespace BuildATower
             var root = DollhouseOverlayRoot();
             if (!_dollhouseOverlays.TryGetValue(room.InstanceId, out var sr) || sr == null)
             {
-                var go = new GameObject($"DollhouseOverlay_{room.InstanceId}");
-                go.transform.SetParent(root, false);
-                sr = go.AddComponent<SpriteRenderer>();
-                sr.sortingOrder = RoomDollhouseArt.SortingOrder;
+                sr = RentOverlay(DollhouseOverlayRoot(), $"DollhouseOverlay_{room.InstanceId}", RoomDollhouseArt.SortingOrder);
                 _dollhouseOverlays[room.InstanceId] = sr;
             }
 
@@ -1149,38 +1168,40 @@ namespace BuildATower
                     ? simulation.Crime.GetCrime(room.Origin.y)
                     : 0f,
                 Time.time);
-            var states = GetComponent<RoomStateVisualController>();
-            if (states == null)
-                states = gameObject.AddComponent<RoomStateVisualController>();
-            tint = states.Apply(room, tint, occupied);
+            if (_roomStateVisuals == null)
+                _roomStateVisuals = GetComponent<RoomStateVisualController>();
+            if (_roomStateVisuals == null)
+                _roomStateVisuals = gameObject.AddComponent<RoomStateVisualController>();
+            tint = _roomStateVisuals.Apply(room, tint, occupied);
             return InteriorLighting.Apply(
                 tint,
                 CurrentMinuteOfDay(),
                 IsSubterranean(room));
         }
 
+        readonly HashSet<int> _occupiedRoomIds = new();
+
         HashSet<int> CollectOccupiedRoomIds()
         {
             var agents = simulation?.Agents?.Agents;
             if (agents == null) return null;
-            var ids = new HashSet<int>();
+            _occupiedRoomIds.Clear();
             for (var i = 0; i < agents.Count; i++)
             {
                 var home = agents[i]?.HomeRoom;
-                if (home != null)
-                    ids.Add(home.InstanceId);
+                if (home != null) _occupiedRoomIds.Add(home.InstanceId);
             }
-
-            return ids;
+            return _occupiedRoomIds;
         }
 
         void PulseRoomReadability()
         {
             if (build?.Grid == null) return;
             var occupied = CollectOccupiedRoomIds();
+            var viewport = CurrentViewport();
             foreach (var room in build.Grid.Rooms)
             {
-                if (room == null) continue;
+                if (room == null || !viewport.Intersects(room)) continue;
                 if (!_dollhouseOverlays.TryGetValue(room.InstanceId, out var sr) || sr == null)
                     continue;
                 var crime = simulation != null && simulation.Crime != null
@@ -1210,10 +1231,7 @@ namespace BuildATower
             var root = DollhouseOverlayRoot();
             if (!_dollhouseInfraOverlays.TryGetValue(room.InstanceId, out var sr) || sr == null)
             {
-                var go = new GameObject($"DollhouseInfra_{room.InstanceId}");
-                go.transform.SetParent(root, false);
-                sr = go.AddComponent<SpriteRenderer>();
-                sr.sortingOrder = DollhouseInfrastructureArt.SortingOrder;
+                sr = RentOverlay(DollhouseOverlayRoot(), $"DollhouseInfra_{room.InstanceId}", DollhouseInfrastructureArt.SortingOrder);
                 _dollhouseInfraOverlays[room.InstanceId] = sr;
             }
 
@@ -1231,7 +1249,7 @@ namespace BuildATower
         {
             if (!_dollhouseInfraOverlays.TryGetValue(instanceId, out var sr)) return;
             if (sr != null)
-                Destroy(sr.gameObject);
+                _overlayPool.Release(sr);
             _dollhouseInfraOverlays.Remove(instanceId);
         }
 
@@ -1272,7 +1290,7 @@ namespace BuildATower
             ClearTrophyRoomChips(instanceId);
             if (!_dollhouseOverlays.TryGetValue(instanceId, out var sr)) return;
             if (sr != null)
-                Destroy(sr.gameObject);
+                _overlayPool.Release(sr);
             _dollhouseOverlays.Remove(instanceId);
         }
 
@@ -1373,10 +1391,7 @@ namespace BuildATower
             var root = CondemnedOverlayRoot();
             if (!_condemnedOverlays.TryGetValue(room.InstanceId, out var sr) || sr == null)
             {
-                var go = new GameObject($"CondemnedOverlay_{room.InstanceId}");
-                go.transform.SetParent(root, false);
-                sr = go.AddComponent<SpriteRenderer>();
-                sr.sortingOrder = OfficeCondemnedOverlay.SortingOrder;
+                sr = RentOverlay(CondemnedOverlayRoot(), $"CondemnedOverlay_{room.InstanceId}", OfficeCondemnedOverlay.SortingOrder);
                 _condemnedOverlays[room.InstanceId] = sr;
             }
 
@@ -1395,7 +1410,7 @@ namespace BuildATower
         {
             if (!_condemnedOverlays.TryGetValue(instanceId, out var sr)) return;
             if (sr != null)
-                Destroy(sr.gameObject);
+                _overlayPool.Release(sr);
             _condemnedOverlays.Remove(instanceId);
         }
 

@@ -18,6 +18,9 @@ namespace BuildATower
         readonly Dictionary<int, int> _occupants = new();
         readonly List<int> _stale = new();
         readonly Transform _root;
+        readonly SpriteRendererPool _pool = new();
+        readonly HashSet<int> _seen = new();
+        public int ActiveRowCount => _rows.Count;
 
         public RoomIssueBadgeLayer(Transform parent)
         {
@@ -31,17 +34,26 @@ namespace BuildATower
             AgentSystem agents,
             int stars,
             int climateOffset,
-            float waterPressure)
+            float waterPressure) =>
+            Sync(rooms, agents, stars, climateOffset, waterPressure, default);
+
+        public void Sync(
+            IReadOnlyList<RoomInstance> rooms,
+            AgentSystem agents,
+            int stars,
+            int climateOffset,
+            float waterPressure,
+            ViewportCull viewport)
         {
             CountOccupants(agents);
-            var seen = new HashSet<int>();
+            _seen.Clear();
             if (rooms != null)
             {
                 for (var i = 0; i < rooms.Count; i++)
                 {
                     var room = rooms[i];
-                    if (room?.Type == null) continue;
-                    seen.Add(room.InstanceId);
+                    if (room?.Type == null || !viewport.Intersects(room)) continue;
+                    _seen.Add(room.InstanceId);
                     _occupants.TryGetValue(room.InstanceId, out var occupants);
                     var issues = RoomIssueRules.Evaluate(room, occupants, stars, climateOffset, waterPressure);
                     Apply(room, issues);
@@ -51,7 +63,7 @@ namespace BuildATower
             _stale.Clear();
             foreach (var id in _rows.Keys)
             {
-                if (!seen.Contains(id))
+                if (!_seen.Contains(id))
                     _stale.Add(id);
             }
 
@@ -101,11 +113,8 @@ namespace BuildATower
                 {
                     var sprite = RoomIssueArt.GetSprite(kinds[i]);
                     if (sprite == null) continue;
-                    var go = new GameObject($"Issue_{room.InstanceId}_{kinds[i]}");
-                    go.transform.SetParent(_root, false);
-                    var sr = go.AddComponent<SpriteRenderer>();
+                    var sr = _pool.Get(_root, $"Issue_{room.InstanceId}_{kinds[i]}", CutawayPresentation.IconSort);
                     sr.sprite = sprite;
-                    sr.sortingOrder = CutawayPresentation.IconSort;
                     row.Icons.Add(sr);
                 }
 
@@ -173,7 +182,7 @@ namespace BuildATower
             for (var i = 0; i < row.Icons.Count; i++)
             {
                 if (row.Icons[i] != null)
-                    Object.Destroy(row.Icons[i].gameObject);
+                    _pool.Release(row.Icons[i]);
             }
 
             _rows.Remove(instanceId);

@@ -266,6 +266,7 @@ namespace BuildATower
     {
         readonly Transform _root;
         readonly Dictionary<int, SpriteRenderer[]> _chips = new();
+        readonly SpriteRendererPool _pool = new();
 
         public TrophyRoomChipLayer(Transform parent)
         {
@@ -288,10 +289,7 @@ namespace BuildATower
                 renderers = new SpriteRenderer[slots.Count];
                 for (var i = 0; i < slots.Count; i++)
                 {
-                    var go = new GameObject($"TrophyChip_{room.InstanceId}_{i}");
-                    go.transform.SetParent(_root, false);
-                    var sr = go.AddComponent<SpriteRenderer>();
-                    sr.sortingOrder = TrophyRoomDisplay.ChipSortingOrder;
+                    var sr = _pool.Get(_root, $"TrophyChip_{room.InstanceId}_{i}", TrophyRoomDisplay.ChipSortingOrder);
                     renderers[i] = sr;
                 }
 
@@ -336,7 +334,7 @@ namespace BuildATower
             for (var i = 0; i < renderers.Length; i++)
             {
                 if (renderers[i] != null)
-                    UnityEngine.Object.Destroy(renderers[i].gameObject);
+                    _pool.Release(renderers[i]);
             }
 
             _chips.Remove(instanceId);
