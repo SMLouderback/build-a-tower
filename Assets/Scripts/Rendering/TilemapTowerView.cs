@@ -1191,6 +1191,11 @@ namespace BuildATower
                         PaintRoom(neighbor, skipCell ?? IsOpaqueTransitOwnedCell);
                         continue;
                     }
+                    if (HasPendingVisualChange(neighbor))
+                    {
+                        PaintRoom(neighbor, skipCell ?? IsOpaqueTransitOwnedCell);
+                        continue;
+                    }
                     var occupied = CollectOccupied(neighbor);
                     TryPaintDollhouseArt(
                         neighbor,
@@ -1225,6 +1230,7 @@ namespace BuildATower
             sr.enabled = true;
             sr.sprite = sprite;
             sr.color = tint;
+            TrackCrimeTint(room);
             sr.transform.position = new Vector3(room.Origin.x, room.Origin.y, CutawayPresentation.FurnitureZ);
             var b = sprite.bounds.size;
             // Normalized cell canvases should already be cells×PPU → identity scale.
@@ -1296,9 +1302,12 @@ namespace BuildATower
                     ? simulation.Crime.GetCrime(room.Origin.y)
                     : 0f;
                 var occupiedRoom = occupied == null || occupied.Contains(room.InstanceId);
-                if (crime < CutawayPresentation.StressCrimeStart && occupiedRoom && !room.Dirty && !room.IsBroken)
+                var crimeSubsided = crime < CutawayPresentation.StressCrimeStart &&
+                    _crimeTintedRooms.Contains(room.InstanceId);
+                if (!crimeSubsided && crime < CutawayPresentation.StressCrimeStart && occupiedRoom && !room.Dirty && !room.IsBroken)
                     continue;
                 sr.color = DollhouseTint(room, occupied);
+                TrackCrimeTint(room);
             }
         }
 
@@ -1374,6 +1383,7 @@ namespace BuildATower
 
         void ClearDollhouseOverlay(int instanceId)
         {
+            _crimeTintedRooms.Remove(instanceId);
             ClearDollhouseInfrastructureOverlay(instanceId);
             ClearTrophyRoomChips(instanceId);
             if (!_dollhouseOverlays.TryGetValue(instanceId, out var sr)) return;

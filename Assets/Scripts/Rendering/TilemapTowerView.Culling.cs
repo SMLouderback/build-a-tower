@@ -244,7 +244,7 @@ namespace BuildATower
         {
             public RoomInstance Room;
             public Color TileLight;
-            public bool Occupied, Powered, Broken, Dirty, Sick;
+            public bool Occupied, Powered, Broken, Dirty, Sick, CrimeStressed;
             public int ArtVariant, Stars, GridRevision, Trophies;
 
             public bool Equals(RoomVisualSnapshot o) =>
@@ -252,6 +252,7 @@ namespace BuildATower
                 TileLight.Equals(o.TileLight) &&
                 Occupied == o.Occupied && Powered == o.Powered &&
                 Broken == o.Broken && Dirty == o.Dirty && Sick == o.Sick &&
+                CrimeStressed == o.CrimeStressed &&
                 ArtVariant == o.ArtVariant && Stars == o.Stars &&
                 GridRevision == o.GridRevision && Trophies == o.Trophies;
         }
@@ -283,11 +284,34 @@ namespace BuildATower
                 Broken = room.IsBroken,
                 Dirty = room.Dirty,
                 Sick = room.Sick,
+                CrimeStressed = simulation != null && simulation.Crime != null &&
+                    simulation.Crime.GetCrime(room.Origin.y) >= CutawayPresentation.StressCrimeStart,
                 ArtVariant = room.ArtVariant,
                 Stars = simulation != null && simulation.Stars != null ? simulation.Stars.CurrentStars : 0,
                 GridRevision = grid != null ? grid.Revision : 0,
                 Trophies = trophies
             };
+        }
+
+        readonly HashSet<int> _crimeTintedRooms = new();
+
+        void TrackCrimeTint(RoomInstance room)
+        {
+            if (simulation != null && simulation.Crime != null &&
+                simulation.Crime.GetCrime(room.Origin.y) >= CutawayPresentation.StressCrimeStart)
+                _crimeTintedRooms.Add(room.InstanceId);
+            else
+                _crimeTintedRooms.Remove(room.InstanceId);
+        }
+
+        bool HasPendingVisualChange(RoomInstance room)
+        {
+            if (!_snapshots.TryGetValue(room.InstanceId, out var previous))
+                return true;
+            var current = _recordingRefresh
+                ? Snapshot(room, _refreshOccupied, _refreshMinute)
+                : Snapshot(room, CollectOccupiedRoomIds(), CurrentMinuteOfDay());
+            return !previous.Equals(current);
         }
 
         public void ResetVisualSnapshots() => _snapshots.Clear();

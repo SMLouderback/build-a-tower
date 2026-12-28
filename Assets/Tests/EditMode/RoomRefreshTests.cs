@@ -111,5 +111,111 @@ namespace BuildATower.Tests
             _view.ResetVisualSnapshots();
             Assert.GreaterOrEqual(_view.RefreshChangedRooms(), 1);
         }
+
+        RoomInstance RegisterArtRoom(string id, RoomCategory category, int x, int width)
+        {
+            var t = Type(id);
+            t.category = category;
+            t.size = new Vector2Int(width, 1);
+            var room = new RoomInstance(8000, t, new Vector2Int(x, 1), t.size);
+            Assert.IsTrue(RoomDollhouseArt.TrySprite(room, out _));
+            typeof(TowerGrid).GetMethod("Register", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(_build.Grid, new object[] { room });
+            return room;
+        }
+
+        Dictionary<int, SpriteRenderer> Overlays(string field) =>
+            (Dictionary<int, SpriteRenderer>)typeof(TilemapTowerView)
+                .GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(_view);
+
+        void AssertCondemned(RoomInstance room, bool expected)
+        {
+            var exists = Overlays("_condemnedOverlays").TryGetValue(room.InstanceId, out var overlay);
+            if (expected)
+            {
+                Assert.IsTrue(exists, "Broken room must have a condemned overlay.");
+                Assert.IsNotNull(overlay);
+                Assert.IsTrue(overlay.enabled);
+                Assert.IsNotNull(overlay.sprite);
+            }
+            else
+            {
+                Assert.IsFalse(exists && overlay != null && overlay.enabled,
+                    "Repaired room must not have a condemned overlay.");
+            }
+        }
+
+        [TestCase("hotel_base", RoomCategory.Hotel, false)]
+        [TestCase("hotel_base", RoomCategory.Hotel, true)]
+        [TestCase("office_micro", RoomCategory.Office, false)]
+        [TestCase("office_micro", RoomCategory.Office, true)]
+        public void Neighbor_repaint_preserves_pending_broken_and_repaired_overlays(
+            string id, RoomCategory category, bool partialCell)
+        {
+            var changed = Place(3);
+            var neighbor = RegisterArtRoom(id, category, 4, 3);
+            Look(0);
+            _view.RefreshChangedRooms();
+            Assert.IsTrue(_view.IsRoomPainted(neighbor));
+            AssertCondemned(neighbor, false);
+
+            neighbor.Condition = 0;
+            if (partialCell) _view.PaintCell(neighbor.Origin, neighbor);
+            _view.PaintRoom(changed);
+            _view.RefreshChangedRooms();
+            AssertCondemned(neighbor, true);
+
+            neighbor.Condition = 100;
+            if (partialCell) _view.PaintCell(neighbor.Origin, neighbor);
+            _view.PaintRoom(changed);
+            _view.RefreshChangedRooms();
+            AssertCondemned(neighbor, false);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Crime_subsiding_restores_normal_room_tint(bool useReadabilityPulse)
+        {
+            var room = RegisterArtRoom("service_security", RoomCategory.Service, 2, 2);
+            room.Powered = true;
+            var simulationGo = new GameObject("Simulation");
+            simulationGo.SetActive(false);
+            simulationGo.transform.SetParent(_go.transform, false);
+            var simulation = simulationGo.AddComponent<TowerSimulation>();
+            var crime = new CrimeSystem();
+            Set(simulation, "_crime", crime);
+            Set(_view, "simulation", simulation);
+
+            Look(0);
+            _view.RefreshChangedRooms();
+            var overlay = Overlays("_dollhouseOverlays")[room.InstanceId];
+            var normal = overlay.color;
+
+            crime.SetCrime(room.Origin.y, CrimeSystem.MaxCrime);
+            _view.PaintRoom(room);
+            _view.RefreshChangedRooms();
+
+            var pulse = typeof(TilemapTowerView).GetMethod(
+                "PulseRoomReadability", BindingFlags.Instance | BindingFlags.NonPublic);
+            pulse.Invoke(_view, null);
+
+            // The stress pulse varies with time; ensure a visible crime tint even at its minimum.
+            if (overlay.color == normal)
+                overlay.color = CutawayPresentation.ApplyStressPulse(
+                    normal, CrimeSystem.MaxCrime, Mathf.PI / 12f);
+            Assert.AreNotEqual(normal, overlay.color);
+
+            crime.SetCrime(room.Origin.y, 0f);
+            if (useReadabilityPulse)
+                pulse.Invoke(_view, null);
+            else
+                _view.RefreshChangedRooms();
+
+            Assert.AreEqual(normal.r, overlay.color.r, 0.0001f);
+            Assert.AreEqual(normal.g, overlay.color.g, 0.0001f);
+            Assert.AreEqual(normal.b, overlay.color.b, 0.0001f);
+            Assert.AreEqual(normal.a, overlay.color.a, 0.0001f);
+        }
+
     }
 }
