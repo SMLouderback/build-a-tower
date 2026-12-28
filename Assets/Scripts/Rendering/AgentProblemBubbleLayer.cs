@@ -8,7 +8,7 @@ namespace BuildATower
     /// </summary>
     public sealed class AgentProblemBubbleLayer
     {
-        const float IconSize = 0.38f;
+        const float IconSize = 0.48f;
         const float IconGap = 0.03f;
         const float HeadOffsetY = 0.55f;
 
@@ -172,7 +172,7 @@ namespace BuildATower
 
         static Sprite GetSprite(ref Sprite cached, string id)
         {
-            if (cached == null)
+            if (cached == null || cached.texture == null)
                 cached = Load(id);
             return cached;
         }

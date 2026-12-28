@@ -33,7 +33,12 @@ namespace BuildATower
                 return false;
 
             if (_cache.TryGetValue(id, out tex))
-                return tex != null;
+            {
+                if (tex != null)
+                    return true;
+                _cache.Remove(id);
+                _ownedIds.Remove(id);
+            }
 
             tex = LoadTexture(id);
             _cache[id] = tex;
