@@ -77,6 +77,9 @@ namespace BuildATower
         /// </summary>
         public float PathStuckMinutes { get; set; }
 
+        public bool StallElevatorSign { get; set; }
+        public bool StallStairsSign { get; set; }
+
         public int CommercialTripDay { get; set; } = -1;
         public RoomInstance VisitTarget { get; set; }
         public float VisitDwellRemaining { get; set; }

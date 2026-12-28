@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using BuildATower;
 using NUnit.Framework;
 using UnityEngine;
@@ -163,6 +164,118 @@ namespace BuildATower.Tests
                 out var legs));
             Assert.AreEqual(1, legs.Count);
             Assert.AreEqual(TransitLegKind.Stairs, legs[0].Kind);
+        }
+
+        RoomInstance UpperHome(TowerGrid grid)
+        {
+            var home = grid.Rooms.First(r => r.Origin == new Vector2Int(0, 4));
+            home.Type.luxuryBand = LuxuryBand.Upper;
+            home.Type.id = OfficeLuxury.UpperStandardId;
+            return home;
+        }
+
+        [Test]
+        public void Upper_begin_trip_adds_55_stress_for_27_cell_exit_walk()
+        {
+            var grid = WideOfficeTowerWithOneShaft(out var elevators);
+            var home = UpperHome(grid);
+            var router = new TransitRouter(new StairsPathfinder(), elevators);
+            router.Rebuild(grid);
+            var agents = new AgentSystem(router);
+            var agent = new Agent(1, AgentRole.OfficeWorker, home, new Vector2Int(0, 0))
+            {
+                Phase = AgentPhase.Moving,
+                Visible = true,
+                Stress = 0f
+            };
+            agents.AddAgentForTests(agent);
+
+            Assert.IsTrue(router.TryShaftWalkPaths(
+                new Vector2Int(0, 0), new Vector2Int(26, 4),
+                elevators.Shafts[0], out _, out var fromShaft));
+            Assert.AreEqual(27, fromShaft.Count);
+
+            Assert.IsTrue(agents.BeginTripForTests(
+                agent, agent.Cell, new Vector2Int(26, 4), AgentPhase.Working, grid));
+            Assert.AreEqual(55f, agent.Stress);
+        }
+
+        [Test]
+        public void Upper_refuses_28_cell_exit_walk_and_stalls_on_current_cell()
+        {
+            var grid = WideOfficeTowerWithOneShaft(out var elevators);
+            var home = UpperHome(grid);
+            var router = new TransitRouter(new StairsPathfinder(), elevators);
+            router.Rebuild(grid);
+            var agents = new AgentSystem(router);
+            var start = new Vector2Int(0, 0);
+            var agent = new Agent(1, AgentRole.OfficeWorker, home, start)
+            {
+                Phase = AgentPhase.Moving,
+                Visible = true
+            };
+            agents.AddAgentForTests(agent);
+
+            Assert.IsFalse(agents.BeginTripForTests(
+                agent, start, new Vector2Int(27, 4), AgentPhase.Working, grid));
+            Assert.AreEqual(start, agent.Cell);
+            Assert.AreEqual(new Vector2Int(27, 4), agent.GoalCell);
+            Assert.AreEqual(0, agent.Path.Count);
+            Assert.AreEqual(AgentPhase.Moving, agent.Phase);
+            Assert.IsTrue(AgentSystem.IsMovementStuck(agent));
+            Assert.IsTrue(agent.StallElevatorSign);
+        }
+
+        [Test]
+        public void Stalled_agent_retries_after_five_minutes_and_moves_when_closer_shaft_exists()
+        {
+            var grid = WideOfficeTowerWithOneShaft(out var elevators);
+            var router = new TransitRouter(new StairsPathfinder(), elevators);
+            router.Rebuild(grid);
+            var agents = new AgentSystem(router);
+            var start = new Vector2Int(39, 0);
+            var goal = new Vector2Int(39, 4);
+            var agent = new Agent(1, AgentRole.StreetVisitor, null, start)
+            {
+                Phase = AgentPhase.Moving,
+                Visible = true
+            };
+            agents.AddAgentForTests(agent);
+            Assert.IsFalse(agents.BeginTripForTests(
+                agent, start, goal, AgentPhase.VisitingShop, grid));
+
+            var clock = new GameClock(1f, 12 * 60);
+            agents.Tick(5f, clock, grid);
+            Assert.IsTrue(AgentSystem.IsMovementStuck(agent));
+            Assert.AreEqual(start, agent.Cell);
+
+            Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(36, 0), out var near));
+            TestPower.Energize(grid);
+            Assert.IsTrue(grid.TryExtendElevator(near, 0, 4, out _));
+            TestPower.Energize(grid);
+            router.Rebuild(grid);
+
+            agents.Tick(5f, clock, grid);
+            Assert.IsFalse(AgentSystem.IsMovementStuck(agent));
+        }
+
+        [Test]
+        public void Maid_begin_trip_takes_long_walk_without_walk_stress()
+        {
+            var grid = WideOfficeTowerWithOneShaft(out var elevators);
+            var router = new TransitRouter(new StairsPathfinder(), elevators);
+            router.Rebuild(grid);
+            var agents = new AgentSystem(router);
+            var agent = new Agent(1, AgentRole.Maid, null, new Vector2Int(0, 0))
+            {
+                Phase = AgentPhase.Moving,
+                Visible = true,
+                Stress = 7f
+            };
+            agents.AddAgentForTests(agent);
+            Assert.IsTrue(agents.BeginTripForTests(
+                agent, agent.Cell, new Vector2Int(39, 4), AgentPhase.Working, grid));
+            Assert.AreEqual(7f, agent.Stress);
         }
     }
 }

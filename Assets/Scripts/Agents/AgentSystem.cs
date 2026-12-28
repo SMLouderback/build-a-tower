@@ -179,6 +179,19 @@ namespace BuildATower
         /// <summary>Test hook: next maid clean illness roll; consumed once, then <see cref="_rng"/> again.</summary>
         public void SetNextCleanRoll(double roll) => _nextCleanRoll = roll;
 
+        public void AddAgentForTests(Agent agent)
+        {
+            _agents.Add(agent);
+        }
+
+        public bool BeginTripForTests(
+            Agent agent,
+            Vector2Int spawnIfOutside,
+            Vector2Int to,
+            AgentPhase after,
+            TowerGrid grid) =>
+            BeginTrip(agent, spawnIfOutside, to, after, grid);
+
         float ConsumeCleanRoll()
         {
             if (!_nextCleanRoll.HasValue)
@@ -2915,15 +2928,20 @@ namespace BuildATower
                 agent.Visible = true;
             }
 
-            if (_router.TryPlanTrip(agent.Cell, to, agent.Stress, agent.Role, out var legs) && legs.Count > 0)
+            var band = WalkStressRules.ResolveBand(agent);
+            if (_router.TryPlanTrip(agent.Cell, to, agent.Stress, agent.Role, band, out var legs) &&
+                legs.Count > 0)
             {
                 agent.TripLegs = legs;
                 agent.TripLegIndex = 0;
+                ClearStallSigns(agent);
+                ApplyTripWalkStress(agent);
                 StartLeg(agent, legs[0]);
                 return true;
             }
 
             StallInPlace(agent);
+            ApplyStallSigns(agent);
             return false;
         }
 
@@ -3819,17 +3837,66 @@ namespace BuildATower
                 return;
             }
 
-            if (_router.TryPlanTrip(agent.Cell, agent.GoalCell.Value, agent.Stress, agent.Role, out var legs) &&
+            var band = WalkStressRules.ResolveBand(agent);
+            if (_router.TryPlanTrip(agent.Cell, agent.GoalCell.Value, agent.Stress, agent.Role, band, out var legs) &&
                 legs.Count > 0)
             {
                 agent.TripLegs = legs;
                 agent.TripLegIndex = 0;
                 agent.PathStuckMinutes = 0f;
+                ClearStallSigns(agent);
+                ApplyTripWalkStress(agent);
                 StartLeg(agent, legs[0], allowReplan);
                 return;
             }
 
             StallInPlace(agent);
+            ApplyStallSigns(agent);
+        }
+
+        static void ClearStallSigns(Agent agent)
+        {
+            agent.StallElevatorSign = false;
+            agent.StallStairsSign = false;
+        }
+
+        void ApplyStallSigns(Agent agent)
+        {
+            var span = agent.GoalCell.HasValue
+                ? System.Math.Abs(agent.GoalCell.Value.y - agent.Cell.y)
+                : 0;
+            var stairs = agent.GoalCell.HasValue &&
+                         span <= StairsPathfinder.MaxStairsFloorSpan &&
+                         _router.TryStairsPath(agent.Cell, agent.GoalCell.Value);
+            const bool elevatorUsable = false;
+            WalkStressRules.StallSigns(span, stairs, elevatorUsable, out var elevSign, out var stairsSign);
+            agent.StallElevatorSign = elevSign;
+            agent.StallStairsSign = stairsSign;
+        }
+
+        static void ApplyTripWalkStress(Agent agent)
+        {
+            var legs = agent.TripLegs;
+            if (legs == null) return;
+
+            for (var i = 0; i < legs.Count; i++)
+            {
+                var leg = legs[i];
+                if (leg == null || leg.Kind != TransitLegKind.Walk)
+                    continue;
+
+                var prevElevator = i > 0 && legs[i - 1] != null &&
+                                   legs[i - 1].Kind == TransitLegKind.Elevator;
+                var nextElevator = i + 1 < legs.Count && legs[i + 1] != null &&
+                                   legs[i + 1].Kind == TransitLegKind.Elevator;
+                if (!prevElevator && !nextElevator)
+                    continue;
+
+                var walkCells = leg.Cells != null ? leg.Cells.Count : 0;
+                var add = WalkStressRules.ExtraStress(WalkStressRules.ResolveBand(agent), walkCells);
+                if (add > 0)
+                    agent.Stress = Mathf.Min(100f, agent.Stress + add);
+            }
         }
 
         static bool IsCurrentStairsLeg(Agent agent)
