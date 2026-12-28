@@ -1,0 +1,239 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace BuildATower
+{
+  /// <summary>
+  /// Pooled translucent red wash plates for stressed agents, long elevator waits, and sick/broken rooms.
+  /// </summary>
+  public sealed class ProblemOverlayLayer
+  {
+    static readonly int SortingOrder = CutawayPresentation.IconSort - 1;
+    static readonly Vector2 PersonPlateSize = new(0.7f, 1.1f);
+    static readonly Color WashRgb = new(0.78f, 0.22f, 0.18f, 1f);
+
+    readonly Transform _personRoot;
+    readonly Transform _landingRoot;
+    readonly Transform _roomRoot;
+    readonly SpriteRendererPool _pool = new();
+    readonly Dictionary<int, SpriteRenderer> _personPlates = new();
+    readonly Dictionary<long, SpriteRenderer> _landingPlates = new();
+    readonly Dictionary<int, SpriteRenderer> _roomPlates = new();
+    readonly List<int> _staleInts = new();
+    readonly List<long> _staleLongs = new();
+    readonly HashSet<int> _seenInts = new();
+    readonly HashSet<long> _seenLongs = new();
+
+    float _pulseAlpha = 0.22f;
+
+    public int ActivePersonWashCount => _personPlates.Count;
+    public int ActiveLandingWashCount => _landingPlates.Count;
+    public int ActiveRoomWashCount => _roomPlates.Count;
+
+    public ProblemOverlayLayer(Transform parent)
+    {
+      _personRoot = CreateChild(parent, "ProblemPersonWashes");
+      _landingRoot = CreateChild(parent, "ProblemLandingWashes");
+      _roomRoot = CreateChild(parent, "ProblemRoomWashes");
+    }
+
+    public void SyncPeople(IReadOnlyList<Agent> agents, ViewportCull viewport)
+    {
+      _seenInts.Clear();
+      _seenLongs.Clear();
+
+      if (agents != null)
+      {
+        for (var i = 0; i < agents.Count; i++)
+        {
+          var agent = agents[i];
+          if (agent == null || !agent.Visible) continue;
+
+          var needsPerson = ProblemOverlayRules.PersonNeedsWash(agent) ||
+                            ProblemOverlayRules.WaiterNeedsWash(agent);
+          if (needsPerson && IntersectsAgent(agent, viewport))
+          {
+            _seenInts.Add(agent.Id);
+            EnsurePersonPlate(agent);
+          }
+        }
+
+        for (var i = 0; i < agents.Count; i++)
+        {
+          var agent = agents[i];
+          if (agent == null || !ProblemOverlayRules.WaiterNeedsWash(agent)) continue;
+          var key = LandingKey(agent.ElevatorShaftId, agent.Cell.y);
+          if (_seenLongs.Contains(key)) continue;
+          if (!ProblemOverlayRules.LandingNeedsWash(agents, agent.ElevatorShaftId, agent.Cell.y))
+            continue;
+          if (!IntersectsCell(agent.Cell, viewport)) continue;
+          _seenLongs.Add(key);
+          EnsureLandingPlate(key, agent.Cell);
+        }
+      }
+
+      ReleaseStale(_personPlates, _seenInts, _staleInts);
+      ReleaseStale(_landingPlates, _seenLongs, _staleLongs);
+    }
+
+    public void SyncRooms(
+      IReadOnlyList<RoomInstance> rooms,
+      float waterPressure,
+      float nowTotalMinutes,
+      ViewportCull viewport)
+    {
+      _seenInts.Clear();
+      if (rooms != null)
+      {
+        for (var i = 0; i < rooms.Count; i++)
+        {
+          var room = rooms[i];
+          if (room?.Type == null) continue;
+          if (!ProblemOverlayRules.RoomNeedsWash(room, waterPressure, nowTotalMinutes)) continue;
+          if (!viewport.Intersects(room)) continue;
+          _seenInts.Add(room.InstanceId);
+          EnsureRoomPlate(room);
+        }
+      }
+
+      ReleaseStale(_roomPlates, _seenInts, _staleInts);
+    }
+
+    public void Pulse(float time)
+    {
+      _pulseAlpha = 0.16f + 0.12f * (0.5f + 0.5f * Mathf.Sin(time * 4f));
+      ApplyAlpha(_personPlates);
+      ApplyAlpha(_landingPlates);
+      ApplyAlpha(_roomPlates);
+    }
+
+    static Transform CreateChild(Transform parent, string name)
+    {
+      var go = new GameObject(name);
+      go.transform.SetParent(parent, false);
+      return go.transform;
+    }
+
+    static long LandingKey(int shaftId, int floor) => ((long)shaftId << 32) | (uint)floor;
+
+    static bool IntersectsAgent(Agent agent, ViewportCull viewport)
+    {
+      var pos = agent.WorldPosition;
+      var halfW = PersonPlateSize.x * 0.5f;
+      var halfH = PersonPlateSize.y * 0.5f;
+      return viewport.Intersects(new Rect(pos.x - halfW, pos.y - halfH, PersonPlateSize.x, PersonPlateSize.y));
+    }
+
+    static bool IntersectsCell(Vector2Int cell, ViewportCull viewport) =>
+      viewport.Intersects(new Rect(cell.x, cell.y, 1f, 1f));
+
+    void EnsurePersonPlate(Agent agent)
+    {
+      if (!_personPlates.TryGetValue(agent.Id, out var sr))
+      {
+        sr = _pool.Get(_personRoot, $"PersonWash_{agent.Id}", SortingOrder);
+        sr.sprite = ProblemOverlayArt.White;
+        _personPlates[agent.Id] = sr;
+      }
+
+      var pos = agent.WorldPosition;
+      sr.transform.position = new Vector3(pos.x, pos.y, 0f);
+      sr.transform.localScale = new Vector3(PersonPlateSize.x, PersonPlateSize.y, 1f);
+      Tint(sr);
+    }
+
+    void EnsureLandingPlate(long key, Vector2Int cell)
+    {
+      if (!_landingPlates.TryGetValue(key, out var sr))
+      {
+        sr = _pool.Get(_landingRoot, $"LandingWash_{key}", SortingOrder);
+        sr.sprite = ProblemOverlayArt.White;
+        _landingPlates[key] = sr;
+      }
+
+      sr.transform.position = new Vector3(cell.x + 0.5f, cell.y + 0.5f, 0f);
+      sr.transform.localScale = Vector3.one;
+      Tint(sr);
+    }
+
+    void EnsureRoomPlate(RoomInstance room)
+    {
+      if (!_roomPlates.TryGetValue(room.InstanceId, out var sr))
+      {
+        sr = _pool.Get(_roomRoot, $"RoomWash_{room.InstanceId}", SortingOrder);
+        sr.sprite = ProblemOverlayArt.White;
+        _roomPlates[room.InstanceId] = sr;
+      }
+
+      var size = room.Size;
+      sr.transform.position = new Vector3(
+        room.Origin.x + size.x * 0.5f,
+        room.Origin.y + size.y * 0.5f,
+        0f);
+      sr.transform.localScale = new Vector3(size.x, size.y, 1f);
+      Tint(sr);
+    }
+
+    void Tint(SpriteRenderer sr)
+    {
+      var c = WashRgb;
+      c.a = _pulseAlpha;
+      sr.color = c;
+    }
+
+    void ApplyAlpha<TKey>(Dictionary<TKey, SpriteRenderer> plates)
+    {
+      foreach (var sr in plates.Values)
+      {
+        if (sr == null) continue;
+        Tint(sr);
+      }
+    }
+
+    static void ReleaseStale<TKey>(
+      Dictionary<TKey, SpriteRenderer> plates,
+      HashSet<TKey> seen,
+      List<TKey> stale,
+      SpriteRendererPool pool)
+    {
+      stale.Clear();
+      foreach (var key in plates.Keys)
+      {
+        if (!seen.Contains(key))
+          stale.Add(key);
+      }
+
+      for (var i = 0; i < stale.Count; i++)
+      {
+        var key = stale[i];
+        if (plates.TryGetValue(key, out var sr))
+          pool.Release(sr);
+        plates.Remove(key);
+      }
+    }
+
+    void ReleaseStale(Dictionary<int, SpriteRenderer> plates, HashSet<int> seen, List<int> stale) =>
+      ReleaseStale(plates, seen, stale, _pool);
+
+    void ReleaseStale(Dictionary<long, SpriteRenderer> plates, HashSet<long> seen, List<long> stale) =>
+      ReleaseStale(plates, seen, stale, _pool);
+  }
+
+  static class ProblemOverlayArt
+  {
+    static Sprite _white;
+
+    public static Sprite White
+    {
+      get
+      {
+        if (_white != null) return _white;
+        var tex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+        tex.SetPixel(0, 0, Color.white);
+        tex.Apply();
+        _white = Sprite.Create(tex, new Rect(0f, 0f, 1f, 1f), new Vector2(0.5f, 0.5f), 1f);
+        return _white;
+      }
+    }
+  }
+}
