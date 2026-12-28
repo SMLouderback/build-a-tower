@@ -143,6 +143,7 @@ namespace BuildATower
                     {
                         structureTilemap.SetTile(tc, null);
                         if (cell.y < TowerGrid.LobbyFloor && _hasPaintedDirtSpan &&
+                            cell.y >= -_paintedDirtDepth &&
                             cell.x >= _paintedDirtMinX && cell.x <= _paintedDirtMaxX)
                             structureTilemap.SetTile(tc, GetDirtTile(cell.y, cell.x));
                     }
@@ -155,11 +156,83 @@ namespace BuildATower
             }
         }
 
+        int _paintedDirtDepth = DirtBand.Depth;
+        int _paintDepth;
+        bool _restoringReplacements;
+        readonly List<RoomInstance> _releasedReplacements = new();
+
         void TrackPaintedRoom(RoomInstance room)
         {
             if (_paintedRooms.TryGetValue(room.InstanceId, out var old) && !ReferenceEquals(old, room))
+            {
                 ReleaseRoomVisuals(old);
+                _paintedRooms[room.InstanceId] = room;
+                _releasedReplacements.Add(old);
+                if (_paintDepth == 0)
+                    RestoreReplacementOverlaps();
+                return;
+            }
             _paintedRooms[room.InstanceId] = room;
+        }
+
+        void EndPaint()
+        {
+            _paintDepth--;
+            if (_paintDepth == 0 && _releasedReplacements.Count > 0)
+                RestoreReplacementOverlaps();
+        }
+
+        void RestoreReplacementOverlaps()
+        {
+            if (_restoringReplacements) return;
+            _restoringReplacements = true;
+            var previous = _suppressDollhouseNeighborRepaint;
+            _suppressDollhouseNeighborRepaint = true;
+            try
+            {
+                var grid = ResolveTowerGrid();
+                if (grid == null) return;
+                var viewport = CurrentViewport();
+                var restore = new HashSet<RoomInstance>();
+                var restoredRooms = new HashSet<RoomInstance>();
+                var processed = 0;
+
+                while (processed < _releasedReplacements.Count)
+                {
+                    while (processed < _releasedReplacements.Count)
+                    {
+                        var old = _releasedReplacements[processed++];
+                        foreach (var other in grid.Rooms)
+                        {
+                            if (other?.Type != null && !ReferenceEquals(other, old) &&
+                                viewport.Intersects(other) && Overlaps(old, other))
+                                restore.Add(other);
+                        }
+
+                        foreach (var other in grid.Rooms)
+                        {
+                            if (other?.Type == null || IsVisibleTransit(other) ||
+                                !restore.Contains(other) || !restoredRooms.Add(other))
+                                continue;
+                            PaintRoom(other, IsOpaqueTransitOwnedCell);
+                        }
+                    }
+
+                    foreach (var other in grid.Rooms)
+                    {
+                        if (other?.Type == null || !IsVisibleTransit(other) || !viewport.Intersects(other))
+                            continue;
+                        if (restore.Contains(other) || TouchesAny(other, restore))
+                            PaintRoom(other);
+                    }
+                }
+            }
+            finally
+            {
+                _releasedReplacements.Clear();
+                _suppressDollhouseNeighborRepaint = previous;
+                _restoringReplacements = false;
+            }
         }
 
         RoomStateVisualController _roomStateVisuals;

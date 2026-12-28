@@ -179,5 +179,152 @@ namespace BuildATower.Tests
             Look(28);
             Assert.IsTrue(_view.IsRoomPainted(replacement));
         }
+
+        void RegisterRoom(RoomInstance room) =>
+            typeof(TowerGrid).GetMethod("Register", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(_build.Grid, new object[] { room });
+
+        void RemoveRoom(RoomInstance room) =>
+            typeof(TowerGrid).GetMethod("RemoveRoom", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(_build.Grid, new object[] { room });
+
+        RoomInstance Elevator(int id, int x, int y, int height)
+        {
+            var t = Type("test_elevator");
+            t.category = RoomCategory.Transit;
+            t.isElevatorShaft = true;
+            return new RoomInstance(id, t, new Vector2Int(x, y), new Vector2Int(1, height));
+        }
+
+        [Test]
+        public void Same_id_elevator_replacement_preserves_overlapping_tiles()
+        {
+            var officeType = Type("test_room");
+            officeType.category = RoomCategory.Office;
+            var office = new RoomInstance(8000, officeType, new Vector2Int(2, 1), new Vector2Int(2, 1));
+            RegisterRoom(office);
+            var old = Elevator(9000, 2, 1, 3);
+            RegisterRoom(old);
+            var otherElevator = Elevator(9001, 3, 1, 1);
+            RegisterRoom(otherElevator);
+            var under = (Dictionary<Vector2Int, RoomInstance>)typeof(TowerGrid)
+                .GetField("_underElevator", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(_build.Grid);
+            under[new Vector2Int(2, 1)] = office;
+            under[new Vector2Int(3, 1)] = office;
+
+            Look(0);
+            var lower = new Vector3Int(2, 1, 0);
+            var adjacent = new Vector3Int(3, 1, 0);
+            var upper = new Vector3Int(2, 2, 0);
+            var top = new Vector3Int(2, 3, 0);
+            var otherTransitTile = _rooms.GetTile(adjacent);
+            Assert.IsNotNull(otherTransitTile);
+            Assert.IsTrue(_rooms.HasTile(lower));
+
+            RemoveRoom(old);
+            var cells = (Dictionary<Vector2Int, RoomInstance>)typeof(TowerGrid)
+                .GetField("_cells", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(_build.Grid);
+            cells[new Vector2Int(2, 1)] = office;
+            var replacement = new RoomInstance(old.InstanceId, old.Type, new Vector2Int(2, 2), new Vector2Int(1, 2));
+            RegisterRoom(replacement);
+            under.Remove(new Vector2Int(2, 1));
+
+            typeof(BuildController).GetMethod("RepaintAfterElevatorResize", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(_build, new object[] { old, old.InstanceId });
+
+            Assert.IsFalse(_view.IsRoomPainted(old));
+            Assert.IsTrue(_view.IsRoomPainted(replacement));
+            Assert.IsTrue(_rooms.HasTile(lower), "The room below the shortened elevator must keep its tile.");
+            Assert.AreSame(otherTransitTile, _rooms.GetTile(adjacent));
+            Assert.IsTrue(_rooms.HasTile(upper));
+            Assert.IsTrue(_rooms.HasTile(top));
+
+            var lowerTile = _rooms.GetTile(lower);
+            Assert.AreNotSame(otherTransitTile, lowerTile);
+        }
+
+        [Test]
+        public void Direct_same_id_replacement_restores_overlapping_tiles()
+        {
+            var office = Place(2);
+            var old = Elevator(9000, 2, 1, 2);
+            RegisterRoom(old);
+            Look(0);
+
+            RemoveRoom(old);
+            RegisterRoom(office);
+            var replacement = new RoomInstance(old.InstanceId, old.Type, new Vector2Int(2, 2), Vector2Int.one);
+            RegisterRoom(replacement);
+
+            _view.PaintRoom(replacement);
+
+            Assert.IsTrue(_rooms.HasTile(new Vector3Int(2, 1, 0)));
+            Assert.IsTrue(_rooms.HasTile(new Vector3Int(2, 2, 0)));
+            Assert.IsTrue(_view.IsRoomPainted(replacement));
+        }
+
+        [Test]
+        public void Painting_one_cell_of_unpainted_room_paints_entire_room()
+        {
+            var t = Type("test_room");
+            t.category = RoomCategory.Office;
+            var room = new RoomInstance(8000, t, new Vector2Int(2, 1), new Vector2Int(3, 1));
+            RegisterRoom(room);
+            Look(30);
+            Assert.IsFalse(_view.IsRoomPainted(room));
+
+            _view.SetViewportForTests(ViewportCull.FromRect(new Rect(0, -2, 10, 10)));
+            _view.PaintCell(new Vector2Int(3, 1), room);
+
+            Assert.IsTrue(_view.IsRoomPainted(room));
+            for (var x = 2; x <= 4; x++)
+                Assert.IsTrue(_rooms.HasTile(new Vector3Int(x, 1, 0)), $"Missing tile at x={x}");
+        }
+
+        [Test]
+        public void Neighbor_repaint_tracks_visible_neighbor()
+        {
+            var neighborType = Type("hotel_base");
+            neighborType.category = RoomCategory.Hotel;
+            neighborType.size = new Vector2Int(3, 1);
+            var neighbor = new RoomInstance(8000, neighborType, new Vector2Int(4, 1), new Vector2Int(3, 1));
+            Assert.IsTrue(RoomDollhouseArt.TrySprite(neighbor, out _));
+            RegisterRoom(neighbor);
+            var changed = Place(3);
+
+            Look(30);
+            _view.SetViewportForTests(ViewportCull.FromRect(new Rect(0, -2, 10, 10)));
+            Assert.IsFalse(_view.IsRoomPainted(neighbor));
+            _view.PaintRoom(changed);
+
+            Assert.IsTrue(_view.IsRoomPainted(neighbor));
+            Look(30);
+            Assert.IsFalse(_view.IsRoomPainted(neighbor));
+            var overlays = (Dictionary<int, SpriteRenderer>)typeof(TilemapTowerView)
+                .GetField("_dollhouseOverlays", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(_view);
+            Assert.IsFalse(overlays.ContainsKey(neighbor.InstanceId));
+        }
+
+        [Test]
+        public void Culling_restores_dirt_only_within_painted_depth()
+        {
+            var structure = (Tilemap)typeof(TilemapTowerView)
+                .GetField("structureTilemap", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(_view);
+            _view.PaintStarterGuides(0, 10, 0, 10, 3);
+            var t = Type("test_scaffold");
+            t.isScaffolding = true;
+            var room = new RoomInstance(8000, t, new Vector2Int(2, -5), new Vector2Int(1, 5));
+            RegisterRoom(room);
+
+            Look(0);
+            Assert.IsTrue(_view.IsRoomPainted(room));
+            Look(30);
+
+            Assert.IsFalse(_view.IsRoomPainted(room));
+            for (var y = -1; y >= -3; y--)
+                Assert.IsTrue(structure.HasTile(new Vector3Int(2, y, 0)), $"Missing dirt at y={y}");
+            Assert.IsFalse(structure.HasTile(new Vector3Int(2, -4, 0)));
+            Assert.IsFalse(structure.HasTile(new Vector3Int(2, -5, 0)));
+        }
     }
 }

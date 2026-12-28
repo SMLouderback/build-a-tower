@@ -154,6 +154,19 @@ namespace BuildATower
         /// </param>
         public void PaintRoom(RoomInstance room, System.Func<Vector2Int, bool> skipCell = null)
         {
+            _paintDepth++;
+            try
+            {
+                PaintRoomCore(room, skipCell);
+            }
+            finally
+            {
+                EndPaint();
+            }
+        }
+
+        void PaintRoomCore(RoomInstance room, System.Func<Vector2Int, bool> skipCell)
+        {
             if (room?.Type == null) return;
             if (!RoomInView(room))
             {
@@ -251,6 +264,19 @@ namespace BuildATower
 
         public void PaintCell(Vector2Int cell, RoomInstance room)
         {
+            _paintDepth++;
+            try
+            {
+                PaintCellCore(cell, room);
+            }
+            finally
+            {
+                EndPaint();
+            }
+        }
+
+        void PaintCellCore(Vector2Int cell, RoomInstance room)
+        {
             if (room?.Type == null) return;
             if (!RoomInView(room))
             {
@@ -259,6 +285,11 @@ namespace BuildATower
                     ReleaseRoomVisuals(room);
                     _viewportInitialized = false;
                 }
+                return;
+            }
+            if (CurrentViewport().Enabled && !IsRoomPainted(room))
+            {
+                PaintRoom(room, IsOpaqueTransitOwnedCell);
                 return;
             }
             TrackPaintedRoom(room);
@@ -675,6 +706,7 @@ namespace BuildATower
                     structureTilemap.SetTile(new Vector3Int(x, y, 0), GetDirtTile(y, x));
             }
 
+            _paintedDirtDepth = _hasPaintedDirtSpan ? Mathf.Max(_paintedDirtDepth, depth) : depth;
             if (!_hasPaintedDirtSpan)
             {
                 _paintedDirtMinX = dirtMinX;
@@ -966,6 +998,19 @@ namespace BuildATower
         /// <summary>Swap stairs overlays after star-tier art changes.</summary>
         public void RefreshStairsOverlays(IEnumerable<RoomInstance> rooms)
         {
+            _paintDepth++;
+            try
+            {
+                RefreshStairsOverlaysCore(rooms);
+            }
+            finally
+            {
+                EndPaint();
+            }
+        }
+
+        void RefreshStairsOverlaysCore(IEnumerable<RoomInstance> rooms)
+        {
             if (rooms == null) return;
             foreach (var room in rooms)
             {
@@ -978,6 +1023,19 @@ namespace BuildATower
         }
 
         public void RefreshRampOverlays(IEnumerable<RoomInstance> rooms)
+        {
+            _paintDepth++;
+            try
+            {
+                RefreshRampOverlaysCore(rooms);
+            }
+            finally
+            {
+                EndPaint();
+            }
+        }
+
+        void RefreshRampOverlaysCore(IEnumerable<RoomInstance> rooms)
         {
             if (rooms == null) return;
             foreach (var room in rooms)
@@ -1092,6 +1150,19 @@ namespace BuildATower
             RoomInstance changedRoom,
             System.Func<Vector2Int, bool> skipCell)
         {
+            _paintDepth++;
+            try
+            {
+                RepaintDollhouseEdgeNeighborsCore(changedRoom, skipCell);
+            }
+            finally
+            {
+                EndPaint();
+            }
+        }
+
+        void RepaintDollhouseEdgeNeighborsCore(RoomInstance changedRoom, System.Func<Vector2Int, bool> skipCell)
+        {
             var grid = ResolveTowerGrid();
             var neighbors = DollhouseRepaintSet.Collect(grid, changedRoom);
             if (neighbors.Count == 0)
@@ -1104,11 +1175,15 @@ namespace BuildATower
                 {
                     if (neighbor?.Type == null || !RoomInView(neighbor))
                         continue;
+                    var wasPainted = IsRoomPainted(neighbor);
+                    TrackPaintedRoom(neighbor);
                     var occupied = CollectOccupied(neighbor);
-                    TryPaintDollhouseArt(
-                        neighbor,
-                        occupied,
-                        skipCell ?? IsOpaqueTransitOwnedCell);
+                    if (!TryPaintDollhouseArt(
+                            neighbor,
+                            occupied,
+                            skipCell ?? IsOpaqueTransitOwnedCell) &&
+                        !wasPainted && IsRoomPainted(neighbor))
+                        _paintedRooms.Remove(neighbor.InstanceId);
                 }
             }
             finally
