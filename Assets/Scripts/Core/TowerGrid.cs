@@ -20,7 +20,8 @@ namespace BuildATower
         public const int MaxRestoredCells = 1_000_000;
 
         readonly Dictionary<Vector2Int, RoomInstance> _cells = new();
-        readonly List<RoomInstance> _rooms = new();
+        readonly TrackedList<RoomInstance> _rooms = new();
+        public int Revision => _rooms.Revision;
         readonly Dictionary<Vector2Int, RoomInstance> _underStairs = new();
         readonly Dictionary<Vector2Int, RoomInstance> _underElevator = new();
         readonly RoomTypeSO _scaffoldingType;

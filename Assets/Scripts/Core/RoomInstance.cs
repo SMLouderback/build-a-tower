@@ -8,25 +8,58 @@ namespace BuildATower
     {
         public const float BuildGraceSeconds = 10f;
 
+        public static int AmenityRevision { get; private set; }
+        static void AmenityChanged() { unchecked { AmenityRevision++; } }
+
         public int InstanceId { get; }
         public RoomTypeSO Type { get; }
         public Vector2Int Origin { get; }
         public Vector2Int Size { get; }
         public int Evaluation { get; set; } = 100;
         /// <summary>0–100 structural/cleanliness condition. 0 means broken.</summary>
-        public int Condition { get; set; } = 100;
+        int _condition = 100;
+        public int Condition
+        {
+            get => _condition;
+            set
+            {
+                var wasBroken = _condition <= 0;
+                _condition = value;
+                if (wasBroken != (_condition <= 0)) AmenityChanged();
+            }
+        }
         public bool IsBroken => Condition <= 0;
         public bool Dirty { get; private set; }
         public bool Sick { get; private set; }
         /// <summary>Plant or pump level. Other room types ignore it.</summary>
-        public int UtilityLevel { get; set; }
+        int _utilityLevel;
+        public int UtilityLevel
+        {
+            get => _utilityLevel;
+            set
+            {
+                if (_utilityLevel == value) return;
+                _utilityLevel = value;
+                AmenityChanged();
+            }
+        }
         /// <summary>Game minutes left on a plant or pump upgrade clock.</summary>
         public float UpgradeMinutesRemaining { get; set; }
         public bool UpgradeRunning { get; set; }
         /// <summary>Elevator shaft player maintenance flag.</summary>
         public bool PlayerMaintenance { get; set; }
         /// <summary>Runtime power assignment; not persisted in snapshots.</summary>
-        public bool Powered { get; set; }
+        bool _powered;
+        public bool Powered
+        {
+            get => _powered;
+            set
+            {
+                if (_powered == value) return;
+                _powered = value;
+                AmenityChanged();
+            }
+        }
         /// <summary>
         /// Total maid-minutes of cleaning still owed (shared pool). Multiple maids chip away
         /// in short shifts instead of locking exclusive multi-hour jobs.
@@ -222,8 +255,13 @@ namespace BuildATower
                 ? TowerBalance.MedicalCenterMaxDoctors
                 : TowerBalance.DefaultServiceMaxStaff;
 
-        public void SetStaffedWorkers(int count) =>
-            StaffedWorkers = Mathf.Clamp(count, 0, MaxStaffForType(Type));
+        public void SetStaffedWorkers(int count)
+        {
+            var next = Mathf.Clamp(count, 0, MaxStaffForType(Type));
+            if (next == StaffedWorkers) return;
+            StaffedWorkers = next;
+            AmenityChanged();
+        }
 
         public void SetSick(bool value) => Sick = value;
 
@@ -318,6 +356,7 @@ namespace BuildATower
             UpgradeMinutesRemaining = snapshot.upgradeMinutesRemaining;
             UpgradeRunning = snapshot.upgradeRunning;
             PlayerMaintenance = snapshot.playerMaintenance;
+            AmenityChanged();
         }
     }
 }

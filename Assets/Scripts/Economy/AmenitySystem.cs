@@ -70,6 +70,38 @@ namespace BuildATower
             return true;
         }
 
+        public static bool TryApplyDailyRelief(
+            Agent agent, TowerGrid grid, int dayIndex, int minuteOfDay, AmenityReliefCache cache)
+        {
+            if (cache == null) return TryApplyDailyRelief(agent, grid, dayIndex, minuteOfDay);
+            if (agent == null || grid == null) return false;
+            if (agent.Role is not (AgentRole.HotelGuest or AgentRole.CondoResident or AgentRole.OfficeWorker))
+                return false;
+            if (agent.HomeRoom == null) return false;
+            if (agent.AmenityReliefDay == dayIndex) return false;
+
+            var relief = cache.Get(grid, agent.HomeRoom, agent.Role, minuteOfDay);
+            if (relief <= 0f) return false;
+            agent.RelieveStress(relief);
+            agent.AmenityReliefDay = dayIndex;
+            return true;
+        }
+
+        internal static float ReliefFromCandidates(
+            System.Collections.Generic.List<RoomInstance> candidates,
+            TowerGrid grid, RoomInstance home, AgentRole role, int minuteOfDay)
+        {
+            var max = 0f;
+            for (var i = 0; i < candidates.Count; i++)
+            {
+                var room = candidates[i];
+                if (!IsEligibleReliefAmenity(grid, room, home, role, minuteOfDay)) continue;
+                var relief = ScaledRelief(grid, room, home, minuteOfDay);
+                if (relief > max) max = relief;
+            }
+            return max;
+        }
+
         public static float HotelDemandBonus(TowerGrid grid, RoomInstance hotel)
         {
             if (grid == null || hotel == null) return 0f;
@@ -221,6 +253,63 @@ namespace BuildATower
             var maxHoriz = atrium ? AtriumMaxHorizontalCells : MaxHorizontalCells;
             if (Mathf.Abs(amenityOrigin.y - homeOrigin.y) > maxFloor) return false;
             return Mathf.Abs(amenityOrigin.x - homeOrigin.x) <= maxHoriz;
+        }
+    }
+
+    public sealed class AmenityReliefCache
+    {
+        readonly System.Collections.Generic.List<RoomInstance> _candidates = new();
+        readonly System.Collections.Generic.Dictionary<(RoomInstance, AgentRole, int), float> _results = new();
+        TowerGrid _grid;
+        int _gridRevision;
+        int _roomRevision;
+        bool _built;
+
+        public int CalculationCount { get; private set; }
+
+        public void Begin(TowerGrid grid)
+        {
+            End();
+            _grid = grid;
+            CalculationCount = 0;
+        }
+
+        public void End()
+        {
+            _candidates.Clear();
+            _results.Clear();
+            _grid = null;
+            _built = false;
+        }
+
+        internal float Get(TowerGrid grid, RoomInstance home, AgentRole role, int minuteOfDay)
+        {
+            if (!_built || !ReferenceEquals(_grid, grid) ||
+                _gridRevision != grid.Revision || _roomRevision != RoomInstance.AmenityRevision)
+            {
+                _candidates.Clear();
+                _results.Clear();
+                var rooms = grid.Rooms;
+                for (var i = 0; i < rooms.Count; i++)
+                {
+                    var room = rooms[i];
+                    if (room?.Type != null && AmenitySystem.ReliefForId(room.Type.id) > 0f)
+                        _candidates.Add(room);
+                }
+                _grid = grid;
+                _gridRevision = grid.Revision;
+                _roomRevision = RoomInstance.AmenityRevision;
+                _built = true;
+            }
+
+            var key = (home, role, minuteOfDay);
+            if (_results.TryGetValue(key, out var cached)) return cached;
+            CalculationCount++;
+            var relief = _candidates.Count == 0
+                ? 0f
+                : AmenitySystem.ReliefFromCandidates(_candidates, grid, home, role, minuteOfDay);
+            _results[key] = relief;
+            return relief;
         }
     }
 }

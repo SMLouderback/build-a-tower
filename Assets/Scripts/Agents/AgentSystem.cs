@@ -5,6 +5,7 @@ namespace BuildATower
 {
     public sealed class AgentSystem
     {
+        readonly AmenityReliefCache _amenityCache = new();
         public const float StressGainPerSecond = 12f;
         public const float StressDecayPerSecond = 4f;
         /// <summary>Elevator wait stress begins after this many game minutes in queue.</summary>
@@ -835,37 +836,45 @@ namespace BuildATower
             _lastTotalMinutes = total;
 
             _stairWaitIds.Clear();
-            for (var i = 0; i < _agents.Count; i++)
+            _amenityCache.Begin(grid);
+            try
             {
-                var agent = _agents[i];
-                EnsureDisposable(agent, clock.DayIndex);
-                ApplyLowConditionStress(agent, clock.DayIndex);
-                ApplyCrimeStressDaily(agent, _crime, clock.DayIndex);
-                ApplyHealthStressDaily(agent, grid, clock.DayIndex);
-                ApplyUpperWaterStressDaily(agent, clock.DayIndex);
-                AmenitySystem.TryApplyDailyRelief(agent, grid, clock.DayIndex, clock.MinuteOfDay);
-                if (agent.Phase == AgentPhase.Working && advanced > 0)
-                    agent.WorkedMinutes += advanced;
-
-                UpdateSchedule(agent, clock, grid, deltaGameMinutes);
-                if (agent.Phase == AgentPhase.WaitingAtElevator)
+                for (var i = 0; i < _agents.Count; i++)
                 {
-                    agent.ElevatorWaitMinutes += deltaGameMinutes;
-                    // Watchdog: covers maintenance toggles, shortening, and demolition.
-                    if (IsElevatorWaitOrphaned(agent))
-                        ReplanTrip(agent, allowReplan: true);
-                    else
-                        TryRescoreElevatorWait(agent, total);
-                }
+                    var agent = _agents[i];
+                    EnsureDisposable(agent, clock.DayIndex);
+                    ApplyLowConditionStress(agent, clock.DayIndex);
+                    ApplyCrimeStressDaily(agent, _crime, clock.DayIndex);
+                    ApplyHealthStressDaily(agent, grid, clock.DayIndex);
+                    ApplyUpperWaterStressDaily(agent, clock.DayIndex);
+                    AmenitySystem.TryApplyDailyRelief(agent, grid, clock.DayIndex, clock.MinuteOfDay, _amenityCache);
+                    if (agent.Phase == AgentPhase.Working && advanced > 0)
+                        agent.WorkedMinutes += advanced;
 
-                StepMovement(agent, deltaGameMinutes, grid);
-                RecoverIfPathStuck(agent, deltaGameMinutes);
-                UpdateVisitingShop(agent, deltaGameMinutes, grid);
-                UpdateEventHallDwell(agent, deltaGameMinutes, grid, clock);
-                UpdateServiceWork(agent, deltaGameMinutes, grid);
-                UpdateCriminalWork(agent, deltaGameMinutes, grid);
-                UpdateStress(agent, deltaGameMinutes);
-                UpdateCrimeProximityStress(agent, _agents, deltaGameMinutes);
+                    UpdateSchedule(agent, clock, grid, deltaGameMinutes);
+                    if (agent.Phase == AgentPhase.WaitingAtElevator)
+                    {
+                        agent.ElevatorWaitMinutes += deltaGameMinutes;
+                        // Watchdog: covers maintenance toggles, shortening, and demolition.
+                        if (IsElevatorWaitOrphaned(agent))
+                            ReplanTrip(agent, allowReplan: true);
+                        else
+                            TryRescoreElevatorWait(agent, total);
+                    }
+
+                    StepMovement(agent, deltaGameMinutes, grid);
+                    RecoverIfPathStuck(agent, deltaGameMinutes);
+                    UpdateVisitingShop(agent, deltaGameMinutes, grid);
+                    UpdateEventHallDwell(agent, deltaGameMinutes, grid, clock);
+                    UpdateServiceWork(agent, deltaGameMinutes, grid);
+                    UpdateCriminalWork(agent, deltaGameMinutes, grid);
+                    UpdateStress(agent, deltaGameMinutes);
+                    UpdateCrimeProximityStress(agent, _agents, deltaGameMinutes);
+                }
+            }
+            finally
+            {
+                _amenityCache.End();
             }
 
             UpdateStreetTraffic(clock, grid, currentStars, advanced);
