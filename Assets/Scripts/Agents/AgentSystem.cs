@@ -192,6 +192,17 @@ namespace BuildATower
             TowerGrid grid) =>
             BeginTrip(agent, spawnIfOutside, to, after, grid);
 
+        public bool StartTripLegForTests(Agent agent, int tripLegIndex)
+        {
+            if (agent?.TripLegs == null ||
+                tripLegIndex < 0 ||
+                tripLegIndex >= agent.TripLegs.Count)
+                return false;
+            agent.TripLegIndex = tripLegIndex;
+            StartLeg(agent, agent.TripLegs[tripLegIndex]);
+            return true;
+        }
+
         float ConsumeCleanRoll()
         {
             if (!_nextCleanRoll.HasValue)
@@ -2935,7 +2946,6 @@ namespace BuildATower
                 agent.TripLegs = legs;
                 agent.TripLegIndex = 0;
                 ClearStallSigns(agent);
-                ApplyTripWalkStress(agent);
                 StartLeg(agent, legs[0]);
                 return true;
             }
@@ -3431,6 +3441,8 @@ namespace BuildATower
                 agent.Phase = AgentPhase.Moving;
                 if (agent.Path.Count > 0)
                     agent.PathStuckMinutes = 0f;
+                if (leg.Kind == TransitLegKind.Walk)
+                    ApplyElevatorWalkStress(agent);
                 return;
             }
 
@@ -3454,7 +3466,10 @@ namespace BuildATower
                 if (allowReplan)
                     ReplanTrip(agent, allowReplan: false);
                 else
+                {
                     StallInPlace(agent);
+                    ApplyStallSigns(agent);
+                }
                 return;
             }
 
@@ -3845,7 +3860,6 @@ namespace BuildATower
                 agent.TripLegIndex = 0;
                 agent.PathStuckMinutes = 0f;
                 ClearStallSigns(agent);
-                ApplyTripWalkStress(agent);
                 StartLeg(agent, legs[0], allowReplan);
                 return;
             }
@@ -3874,29 +3888,24 @@ namespace BuildATower
             agent.StallStairsSign = stairsSign;
         }
 
-        static void ApplyTripWalkStress(Agent agent)
+        static void ApplyElevatorWalkStress(Agent agent)
         {
             var legs = agent.TripLegs;
-            if (legs == null) return;
+            var i = agent.TripLegIndex;
+            if (legs == null || i < 0 || i >= legs.Count)
+                return;
 
-            for (var i = 0; i < legs.Count; i++)
-            {
-                var leg = legs[i];
-                if (leg == null || leg.Kind != TransitLegKind.Walk)
-                    continue;
+            var prevElevator = i > 0 && legs[i - 1] != null &&
+                               legs[i - 1].Kind == TransitLegKind.Elevator;
+            var nextElevator = i + 1 < legs.Count && legs[i + 1] != null &&
+                               legs[i + 1].Kind == TransitLegKind.Elevator;
+            if (!prevElevator && !nextElevator)
+                return;
 
-                var prevElevator = i > 0 && legs[i - 1] != null &&
-                                   legs[i - 1].Kind == TransitLegKind.Elevator;
-                var nextElevator = i + 1 < legs.Count && legs[i + 1] != null &&
-                                   legs[i + 1].Kind == TransitLegKind.Elevator;
-                if (!prevElevator && !nextElevator)
-                    continue;
-
-                var walkCells = leg.Cells != null ? leg.Cells.Count : 0;
-                var add = WalkStressRules.ExtraStress(WalkStressRules.ResolveBand(agent), walkCells);
-                if (add > 0)
-                    agent.Stress = Mathf.Min(100f, agent.Stress + add);
-            }
+            var walkCells = agent.Path != null ? agent.Path.Count : 0;
+            var add = WalkStressRules.ExtraStress(WalkStressRules.ResolveBand(agent), walkCells);
+            if (add > 0)
+                agent.Stress = Mathf.Min(100f, agent.Stress + add);
         }
 
         static bool IsCurrentStairsLeg(Agent agent)

@@ -197,6 +197,27 @@ namespace BuildATower.Tests
 
             Assert.IsTrue(agents.BeginTripForTests(
                 agent, agent.Cell, new Vector2Int(26, 4), AgentPhase.Working, grid));
+            Assert.AreEqual(0f, agent.Stress);
+            Assert.Greater(agent.TripLegs.Count, 2);
+            Assert.AreEqual(TransitLegKind.Walk, agent.TripLegs[0].Kind);
+            Assert.AreEqual(TransitLegKind.Elevator, agent.TripLegs[1].Kind);
+
+            var exitWalkIndex = -1;
+            for (var i = 1; i < agent.TripLegs.Count; i++)
+            {
+                var leg = agent.TripLegs[i];
+                if (leg.Kind != TransitLegKind.Walk)
+                    continue;
+                if (agent.TripLegs[i - 1].Kind != TransitLegKind.Elevator)
+                    continue;
+                if (leg.Cells == null || leg.Cells.Count != 27)
+                    continue;
+                exitWalkIndex = i;
+                break;
+            }
+
+            Assert.GreaterOrEqual(exitWalkIndex, 0);
+            Assert.IsTrue(agents.StartTripLegForTests(agent, exitWalkIndex));
             Assert.AreEqual(55f, agent.Stress);
         }
 
