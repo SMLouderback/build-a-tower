@@ -99,6 +99,7 @@ namespace BuildATower
         readonly System.Random _newsRng = new();
         readonly List<int> _patrolFloors = new();
         readonly List<int> _criminalFloors = new();
+        AgentProblemBubbleLayer _problemBubbles;
         int _lastDayIndex;
         bool _subscribed;
 
@@ -392,7 +393,12 @@ namespace BuildATower
                 EconomySystem.CountResearcherPool(build.Grid));
             SampleAgentsForMaps(_clock.LastTickGameMinutes);
             if (agentView != null)
+            {
                 agentView.Sync(_agents.Agents, build?.Grid);
+                _problemBubbles ??= new AgentProblemBubbleLayer(agentView.transform);
+                _problemBubbles.Sync(_agents.Agents, ViewportCull.FromCamera(Camera.main));
+                _problemBubbles.Pulse(Time.time, Camera.main != null ? Camera.main.orthographicSize : 12f);
+            }
             TickPowerSystems(_clock.LastTickGameMinutes);
             TickCleanliness(_clock.LastTickGameMinutes);
         }
