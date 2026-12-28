@@ -294,8 +294,33 @@ namespace BuildATower.Tests
                 Stress = 7f
             };
             agents.AddAgentForTests(agent);
+
+            Assert.IsTrue(router.TryShaftWalkPaths(
+                new Vector2Int(0, 0), new Vector2Int(39, 4),
+                elevators.Shafts[0], out _, out var fromShaft));
+            Assert.AreEqual(40, fromShaft.Count);
+
             Assert.IsTrue(agents.BeginTripForTests(
                 agent, agent.Cell, new Vector2Int(39, 4), AgentPhase.Working, grid));
+            Assert.AreEqual(7f, agent.Stress);
+            Assert.Greater(agent.TripLegs.Count, 2);
+
+            var exitWalkIndex = -1;
+            for (var i = 1; i < agent.TripLegs.Count; i++)
+            {
+                var leg = agent.TripLegs[i];
+                if (leg.Kind != TransitLegKind.Walk)
+                    continue;
+                if (agent.TripLegs[i - 1].Kind != TransitLegKind.Elevator)
+                    continue;
+                if (leg.Cells == null || leg.Cells.Count != 40)
+                    continue;
+                exitWalkIndex = i;
+                break;
+            }
+
+            Assert.GreaterOrEqual(exitWalkIndex, 0);
+            Assert.IsTrue(agents.StartTripLegForTests(agent, exitWalkIndex));
             Assert.AreEqual(7f, agent.Stress);
         }
     }
