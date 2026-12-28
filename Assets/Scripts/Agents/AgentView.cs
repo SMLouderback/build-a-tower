@@ -53,7 +53,7 @@ namespace BuildATower
         void LateUpdate()
         {
             if (_lastAgents != null && !CurrentViewport().SameAs(_lastViewport))
-                Sync(_lastAgents, _lastGrid);
+                Sync(_lastAgents, _lastGrid, true);
         }
 
         Sprite _dot;
@@ -70,7 +70,9 @@ namespace BuildATower
 
         public void Sync(IReadOnlyList<Agent> agents) => Sync(agents, null);
 
-        public void Sync(IReadOnlyList<Agent> agents, TowerGrid grid)
+        public void Sync(IReadOnlyList<Agent> agents, TowerGrid grid) => Sync(agents, grid, false);
+
+        void Sync(IReadOnlyList<Agent> agents, TowerGrid grid, bool cameraOnly)
         {
             EnsureDotSprite();
             _lastAgents = agents;
@@ -84,12 +86,11 @@ namespace BuildATower
             for (var i = 0; agents != null && i < agents.Count; i++)
             {
                 var agent = agents[i];
-                if (!ShouldRenderSprite(agent)) continue;
+                if (!IsVisibleInViewport(agent, viewport, grid)) continue;
                 var p = agent.WorldPosition;
-                if (!viewport.Intersects(new Rect(p.x - 1f, agent.Cell.y - 1f, 2f, 3f))) continue;
-                if (IsHiddenBehindElevatorShaft(agent, grid)) continue;
 
-                if (!_active.TryGetValue(agent, out var slot))
+                var isNew = !_active.TryGetValue(agent, out var slot);
+                if (isNew)
                 {
                     if (_free.Count == 0 && !releasedStale)
                     {
@@ -110,6 +111,7 @@ namespace BuildATower
                 }
                 if (slot.Seen == _syncVersion) continue;
                 slot.Seen = _syncVersion;
+                if (cameraOnly && !isNew) continue;
 
                 var sr = slot.Renderer;
                 sr.enabled = true;
@@ -184,12 +186,10 @@ namespace BuildATower
             for (var i = 0; agents != null && i < agents.Count; i++)
             {
                 var agent = agents[i];
-                if (!ShouldRenderSprite(agent)) continue;
+                if (agent == null) continue;
                 if (!_active.TryGetValue(agent, out var slot) || slot.Retained) continue;
-                var p = agent.WorldPosition;
-                if (!viewport.Intersects(new Rect(p.x - 1f, agent.Cell.y - 1f, 2f, 3f))) continue;
-                if (IsHiddenBehindElevatorShaft(agent, grid)) continue;
-                slot.Retained = true;
+                if (IsVisibleInViewport(agent, viewport, grid))
+                    slot.Retained = true;
             }
 
             _release.Clear();
@@ -236,6 +236,14 @@ namespace BuildATower
         {
             if (agent.Phase == AgentPhase.WaitingAtElevator) return true;
             return agent.Phase == AgentPhase.Moving && grid.IsElevatorCoveringCell(agent.Cell);
+        }
+
+        static bool IsVisibleInViewport(Agent agent, ViewportCull viewport, TowerGrid grid)
+        {
+            if (!ShouldRenderSprite(agent)) return false;
+            var p = agent.WorldPosition;
+            return viewport.Intersects(new Rect(p.x - 1f, agent.Cell.y - 1f, 2f, 3f)) &&
+                   !IsHiddenBehindElevatorShaft(agent, grid);
         }
 
         public static bool ShouldRenderSprite(Agent agent) =>
