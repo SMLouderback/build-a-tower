@@ -381,6 +381,40 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void Handyman_stays_stuck_with_stall_sign_when_repair_path_cannot_start()
+        {
+            var grid = new TowerGrid();
+            Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _));
+            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(3, 0), out _));
+            Assert.IsTrue(grid.TryPlace(Maintenance(), new Vector2Int(0, 1), out var maint));
+            Assert.IsTrue(grid.TryPlace(Office(), new Vector2Int(5, 1), out _));
+            for (var x = 5; x < 14; x++)
+                Assert.IsTrue(grid.TryPlaceScaffold(new Vector2Int(x, 2), out _));
+            Assert.IsTrue(grid.TryPlace(Office(), new Vector2Int(5, 3), out var unreachable));
+            unreachable.Condition = 55;
+            maint.SetStaffedWorkers(1);
+
+            var agents = CreateAgents(grid);
+            agents.SyncHomes(grid);
+            var handyman = agents.Agents.Single(a => a.Role == AgentRole.Handyman);
+            PlaceAtRoom(handyman, maint);
+            handyman.Phase = AgentPhase.AtHome;
+            var clock = new GameClock(1f, 12 * 60);
+
+            Assert.IsTrue(agents.TryAssignServiceJobs(grid));
+            Assert.AreSame(unreachable, handyman.ServiceTarget);
+            Assert.IsTrue(IsMovementStuck(handyman));
+            Assert.IsTrue(handyman.StallElevatorSign || handyman.StallStairsSign);
+
+            agents.Tick(1f, clock, grid);
+
+            Assert.IsTrue(IsMovementStuck(handyman));
+            Assert.AreSame(unreachable, handyman.ServiceTarget);
+            Assert.AreEqual(AgentPhase.Moving, handyman.Phase);
+            Assert.AreNotEqual(AgentPhase.AtHome, handyman.Phase);
+        }
+
+        [Test]
         public void Handyman_takes_queued_event_hall_repair_job()
         {
             var grid = new TowerGrid();

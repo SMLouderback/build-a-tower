@@ -193,6 +193,14 @@ namespace BuildATower
             TowerGrid grid) =>
             BeginTrip(agent, spawnIfOutside, to, after, grid);
 
+        /// <summary>Test hook for day-crowd hall dwell and optional shop exit.</summary>
+        public void UpdateEventHallDwellForTests(
+            Agent agent,
+            float deltaGameMinutes,
+            TowerGrid grid,
+            GameClock clock) =>
+            UpdateEventHallDwell(agent, deltaGameMinutes, grid, clock);
+
         public bool StartTripLegForTests(Agent agent, int tripLegIndex)
         {
             if (agent?.TripLegs == null ||
@@ -1575,7 +1583,12 @@ namespace BuildATower
                     : RoomConditionRules.RepairMinutes(
                         ResearchEffects.RepairMinutesMultiplier(_research));
                 agent.ServiceCleanProgress = 0f;
-                return TryBeginServiceTrip(agent, grid, target, workMinutes);
+                if (TryBeginServiceTrip(agent, grid, target, workMinutes))
+                    return true;
+                if (IsMovementStuck(agent))
+                    return true;
+                ClearServiceClaim(agent);
+                return false;
             }
 
             return false;
@@ -2634,11 +2647,16 @@ namespace BuildATower
             agent.VisitDwellRemaining = 0f;
             var exitCell = LobbyExitCell(grid, agent.Cell.x);
             // One optional shop stop, then leave via lobby.
-            if (agent.CommercialTripDay != clock.DayIndex &&
-                TryBeginCommercialTrip(agent, grid, clock, AgentPhase.Outside))
+            if (agent.CommercialTripDay != clock.DayIndex)
             {
-                agent.ReturnCell = exitCell;
-                return;
+                if (TryBeginCommercialTrip(agent, grid, clock, AgentPhase.Outside))
+                {
+                    agent.ReturnCell = exitCell;
+                    return;
+                }
+
+                if (agent.VisitTarget != null)
+                    return;
             }
 
             BeginTrip(agent, agent.Cell, exitCell, AgentPhase.Outside, grid);

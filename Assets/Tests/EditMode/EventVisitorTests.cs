@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using BuildATower;
 using NUnit.Framework;
@@ -100,6 +101,71 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void Event_visitor_stays_put_when_hall_shop_trip_cannot_start()
+        {
+            var grid = new TowerGrid();
+            Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 20, 0, out _));
+            var hallType = EventHall(120);
+            hallType.size = new Vector2Int(9, 1);
+            Assert.IsTrue(grid.TryPlace(hallType, new Vector2Int(0, 1), out var hall));
+            Assert.IsTrue(grid.TryPlace(TieredFoodShop(0, 4), new Vector2Int(9, 1), out _));
+            var retailType = RetailShop();
+            retailType.requiredStars = 1;
+            Assert.IsTrue(grid.TryPlace(retailType, new Vector2Int(10, 1), out _));
+            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(0, 0), out _));
+            TestPower.Energize(grid);
+
+            var demandAgents = Enumerable.Range(0, 20)
+                .Select(i => new Agent(i, AgentRole.OfficeWorker, null, Vector2Int.zero)
+                {
+                    Wealth = WealthBand.Mid
+                })
+                .ToList();
+            var demand = new ShopDemandSystem();
+            demand.BeginDay(demandAgents, stars: 3, climateMultiplier: 1f);
+
+            var router = new TransitRouter(new StairsPathfinder(), new ElevatorSystem());
+            router.Rebuild(grid);
+            var agents = new AgentSystem(router, shopDemand: demand);
+            var clock = new GameClock(1f, 12 * 60);
+
+            var visitor = new Agent(8001, AgentRole.EventVisitor, hall, hall.Origin)
+            {
+                Phase = AgentPhase.Working,
+                Visible = true,
+                VisitDwellRemaining = 0.01f,
+                CommercialTripDay = -1,
+                DisposableRemaining = 100,
+                DisposableDayIndex = clock.DayIndex,
+                Wealth = WealthBand.Mid
+            };
+            visitor.Cell = new Vector2Int(5, 5);
+            visitor.WorldPosition = new Vector2(5.5f, 5.5f);
+            agents.AddAgentForTests(visitor);
+
+            Assert.IsFalse(agents.TryBeginCommercialTrip(visitor, grid, clock, AgentPhase.Outside),
+                "Unreachable hall cell must keep the shop claim when the walk cannot start.");
+            Assert.NotNull(visitor.VisitTarget);
+            var claimedShop = visitor.VisitTarget;
+            claimedShop.ReleaseVisitorSlot();
+            visitor.VisitTarget = null;
+            visitor.CommercialTripDay = -1;
+            visitor.Phase = AgentPhase.Working;
+            visitor.VisitDwellRemaining = 0.01f;
+
+            agents.UpdateEventHallDwellForTests(visitor, 1f, grid, clock);
+
+            Assert.NotNull(visitor.VisitTarget);
+            Assert.AreEqual(clock.DayIndex, visitor.CommercialTripDay);
+            Assert.AreEqual(1, visitor.VisitTarget.ConcurrentVisitors);
+            Assert.IsTrue(AgentSystem.IsMovementStuck(visitor));
+            Assert.AreNotEqual(
+                AgentPhase.Outside,
+                visitor.PhaseAfterMove,
+                "Failed shop start must not queue lobby exit.");
+        }
+
+        [Test]
         public void SyncEventVisitors_skips_spawn_outside_day_window()
         {
             var (grid, hall, agents, _) = SetupHallTower();
@@ -194,6 +260,41 @@ namespace BuildATower.Tests
             so.allowAboveGround = true;
             so.maxOccupants = maxOccupants;
             so.baseIncome = 100;
+            return so;
+        }
+
+        static RoomTypeSO TieredFoodShop(int stars, int slots)
+        {
+            var so = ScriptableObject.CreateInstance<RoomTypeSO>();
+            so.id = "shop_food_fast";
+            so.category = RoomCategory.Commercial;
+            so.size = Vector2Int.one;
+            so.allowAboveGround = true;
+            so.incomeModel = IncomeModel.TrafficVariable;
+            so.baseIncome = 40;
+            so.requiredStars = stars;
+            so.maxOccupants = slots;
+            so.hasActiveHours = true;
+            so.activeHoursStart = 11 * 60;
+            so.activeHoursEnd = 21 * 60;
+            return so;
+        }
+
+        static RoomTypeSO RetailShop()
+        {
+            var so = ScriptableObject.CreateInstance<RoomTypeSO>();
+            so.id = "shop_retail";
+            so.category = RoomCategory.Commercial;
+            so.buildFamily = BuildFamily.Shops;
+            so.buildSubgroup = BuildSubgroup.Retail;
+            so.size = Vector2Int.one;
+            so.allowAboveGround = true;
+            so.incomeModel = IncomeModel.TrafficVariable;
+            so.baseIncome = 20;
+            so.maxOccupants = 4;
+            so.hasActiveHours = true;
+            so.activeHoursStart = 11 * 60;
+            so.activeHoursEnd = 21 * 60;
             return so;
         }
     }
