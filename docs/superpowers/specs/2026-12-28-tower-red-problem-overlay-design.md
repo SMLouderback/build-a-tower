@@ -89,9 +89,9 @@ Legacy dirty rooms with no clean minutes still materialize clean work through th
 
 ## 5. Saves
 
-`RoomSnapshotV1` stores `dirtySinceTotalMinutes`. Unset is `-1`.
+`RoomSnapshotV1` stores `dirtySinceTotalMinutes`. Runtime unset is `-1`.
 
-Capture writes the current clock. Restore loads it. If a restored room is dirty and the stored value is unset, set the clock to the load-time absolute game minutes. If the restored room is clean, the clock stays unset.
+Capture writes the current clock. Restore loads it. Unity save JSON writes a missing field as `0`. A new tower starts at 6:00, so absolute minute 0 is not a live dirt stamp. If a restored room is dirty and the stored value is `<= 0`, set the clock to the load-time absolute game minutes. If the restored room is clean, the clock stays unset.
 
 ## 6. Presentation
 
