@@ -536,7 +536,7 @@ namespace BuildATower
             }
 
             room = new RoomInstance(_nextId++, type, origin, type.size);
-            RoomArtVariants.AssignIfUnset(room);
+            OfficeCutawayArt.AssignArtVariantIfUnset(room);
             RegisterBehindTransit(room, footprint);
             return true;
         }
