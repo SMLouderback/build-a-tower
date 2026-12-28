@@ -37,7 +37,13 @@ namespace BuildATower
       _roomRoot = CreateChild(parent, "ProblemRoomWashes");
     }
 
-    public void SyncPeople(IReadOnlyList<Agent> agents, ViewportCull viewport)
+    public void SyncPeople(IReadOnlyList<Agent> agents, ViewportCull viewport) =>
+      SyncPeople(agents, viewport, null);
+
+    public void SyncPeople(
+      IReadOnlyList<Agent> agents,
+      ViewportCull viewport,
+      IReadOnlyList<RoomInstance> rooms)
     {
       _seenInts.Clear();
       _seenLongs.Clear();
@@ -62,18 +68,33 @@ namespace BuildATower
         {
           var agent = agents[i];
           if (agent == null || !ProblemOverlayRules.WaiterNeedsWash(agent)) continue;
-          var key = LandingKey(agent.ElevatorShaftId, agent.Cell.y);
+          var floor = agent.Cell.y;
+          var key = LandingKey(agent.ElevatorShaftId, floor);
           if (_seenLongs.Contains(key)) continue;
-          if (!ProblemOverlayRules.LandingNeedsWash(agents, agent.ElevatorShaftId, agent.Cell.y))
+          if (!ProblemOverlayRules.LandingNeedsWash(agents, agent.ElevatorShaftId, floor))
             continue;
-          if (!IntersectsCell(agent.Cell, viewport)) continue;
+
+          var shaft = FindElevatorShaft(rooms, agent.ElevatorShaftId);
+          var cullCell = shaft != null ? new Vector2Int(shaft.Origin.x, floor) : agent.Cell;
+          if (!IntersectsCell(cullCell, viewport)) continue;
           _seenLongs.Add(key);
-          EnsureLandingPlate(key, agent.Cell);
+          if (shaft != null)
+            EnsureLandingPlate(key, shaft.Origin.x, floor);
+          else
+            EnsureLandingPlate(key, agent.Cell);
         }
       }
 
       ReleaseStale(_personPlates, _seenInts, _staleInts);
       ReleaseStale(_landingPlates, _seenLongs, _staleLongs);
+    }
+
+    public float LandingWashXForTests(int shaftId, int floor)
+    {
+      var key = LandingKey(shaftId, floor);
+      return _landingPlates.TryGetValue(key, out var sr) && sr != null
+        ? sr.transform.position.x
+        : float.NaN;
     }
 
     public void SyncRooms(
@@ -116,6 +137,19 @@ namespace BuildATower
 
     static long LandingKey(int shaftId, int floor) => ((long)shaftId << 32) | (uint)floor;
 
+    static RoomInstance FindElevatorShaft(IReadOnlyList<RoomInstance> rooms, int shaftId)
+    {
+      if (rooms == null) return null;
+      for (var i = 0; i < rooms.Count; i++)
+      {
+        var room = rooms[i];
+        if (room == null || room.InstanceId != shaftId || room.Type == null) continue;
+        if (room.Type.isElevatorShaft) return room;
+      }
+
+      return null;
+    }
+
     static bool IntersectsAgent(Agent agent, ViewportCull viewport)
     {
       var pos = agent.WorldPosition;
@@ -142,7 +176,10 @@ namespace BuildATower
       Tint(sr);
     }
 
-    void EnsureLandingPlate(long key, Vector2Int cell)
+    void EnsureLandingPlate(long key, Vector2Int cell) =>
+      EnsureLandingPlate(key, cell.x, cell.y);
+
+    void EnsureLandingPlate(long key, int cellX, int cellY)
     {
       if (!_landingPlates.TryGetValue(key, out var sr))
       {
@@ -151,7 +188,7 @@ namespace BuildATower
         _landingPlates[key] = sr;
       }
 
-      sr.transform.position = new Vector3(cell.x + 0.5f, cell.y + 0.5f, 0f);
+      sr.transform.position = new Vector3(cellX + 0.5f, cellY + 0.5f, 0f);
       sr.transform.localScale = Vector3.one;
       Tint(sr);
     }

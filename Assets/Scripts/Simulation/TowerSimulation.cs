@@ -100,6 +100,7 @@ namespace BuildATower
         readonly List<int> _patrolFloors = new();
         readonly List<int> _criminalFloors = new();
         AgentProblemBubbleLayer _problemBubbles;
+        ProblemOverlayLayer _problemOverlay;
         int _lastDayIndex;
         bool _subscribed;
 
@@ -398,6 +399,13 @@ namespace BuildATower
                 _problemBubbles ??= new AgentProblemBubbleLayer(agentView.transform);
                 _problemBubbles.Sync(_agents.Agents, ViewportCull.FromCamera(Camera.main));
                 _problemBubbles.Pulse(Time.time, Camera.main != null ? Camera.main.orthographicSize : 12f);
+                _problemOverlay ??= new ProblemOverlayLayer(agentView.transform);
+                var now = _clock.DayIndex * GameClock.MinutesPerDay + _clock.MinuteOfDay;
+                _problemOverlay.SyncPeople(
+                    _agents.Agents,
+                    ViewportCull.FromCamera(Camera.main),
+                    build?.Grid?.Rooms);
+                _problemOverlay.Pulse(Time.time);
             }
             TickPowerSystems(_clock.LastTickGameMinutes);
             TickCleanliness(_clock.LastTickGameMinutes);

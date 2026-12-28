@@ -52,6 +52,28 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void Landing_plate_uses_shaft_origin_when_rooms_are_supplied()
+        {
+            var layer = new ProblemOverlayLayer(new GameObject("overlay").transform);
+            var shaftType = ScriptableObject.CreateInstance<RoomTypeSO>();
+            shaftType.id = "elevator_shaft";
+            shaftType.isElevatorShaft = true;
+            shaftType.size = new Vector2Int(1, 4);
+            var shaft = new RoomInstance(11, shaftType, new Vector2Int(7, 0), shaftType.size);
+            var maid = new Agent(3, AgentRole.Maid, null, new Vector2Int(6, 2))
+            {
+                Visible = true,
+                Phase = AgentPhase.WaitingAtElevator,
+                ElevatorShaftId = 11,
+                ElevatorWaitMinutes = 6f,
+                WorldPosition = new Vector2(6.4f, 2.5f)
+            };
+            layer.SyncPeople(new[] { maid }, default, new[] { shaft });
+            Assert.AreEqual(1, layer.ActiveLandingWashCount);
+            Assert.AreEqual(7.5f, layer.LandingWashXForTests(11, 2), 0.01f);
+        }
+
+        [Test]
         public void Long_wait_landing_gets_one_plate()
         {
             var layer = new ProblemOverlayLayer(new GameObject("overlay").transform);
