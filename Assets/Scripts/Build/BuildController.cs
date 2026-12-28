@@ -1819,16 +1819,29 @@ namespace BuildATower
             }
         }
 
+        public void ResetRoomVisualSnapshots()
+        {
+            if (view != null) view.ResetVisualSnapshots();
+        }
+
         public void RepaintAllRooms()
         {
             if (view == null || Grid == null) return;
-            foreach (var room in Grid.Rooms)
+            view.BeginSnapshotBatch();
+            try
             {
-                if (room?.Type == null) continue;
-                if (IsVisibleTransit(room)) continue;
-                view.PaintRoom(room, IsOpaqueTransitOwnedCell);
+                foreach (var room in Grid.Rooms)
+                {
+                    if (room?.Type == null) continue;
+                    if (IsVisibleTransit(room)) continue;
+                    view.PaintRoom(room, IsOpaqueTransitOwnedCell);
+                }
+                RepaintAllVisibleTransit();
             }
-            RepaintAllVisibleTransit();
+            finally
+            {
+                view.EndSnapshotBatch();
+            }
         }
 
         void RepaintAllVisibleTransit()

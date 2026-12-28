@@ -299,7 +299,10 @@ namespace BuildATower
                 RebuildRoutingAndAgents();
                 BeginDailyDemand();
                 if (build != null)
+                {
+                    build.ResetRoomVisualSnapshots();
                     build.RepaintAllRooms();
+                }
                 GameSession.CompleteLoad();
                 return;
             }
@@ -399,64 +402,75 @@ namespace BuildATower
         float _lastSickShare;
         bool _sickShareKnown;
 
+        readonly HashSet<int> _healthSewageFloors = new();
+        readonly Dictionary<int, int> _healthGuestsByFloor = new();
+        readonly HashSet<RoomInstance> _healthGuestHotels = new();
+        readonly Dictionary<int, bool> _healthTrashCovered = new();
+        readonly Dictionary<int, int> _healthSickRoomsByFloor = new();
+        readonly List<int> _healthClinicFloors = new();
+        readonly List<int> _healthMedicalFloors = new();
+        readonly List<float> _healthMedicalScales = new();
+        readonly HashSet<int> _healthTenantFloors = new();
+
         public void TickHealth(float deltaGameMinutes)
         {
             var grid = build?.Grid;
             if (_health == null || grid == null || _agents == null || deltaGameMinutes <= 0f) return;
 
+            _healthSewageFloors.Clear();
+            _healthGuestsByFloor.Clear();
+            _healthGuestHotels.Clear();
+            _healthTrashCovered.Clear();
+            _healthSickRoomsByFloor.Clear();
+            _healthClinicFloors.Clear();
+            _healthMedicalFloors.Clear();
+            _healthMedicalScales.Clear();
+            _healthTenantFloors.Clear();
+
             var rooms = grid.Rooms;
-            var sewageFloors = new HashSet<int>();
-            var guestsByFloor = new Dictionary<int, int>();
-            var guestHotels = new HashSet<RoomInstance>();
             foreach (var agent in _agents.Agents)
             {
                 if (agent == null || agent.Role != AgentRole.HotelGuest) continue;
                 if (agent.Phase == AgentPhase.Outside || agent.HomeRoom == null) continue;
                 var floor = agent.HomeRoom.Origin.y;
-                guestsByFloor.TryGetValue(floor, out var count);
-                guestsByFloor[floor] = count + 1;
-                guestHotels.Add(agent.HomeRoom);
+                _healthGuestsByFloor.TryGetValue(floor, out var count);
+                _healthGuestsByFloor[floor] = count + 1;
+                _healthGuestHotels.Add(agent.HomeRoom);
             }
 
-            var trashCovered = new Dictionary<int, bool>();
-            foreach (var hotel in guestHotels)
+            foreach (var hotel in _healthGuestHotels)
             {
                 var floor = hotel.Origin.y;
-                var coveredSoFar = !trashCovered.TryGetValue(floor, out var prior) || prior;
-                trashCovered[floor] = coveredSoFar && HealthCoverage.TrashCovers(floor, hotel.Origin.x, rooms);
+                var coveredSoFar = !_healthTrashCovered.TryGetValue(floor, out var prior) || prior;
+                _healthTrashCovered[floor] = coveredSoFar && HealthCoverage.TrashCovers(floor, hotel.Origin.x, rooms);
             }
 
-            var sickRoomsByFloor = new Dictionary<int, int>();
-            var clinicFloors = new List<int>();
-            var medicalFloors = new List<int>();
-            var medicalScales = new List<float>();
-            var tenantFloors = new HashSet<int>();
             for (var i = 0; i < rooms.Count; i++)
             {
                 var room = rooms[i];
                 if (room == null || ReferenceEquals(room.Type, null)) continue;
                 if (RoomAddsSewage(room))
-                    sewageFloors.Add(room.Origin.y);
+                    _healthSewageFloors.Add(room.Origin.y);
                 if (HealthSystem.IsTenantRoom(room))
                 {
-                    tenantFloors.Add(room.Origin.y);
+                    _healthTenantFloors.Add(room.Origin.y);
                     if (room.Sick)
                     {
-                        sickRoomsByFloor.TryGetValue(room.Origin.y, out var sick);
-                        sickRoomsByFloor[room.Origin.y] = sick + 1;
+                        _healthSickRoomsByFloor.TryGetValue(room.Origin.y, out var sick);
+                        _healthSickRoomsByFloor[room.Origin.y] = sick + 1;
                     }
                 }
                 else if (room.Type.id == AgentSystem.ClinicId && !room.IsBroken && room.Powered)
                 {
-                    clinicFloors.Add(room.Origin.y);
+                    _healthClinicFloors.Add(room.Origin.y);
                 }
                 else if (room.Type.id == AgentSystem.MedicalCenterId &&
                          !room.IsBroken &&
                          room.Powered &&
                          room.StaffedWorkers > 0)
                 {
-                    medicalFloors.Add(room.Origin.y);
-                    medicalScales.Add(HealthSystem.MedicalStaffScale(room.StaffedWorkers));
+                    _healthMedicalFloors.Add(room.Origin.y);
+                    _healthMedicalScales.Add(HealthSystem.MedicalStaffScale(room.StaffedWorkers));
                 }
             }
 
@@ -466,18 +480,18 @@ namespace BuildATower
 
             _health.Tick(
                 deltaGameMinutes,
-                guestsByFloor,
-                trashCovered,
-                sickRoomsByFloor,
-                clinicFloors,
+                _healthGuestsByFloor,
+                _healthTrashCovered,
+                _healthSickRoomsByFloor,
+                _healthClinicFloors,
                 CountFloorsWithRooms(grid),
-                sewageFloors,
+                _healthSewageFloors,
                 waterIllness,
                 population: _agents?.Population ?? 0,
-                workingMedicalFloors: medicalFloors,
-                medicalStaffScales: medicalScales);
+                workingMedicalFloors: _healthMedicalFloors,
+                medicalStaffScales: _healthMedicalScales);
 
-            foreach (var floor in tenantFloors)
+            foreach (var floor in _healthTenantFloors)
                 _health.TryMarkSickRoom(floor, deltaGameMinutes, rooms);
 
             var tenants = HealthSystem.CountTenants(rooms, out var sickTenants);

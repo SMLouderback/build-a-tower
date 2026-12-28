@@ -88,6 +88,7 @@ namespace BuildATower
             }
 
             var previous = _suppressDollhouseNeighborRepaint;
+            BeginSnapshotBatch();
             _suppressDollhouseNeighborRepaint = true;
             try
             {
@@ -106,6 +107,7 @@ namespace BuildATower
             }
             finally
             {
+                EndSnapshotBatch();
                 _suppressDollhouseNeighborRepaint = previous;
             }
         }
@@ -122,6 +124,7 @@ namespace BuildATower
             if (room == null) return;
             var id = room.InstanceId;
             _paintedRooms.Remove(id);
+            _snapshots.Remove(id);
             ClearCondemnedOverlay(id);
             ClearDollhouseOverlay(id);
             ClearStairsOverlay(id);
@@ -236,5 +239,143 @@ namespace BuildATower
         }
 
         RoomStateVisualController _roomStateVisuals;
+
+        struct RoomVisualSnapshot : System.IEquatable<RoomVisualSnapshot>
+        {
+            public RoomInstance Room;
+            public Color TileLight;
+            public bool Occupied, Powered, Broken, Dirty, Sick;
+            public int ArtVariant, Stars, GridRevision, Trophies;
+
+            public bool Equals(RoomVisualSnapshot o) =>
+                ReferenceEquals(Room, o.Room) &&
+                TileLight.Equals(o.TileLight) &&
+                Occupied == o.Occupied && Powered == o.Powered &&
+                Broken == o.Broken && Dirty == o.Dirty && Sick == o.Sick &&
+                ArtVariant == o.ArtVariant && Stars == o.Stars &&
+                GridRevision == o.GridRevision && Trophies == o.Trophies;
+        }
+
+        readonly Dictionary<int, RoomVisualSnapshot> _snapshots = new();
+        readonly List<RoomInstance> _changedRooms = new();
+        HashSet<int> _refreshOccupied;
+        int _refreshMinute;
+
+        RoomVisualSnapshot Snapshot(RoomInstance room, HashSet<int> occupied, int minute)
+        {
+            var grid = ResolveTowerGrid();
+            var trophies = 0;
+            if (room.Type.id == TrophyRoomDisplay.RoomTypeId)
+            {
+                var slots = TrophyRoomDisplay.BuildPedestals(ResolveTrophyCase());
+                unchecked
+                {
+                    for (var i = 0; i < slots.Count; i++)
+                        trophies = trophies * 31 + (int)slots[i].Metal;
+                }
+            }
+            return new RoomVisualSnapshot
+            {
+                Room = room,
+                TileLight = InteriorLighting.LightAtMinute(minute),
+                Occupied = occupied == null || occupied.Contains(room.InstanceId),
+                Powered = room.Powered,
+                Broken = room.IsBroken,
+                Dirty = room.Dirty,
+                Sick = room.Sick,
+                ArtVariant = room.ArtVariant,
+                Stars = simulation != null && simulation.Stars != null ? simulation.Stars.CurrentStars : 0,
+                GridRevision = grid != null ? grid.Revision : 0,
+                Trophies = trophies
+            };
+        }
+
+        public void ResetVisualSnapshots() => _snapshots.Clear();
+
+        void RecordSnapshot(RoomInstance room)
+        {
+            if (_recordingRefresh)
+            {
+                _snapshots[room.InstanceId] = Snapshot(room, _refreshOccupied, _refreshMinute);
+                return;
+            }
+            _snapshots[room.InstanceId] = Snapshot(room, CollectOccupiedRoomIds(), CurrentMinuteOfDay());
+        }
+
+        bool _recordingRefresh;
+
+        public int RefreshChangedRooms()
+        {
+            var grid = ResolveTowerGrid();
+            if (grid == null) return 0;
+            SyncViewport();
+            var viewport = CurrentViewport();
+            _refreshOccupied = CollectOccupiedRoomIds();
+            _refreshMinute = CurrentMinuteOfDay();
+            _changedRooms.Clear();
+            var count = 0;
+            var previous = _suppressDollhouseNeighborRepaint;
+            BeginSnapshotBatch();
+            _suppressDollhouseNeighborRepaint = true;
+            try
+            {
+                foreach (var room in grid.Rooms)
+                {
+                    if (room?.Type == null || !viewport.Intersects(room)) continue;
+                    var next = Snapshot(room, _refreshOccupied, _refreshMinute);
+                    if (IsRoomPainted(room) &&
+                        _snapshots.TryGetValue(room.InstanceId, out var old) &&
+                        old.Equals(next))
+                        continue;
+
+                    if (IsVisibleTransit(room))
+                        PaintRoom(room);
+                    else
+                        PaintRoom(room, IsOpaqueTransitOwnedCell);
+                    _changedRooms.Add(room);
+                    count++;
+                }
+
+                if (_changedRooms.Count > 0)
+                {
+                    foreach (var transit in grid.Rooms)
+                    {
+                        if (!IsVisibleTransit(transit) || !viewport.Intersects(transit)) continue;
+                        for (var i = 0; i < _changedRooms.Count; i++)
+                        {
+                            var changed = _changedRooms[i];
+                            if (ReferenceEquals(changed, transit) || IsVisibleTransit(changed)) continue;
+                            if (!Overlaps(transit, changed)) continue;
+                            PaintRoom(transit);
+                            count++;
+                            break;
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                EndSnapshotBatch();
+                _suppressDollhouseNeighborRepaint = previous;
+            }
+            return count;
+        }
+
+        public void BeginSnapshotBatch()
+        {
+            if (_snapshotBatchDepth++ > 0) return;
+            _recordingRefresh = true;
+            _refreshOccupied = CollectOccupiedRoomIds();
+            _refreshMinute = CurrentMinuteOfDay();
+        }
+
+        public void EndSnapshotBatch()
+        {
+            if (_snapshotBatchDepth == 0 || --_snapshotBatchDepth > 0) return;
+            _recordingRefresh = false;
+            _refreshOccupied = null;
+        }
+
+        int _snapshotBatchDepth;
     }
 }

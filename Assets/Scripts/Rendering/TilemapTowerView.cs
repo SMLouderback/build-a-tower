@@ -123,7 +123,7 @@ namespace BuildATower
             var bucket = simulation.Clock.MinuteOfDay / LightingBucketMinutes;
             if (bucket == _lastLightingBucket) return;
             _lastLightingBucket = bucket;
-            build.RepaintAllRooms();
+            RefreshChangedRooms();
         }
 
         void SyncIssueBadges()
@@ -257,6 +257,7 @@ namespace BuildATower
             }
             finally
             {
+                RecordSnapshot(room);
                 if (repaintNeighbors)
                     RepaintDollhouseEdgeNeighbors(room, skipCell);
             }
@@ -293,6 +294,7 @@ namespace BuildATower
                 return;
             }
             TrackPaintedRoom(room);
+            _snapshots.Remove(room.InstanceId);
             var occupied = CollectOccupied(room);
             var color = RoomPaintColor(room);
 
@@ -409,6 +411,8 @@ namespace BuildATower
 
         public void ClearRoom(RoomInstance room)
         {
+            if (room != null)
+                _snapshots.Remove(room.InstanceId);
             if (IsRoomPainted(room))
                 _paintedRooms.Remove(room.InstanceId);
             var repaintNeighbors = room != null && !_suppressDollhouseNeighborRepaint;
@@ -470,6 +474,13 @@ namespace BuildATower
         {
             var map = structureMap ? structureTilemap : roomsTilemap;
             map.SetTile(ToTileCell(cell), null);
+            foreach (var painted in _paintedRooms)
+            {
+                var room = painted.Value;
+                if (cell.x >= room.Origin.x && cell.x < room.Origin.x + room.Size.x &&
+                    cell.y >= room.Origin.y && cell.y < room.Origin.y + room.Size.y)
+                    _snapshots.Remove(painted.Key);
+            }
         }
 
         public void SetGhost(Vector2Int origin, Vector2Int size, Color color, bool valid)
@@ -1185,6 +1196,7 @@ namespace BuildATower
                         neighbor,
                         occupied,
                         skipCell ?? IsOpaqueTransitOwnedCell);
+                    RecordSnapshot(neighbor);
                 }
             }
             finally
