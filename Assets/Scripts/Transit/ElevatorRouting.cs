@@ -9,12 +9,12 @@ namespace BuildATower
         public const float StairsOverCapStressPerFloor = 25f;
         public const float AtriumOverCapStressPerFloor = 6.25f;
 
-        public const float WaitWeight = 3f;
+        public const float WaitWeight = 8f;
         public const float BoardCycleMinutes = 2f;
         public const float BusyPenaltyMinutes = 1.5f;
-        public const float SwitchImproveRatio = 0.25f;
-        public const float RescoreIntervalGameMinutes = 10f;
-        public const float SwitchCooldownGameMinutes = 30f;
+        public const float SwitchImproveRatio = 0.10f;
+        public const float RescoreIntervalGameMinutes = 4f;
+        public const float SwitchCooldownGameMinutes = 8f;
 
         public static float StairsOverCapPenalty(int stairFloorSpan) =>
             Math.Max(0, stairFloorSpan - StairsComfortFloorSpan) * StairsOverCapPenaltyPerFloor;
@@ -39,7 +39,8 @@ namespace BuildATower
         {
             if (alternateScore >= currentScore) return false;
             var improve = (currentScore - alternateScore) / Math.Max(1f, currentScore);
-            return improve >= SwitchImproveRatio;
+            const float ratioEpsilon = 1e-4f;
+            return improve + ratioEpsilon >= SwitchImproveRatio;
         }
 
         /// <summary>

@@ -165,7 +165,7 @@ namespace BuildATower.Tests
         [Test]
         public void Score_uses_wait_weight_constant()
         {
-            Assert.AreEqual(3f, ElevatorRouting.WaitWeight);
+            Assert.AreEqual(8f, ElevatorRouting.WaitWeight);
             Assert.AreEqual(
                 10f + ElevatorRouting.WaitWeight * 2f,
                 ElevatorRouting.Score(10, 2f));
@@ -174,9 +174,9 @@ namespace BuildATower.Tests
         [Test]
         public void IsMeaningfullyBetter_requires_switch_improve_ratio()
         {
-            Assert.AreEqual(0.25f, ElevatorRouting.SwitchImproveRatio);
-            Assert.IsFalse(ElevatorRouting.IsMeaningfullyBetter(100f, 90f));
-            Assert.IsTrue(ElevatorRouting.IsMeaningfullyBetter(100f, 75f));
+            Assert.AreEqual(0.10f, ElevatorRouting.SwitchImproveRatio);
+            Assert.IsFalse(ElevatorRouting.IsMeaningfullyBetter(100f, 91f));
+            Assert.IsTrue(ElevatorRouting.IsMeaningfullyBetter(100f, 90f));
             Assert.IsFalse(ElevatorRouting.IsMeaningfullyBetter(50f, 50f));
             Assert.IsFalse(ElevatorRouting.IsMeaningfullyBetter(40f, 50f));
         }
@@ -285,12 +285,12 @@ namespace BuildATower.Tests
         [Test]
         public void Routing_constants_match_brief()
         {
-            Assert.AreEqual(3f, ElevatorRouting.WaitWeight);
+            Assert.AreEqual(8f, ElevatorRouting.WaitWeight);
             Assert.AreEqual(2f, ElevatorRouting.BoardCycleMinutes);
             Assert.AreEqual(1.5f, ElevatorRouting.BusyPenaltyMinutes);
-            Assert.AreEqual(0.25f, ElevatorRouting.SwitchImproveRatio);
-            Assert.AreEqual(10f, ElevatorRouting.RescoreIntervalGameMinutes);
-            Assert.AreEqual(30f, ElevatorRouting.SwitchCooldownGameMinutes);
+            Assert.AreEqual(0.10f, ElevatorRouting.SwitchImproveRatio);
+            Assert.AreEqual(4f, ElevatorRouting.RescoreIntervalGameMinutes);
+            Assert.AreEqual(8f, ElevatorRouting.SwitchCooldownGameMinutes);
         }
 
         [Test]
@@ -484,6 +484,7 @@ namespace BuildATower.Tests
             var goal = new Vector2Int(7, 4);
 
             Assert.IsTrue(elevators.TryEnqueue(1000, crowded.X, 0, ElevatorDirection.Up));
+            Assert.IsTrue(elevators.TryEnqueue(1001, empty.X, 0, ElevatorDirection.Up));
             PutAgentWaitingOnShaft(agent, elevators, crowded, goal, AgentPhase.Working);
 
             Assert.IsFalse(
@@ -494,10 +495,10 @@ namespace BuildATower.Tests
                 0);
 
             // Make alternate clearly better, but still inside switch cooldown.
-            for (var id = 1001; id < 1001 + 20; id++)
+            for (var id = 1002; id < 1002 + 20; id++)
                 Assert.IsTrue(elevators.TryEnqueue(id, crowded.X, 0, ElevatorDirection.Up));
             agent.NextElevatorRescoreTotalMinutes = 0f;
-            agent.LastElevatorSwitchTotalMinutes = 90f;
+            agent.LastElevatorSwitchTotalMinutes = 95f;
 
             Assert.IsFalse(
                 agents.TryRescoreElevatorWait(agent, totalMinutes: 100f),
