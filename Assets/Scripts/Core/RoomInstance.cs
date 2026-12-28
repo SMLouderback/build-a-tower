@@ -203,7 +203,7 @@ namespace BuildATower
         {
             if (minutes <= 0f) return;
             if (!Dirty || DirtySinceTotalMinutes < 0f)
-                DirtySinceTotalMinutes = nowTotalMinutes;
+                DirtySinceTotalMinutes = nowTotalMinutes > 0f ? nowTotalMinutes : -1f;
             Dirty = true;
             CleanWorkRemaining += minutes;
         }

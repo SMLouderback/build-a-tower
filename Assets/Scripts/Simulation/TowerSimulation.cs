@@ -404,7 +404,8 @@ namespace BuildATower
                 _problemOverlay.SyncPeople(
                     _agents.Agents,
                     ViewportCull.FromCamera(Camera.main),
-                    build?.Grid?.Rooms);
+                    build?.Grid?.Rooms,
+                    build?.Grid);
                 _problemOverlay.Pulse(Time.time);
             }
             TickPowerSystems(_clock.LastTickGameMinutes);
