@@ -44,7 +44,33 @@ namespace BuildATower
             _ => AgentDressTier.Basic
         };
 
+        const int SheetRoleCount = (int)AgentRole.Doctor + 1;
+        const int SheetGenderCount = (int)AgentGender.Female + 1;
+        const int SheetWealthCount = (int)WealthBand.Premium + 1;
+        static readonly string[] SheetKeyCache = CreateSheetKeyCache();
+
+        static string[] CreateSheetKeyCache()
+        {
+            var cache = new string[SheetRoleCount * SheetGenderCount * SheetWealthCount];
+            for (var r = 0; r < SheetRoleCount; r++)
+            for (var g = 0; g < SheetGenderCount; g++)
+            for (var w = 0; w < SheetWealthCount; w++)
+                cache[(r * SheetGenderCount + g) * SheetWealthCount + w] =
+                    BuildSheetKey((AgentRole)r, (AgentGender)g, (WealthBand)w);
+            return cache;
+        }
+
         public static string ResolveSheetKey(AgentRole role, AgentGender gender, WealthBand wealth)
+        {
+            var r = (int)role;
+            var g = (int)gender;
+            var w = (int)wealth;
+            if ((uint)r < SheetRoleCount && (uint)g < SheetGenderCount && (uint)w < SheetWealthCount)
+                return SheetKeyCache[(r * SheetGenderCount + g) * SheetWealthCount + w];
+            return BuildSheetKey(role, gender, wealth);
+        }
+
+        static string BuildSheetKey(AgentRole role, AgentGender gender, WealthBand wealth)
         {
             var genderSlug = gender == AgentGender.Female ? "female" : "male";
             if (role == AgentRole.Criminal)

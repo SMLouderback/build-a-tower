@@ -336,6 +336,167 @@ namespace BuildATower.Tests
             Assert.IsNotNull(overlay.sprite);
         }
 
+        [TestCase("build")]
+        [TestCase("room")]
+        [TestCase("cell")]
+        public void Offscreen_build_or_paint_immediately_refreshes_visible_neighbor_while_paused(string action)
+        {
+            var neighborType = Type("hotel_base");
+            neighborType.category = RoomCategory.Hotel;
+            neighborType.size = new Vector2Int(3, 1);
+            var neighbor = new RoomInstance(8000, neighborType, new Vector2Int(10, 1), neighborType.size);
+            Assert.IsTrue(RoomDollhouseArt.TrySprite(neighbor, out _));
+            RegisterRoom(neighbor);
+            Look(0);
+            Assert.IsTrue(_view.IsRoomPainted(neighbor));
+
+            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var infra = (Dictionary<int, SpriteRenderer>)typeof(TilemapTowerView)
+                .GetField("_dollhouseInfraOverlays", flags).GetValue(_view);
+            var overlays = (Dictionary<int, SpriteRenderer>)typeof(TilemapTowerView)
+                .GetField("_dollhouseOverlays", flags).GetValue(_view);
+            Assert.IsTrue(overlays.ContainsKey(neighbor.InstanceId));
+            // A pending broken state makes the immediate neighbor repaint observable.
+            neighbor.Condition = 0;
+            var condemned = (Dictionary<int, SpriteRenderer>)typeof(TilemapTowerView)
+                .GetField("_condemnedOverlays", flags).GetValue(_view);
+
+            var previousScale = Time.timeScale;
+            try
+            {
+                Time.timeScale = 0f;
+                var changedType = Type("test_room");
+                changedType.category = RoomCategory.Office;
+                RoomInstance changed;
+                if (action == "build")
+                {
+                    typeof(BuildController).GetProperty("Wallet").SetValue(_build, new FundsWallet(100_000));
+                    typeof(BuildController).GetProperty("SelectedRoomType").SetValue(_build, changedType);
+                    Assert.IsTrue(_build.TryPlaceSelected(new Vector2Int(13, 1)), _build.HelpText);
+                    Assert.IsTrue(_build.Grid.TryGetRoomAt(new Vector2Int(13, 1), out changed));
+                }
+                else
+                {
+                    Assert.IsTrue(_build.Grid.TryPlace(changedType, new Vector2Int(13, 1), out changed));
+                    if (action == "cell") _view.PaintCell(changed.Origin, changed);
+                    else _view.PaintRoom(changed);
+                }
+
+                Assert.IsFalse(_view.IsRoomPainted(changed));
+                Assert.IsFalse(_rooms.HasTile(new Vector3Int(13, 1, 0)));
+                Assert.IsTrue(condemned.TryGetValue(neighbor.InstanceId, out var broken) &&
+                              broken != null && broken.enabled,
+                    "The visible neighbor must refresh before the build or paint call returns.");
+                RoomExteriorFaces.Evaluate(_build.Grid, neighbor, out _, out var rightExterior);
+                Assert.IsFalse(rightExterior);
+
+                // The immediate result must match a fresh full paint of the same neighbor.
+                var immediateSprite = overlays[neighbor.InstanceId].sprite;
+                var immediateInfra = infra.TryGetValue(neighbor.InstanceId, out var infraRenderer) && infraRenderer != null
+                    ? infraRenderer.sprite : null;
+                _view.PaintRoom(neighbor);
+                Assert.AreSame(overlays[neighbor.InstanceId].sprite, immediateSprite);
+                if (infra.TryGetValue(neighbor.InstanceId, out infraRenderer) && infraRenderer != null)
+                    Assert.AreSame(infraRenderer.sprite, immediateInfra);
+            }
+            finally
+            {
+                Time.timeScale = previousScale;
+            }
+        }
+
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public void Direct_offscreen_release_restores_overlapping_visible_rooms_with_transit_on_top(
+            bool paintCell, bool releaseTransit)
+        {
+            var officeType = Type("test_room");
+            officeType.category = RoomCategory.Office;
+            officeType.placeholderColor = Color.red;
+            var office = new RoomInstance(8000, officeType, new Vector2Int(8, 1), new Vector2Int(6, 1));
+            RegisterRoom(office);
+
+            var transitType = Type("test_elevator");
+            transitType.category = RoomCategory.Transit;
+            transitType.isElevatorShaft = true;
+            transitType.placeholderColor = Color.blue;
+            var transit = new RoomInstance(9000, transitType, new Vector2Int(12, 1), new Vector2Int(2, 2));
+
+            RoomInstance released;
+            if (releaseTransit)
+            {
+                released = Elevator(9001, 13, 1, 2);
+            }
+            else
+            {
+                var t = Type("test_released");
+                t.category = RoomCategory.Office;
+                t.placeholderColor = Color.green;
+                released = new RoomInstance(9001, t, new Vector2Int(13, 1), new Vector2Int(1, 2));
+            }
+            RegisterRoom(released);
+
+            Look(0, 40);
+            Assert.IsTrue(_view.IsRoomPainted(released));
+            var cell = new Vector3Int(13, 1, 0);
+            var officeCell = new Vector3Int(13, 2, 0);
+
+            // Paint transit last to record the expected top tile.
+            RegisterRoom(transit);
+            _view.PaintRoom(office);
+            var officeTile = _rooms.GetTile(cell);
+            Assert.IsNotNull(officeTile);
+            _view.PaintRoom(transit);
+            var expectedTransitTile = _rooms.GetTile(cell);
+            Assert.IsNotNull(expectedTransitTile);
+            Assert.AreNotSame(officeTile, expectedTransitTile);
+
+            _view.SetViewportForTests(ViewportCull.FromRect(new Rect(0, -2, 10, 10)));
+            if (paintCell) _view.PaintCell(released.Origin, released);
+            else _view.PaintRoom(released);
+
+            Assert.IsFalse(_view.IsRoomPainted(released));
+            Assert.IsTrue(_view.IsRoomPainted(office));
+            Assert.IsTrue(_view.IsRoomPainted(transit));
+            Assert.AreSame(expectedTransitTile, _rooms.GetTile(cell),
+                "Overlapping visible transit must be restored on top.");
+            Assert.IsTrue(_rooms.HasTile(officeCell));
+
+            _view.SyncViewport();
+            Assert.AreSame(expectedTransitTile, _rooms.GetTile(cell));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Direct_offscreen_transit_release_restores_visible_underlay(bool paintCell)
+        {
+            var officeType = Type("test_room");
+            officeType.category = RoomCategory.Office;
+            var office = new RoomInstance(8000, officeType, new Vector2Int(8, 1), new Vector2Int(6, 1));
+            RegisterRoom(office);
+            var elevator = Elevator(9000, 13, 1, 2);
+            RegisterRoom(elevator);
+
+            Look(0, 40);
+            _view.PaintRoom(office);
+            var cell = new Vector3Int(13, 1, 0);
+            var expected = _rooms.GetTile(cell);
+            Assert.IsNotNull(expected);
+            _view.PaintRoom(elevator);
+
+            RemoveRoom(elevator);
+            RegisterRoom(office);
+            _view.SetViewportForTests(ViewportCull.FromRect(new Rect(0, -2, 10, 10)));
+            if (paintCell) _view.PaintCell(elevator.Origin, elevator);
+            else _view.PaintRoom(elevator);
+
+            Assert.IsFalse(_view.IsRoomPainted(elevator));
+            Assert.IsTrue(_view.IsRoomPainted(office));
+            Assert.AreSame(expected, _rooms.GetTile(cell));
+        }
+
         [Test]
         public void Culling_restores_dirt_only_within_painted_depth()
         {

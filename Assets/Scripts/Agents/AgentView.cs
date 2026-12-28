@@ -224,18 +224,11 @@ namespace BuildATower
         public static bool IsHiddenBehindElevatorShaft(Agent agent, TowerGrid grid)
         {
             if (agent == null || grid == null) return false;
-            if (!grid.IsElevatorCoveringCell(agent.Cell)) return false;
-            if (IsVisibleOnElevatorShaft(agent, grid)) return false;
-            return agent.Phase is AgentPhase.AtHome
+            var behindShaft = agent.Phase is AgentPhase.AtHome
                 or AgentPhase.Working
                 or AgentPhase.Staying
                 or AgentPhase.VisitingShop;
-        }
-
-        static bool IsVisibleOnElevatorShaft(Agent agent, TowerGrid grid)
-        {
-            if (agent.Phase == AgentPhase.WaitingAtElevator) return true;
-            return agent.Phase == AgentPhase.Moving && grid.IsElevatorCoveringCell(agent.Cell);
+            return behindShaft && grid.IsElevatorCoveringCellCached(agent.Cell);
         }
 
         static bool IsVisibleInViewport(Agent agent, ViewportCull viewport, TowerGrid grid)

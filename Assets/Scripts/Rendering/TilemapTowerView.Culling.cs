@@ -119,6 +119,16 @@ namespace BuildATower
             return false;
         }
 
+        void ReleaseOffscreenRoom(RoomInstance room)
+        {
+            if (_paintedRooms.TryGetValue(room.InstanceId, out var painted))
+            {
+                ReleaseRoomVisuals(painted);
+                _viewportInitialized = false;
+                _releasedReplacements.Add(painted);
+            }
+        }
+
         void ReleaseRoomVisuals(RoomInstance room)
         {
             if (room == null) return;

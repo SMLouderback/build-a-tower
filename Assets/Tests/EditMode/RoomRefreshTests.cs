@@ -99,7 +99,7 @@ namespace BuildATower.Tests
             other.Condition = 0;
             Assert.GreaterOrEqual(_view.RefreshChangedRooms(), 1);
 
-            other.ArtVariant = 2;
+            other.ArtVariant = other.ArtVariant == 2 ? 1 : 2;
             Assert.GreaterOrEqual(_view.RefreshChangedRooms(), 1);
 
             far.MarkDirty();

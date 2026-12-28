@@ -170,11 +170,10 @@ namespace BuildATower
             if (room?.Type == null) return;
             if (!RoomInView(room))
             {
-                if (IsRoomPainted(room))
-                {
-                    ReleaseRoomVisuals(room);
-                    _viewportInitialized = false;
-                }
+                var repaintVisibleNeighbors = !_suppressDollhouseNeighborRepaint;
+                ReleaseOffscreenRoom(room);
+                if (repaintVisibleNeighbors)
+                    RepaintDollhouseEdgeNeighbors(room, skipCell);
                 return;
             }
             TrackPaintedRoom(room);
@@ -281,11 +280,10 @@ namespace BuildATower
             if (room?.Type == null) return;
             if (!RoomInView(room))
             {
-                if (IsRoomPainted(room))
-                {
-                    ReleaseRoomVisuals(room);
-                    _viewportInitialized = false;
-                }
+                var repaintVisibleNeighbors = !_suppressDollhouseNeighborRepaint;
+                ReleaseOffscreenRoom(room);
+                if (repaintVisibleNeighbors)
+                    RepaintDollhouseEdgeNeighbors(room, IsOpaqueTransitOwnedCell);
                 return;
             }
             if (CurrentViewport().Enabled && !IsRoomPainted(room))

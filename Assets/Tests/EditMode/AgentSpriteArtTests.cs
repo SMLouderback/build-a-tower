@@ -40,6 +40,30 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void ResolveSheetKey_reuses_cached_keys_for_every_appearance()
+        {
+            foreach (AgentRole role in System.Enum.GetValues(typeof(AgentRole)))
+            foreach (AgentGender gender in System.Enum.GetValues(typeof(AgentGender)))
+            foreach (WealthBand wealth in System.Enum.GetValues(typeof(WealthBand)))
+            {
+                var first = AgentSpriteArt.ResolveSheetKey(role, gender, wealth);
+                var second = AgentSpriteArt.ResolveSheetKey(role, gender, wealth);
+                Assert.IsFalse(string.IsNullOrEmpty(first));
+                Assert.IsTrue(ReferenceEquals(first, second), $"{role}, {gender}, {wealth}");
+            }
+
+            Assert.AreEqual("office_worker_female_upper",
+                AgentSpriteArt.ResolveSheetKey(AgentRole.OfficeWorker, AgentGender.Female, WealthBand.Upper));
+            Assert.AreEqual("office_worker_male_basic",
+                AgentSpriteArt.ResolveSheetKey(AgentRole.OfficeWorker, AgentGender.Male, WealthBand.Basic));
+            Assert.IsNull(AgentSpriteArt.ResolveSheetKey((AgentRole)999, AgentGender.Male, WealthBand.Basic));
+            Assert.AreEqual("criminal_male",
+                AgentSpriteArt.ResolveSheetKey(AgentRole.Criminal, (AgentGender)999, WealthBand.Basic));
+            Assert.AreEqual("office_worker_male_basic",
+                AgentSpriteArt.ResolveSheetKey(AgentRole.OfficeWorker, AgentGender.Male, (WealthBand)999));
+        }
+
+        [Test]
         public void GetWalkFrame_slices_horizontal_strip()
         {
             AgentSpriteArt.LoadSpriteForTests = _ => DummyStrip(384, 256);

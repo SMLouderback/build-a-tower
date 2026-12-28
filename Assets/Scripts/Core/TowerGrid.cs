@@ -69,6 +69,29 @@ namespace BuildATower
 
         public bool IsElevatorCoveringCell(Vector2Int cell) => IsElevatorColumnAt(cell);
 
+        readonly HashSet<Vector2Int> _cachedElevatorCells = new();
+        bool _elevatorCacheValid;
+        int _elevatorCacheRevision;
+
+        internal bool IsElevatorCoveringCellCached(Vector2Int cell)
+        {
+            if (!_elevatorCacheValid || _elevatorCacheRevision != Revision)
+            {
+                _cachedElevatorCells.Clear();
+                for (var i = 0; i < _rooms.Count; i++)
+                {
+                    var room = _rooms[i];
+                    if (!IsElevator(room)) continue;
+                    for (var dy = 0; dy < room.Size.y; dy++)
+                    for (var dx = 0; dx < room.Size.x; dx++)
+                        _cachedElevatorCells.Add(new Vector2Int(room.Origin.x + dx, room.Origin.y + dy));
+                }
+                _elevatorCacheRevision = Revision;
+                _elevatorCacheValid = true;
+            }
+            return _cachedElevatorCells.Count > 0 && _cachedElevatorCells.Contains(cell);
+        }
+
         public bool IsElevatorColumnAt(Vector2Int cell) => IsElevatorColumnAt(cell.x, cell.y);
 
         public bool IsElevatorColumnAt(int x, int floor)
