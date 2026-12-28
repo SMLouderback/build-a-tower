@@ -12,9 +12,50 @@ namespace BuildATower
         public const int ElevatorFrontSortingOrder = 24;
         public static readonly Color PlayZoomSpriteTint = new(1.07f, 1.07f, 1.05f, 1f);
 
-        readonly List<SpriteRenderer> _renderers = new();
-        readonly List<Agent> _bound = new();
-        readonly List<AgentVisualState> _states = new();
+        sealed class Slot
+        {
+            public SpriteRenderer Renderer;
+            public AgentVisualState State;
+            public int Seen;
+            public bool Retained;
+        }
+
+        readonly Dictionary<Agent, Slot> _active = new();
+        readonly Stack<Slot> _free = new();
+        readonly List<Agent> _release = new();
+        int _syncVersion;
+        int _created;
+        bool _hasTestViewport;
+        ViewportCull _testViewport;
+        ViewportCull _lastViewport;
+        IReadOnlyList<Agent> _lastAgents;
+        TowerGrid _lastGrid;
+        Camera _camera;
+
+        public int ActiveSpriteCount => _active.Count;
+        public int PooledSpriteCount => _created;
+
+        public void SetViewportForTests(ViewportCull viewport)
+        {
+            _hasTestViewport = true;
+            _testViewport = viewport;
+        }
+
+        ViewportCull CurrentViewport()
+        {
+            if (_hasTestViewport) return _testViewport;
+            if (!Application.isPlaying) return default;
+            if (_camera == null || !_camera.isActiveAndEnabled || !_camera.CompareTag("MainCamera"))
+                _camera = Camera.main;
+            return ViewportCull.FromCamera(_camera);
+        }
+
+        void LateUpdate()
+        {
+            if (_lastAgents != null && !CurrentViewport().SameAs(_lastViewport))
+                Sync(_lastAgents, _lastGrid);
+        }
+
         Sprite _dot;
 
         struct AgentVisualState
@@ -32,38 +73,47 @@ namespace BuildATower
         public void Sync(IReadOnlyList<Agent> agents, TowerGrid grid)
         {
             EnsureDotSprite();
-            while (_renderers.Count < agents.Count)
-            {
-                var go = new GameObject("AgentSprite");
-                go.transform.SetParent(transform, false);
-                var sr = go.AddComponent<SpriteRenderer>();
-                sr.sortingOrder = DefaultSortingOrder;
-                _renderers.Add(sr);
-                _bound.Add(null);
-                _states.Add(default);
-            }
-
+            _lastAgents = agents;
+            _lastGrid = grid;
+            var viewport = CurrentViewport();
+            _lastViewport = viewport;
+            _syncVersion++;
             var dt = Time.deltaTime;
-            for (var i = 0; i < _renderers.Count; i++)
+            var releasedStale = _active.Count == 0;
+
+            for (var i = 0; agents != null && i < agents.Count; i++)
             {
-                var sr = _renderers[i];
-                if (i >= agents.Count)
-                {
-                    sr.enabled = false;
-                    continue;
-                }
-
                 var agent = agents[i];
-                _bound[i] = agent;
-                if (!ShouldRenderSprite(agent) || IsHiddenBehindElevatorShaft(agent, grid))
-                {
-                    sr.enabled = false;
-                    continue;
-                }
+                if (!ShouldRenderSprite(agent)) continue;
+                var p = agent.WorldPosition;
+                if (!viewport.Intersects(new Rect(p.x - 1f, agent.Cell.y - 1f, 2f, 3f))) continue;
+                if (IsHiddenBehindElevatorShaft(agent, grid)) continue;
 
+                if (!_active.TryGetValue(agent, out var slot))
+                {
+                    if (_free.Count == 0 && !releasedStale)
+                    {
+                        ReleaseStale(agents, viewport, grid);
+                        releasedStale = true;
+                    }
+                    if (_free.Count > 0)
+                        slot = _free.Pop();
+                    else
+                    {
+                        var go = new GameObject("AgentSprite");
+                        go.transform.SetParent(transform, false);
+                        slot = new Slot { Renderer = go.AddComponent<SpriteRenderer>() };
+                        _created++;
+                    }
+                    slot.State = new AgentVisualState { LastX = p.x, LastY = p.y };
+                    _active.Add(agent, slot);
+                }
+                if (slot.Seen == _syncVersion) continue;
+                slot.Seen = _syncVersion;
+
+                var sr = slot.Renderer;
                 sr.enabled = true;
                 sr.sortingOrder = SortingOrderFor(agent, grid);
-
                 var position = agent.Phase == AgentPhase.Riding
                     ? new Vector2(agent.WorldPosition.x, agent.Cell.y + 0.5f)
                     : agent.WorldPosition;
@@ -71,7 +121,7 @@ namespace BuildATower
                     ? position.y
                     : agent.Cell.y;
 
-                var state = _states[i];
+                var state = slot.State;
                 var deltaX = position.x - state.LastX;
                 var deltaY = position.y - state.LastY;
                 var moving = Mathf.Abs(deltaX) + Mathf.Abs(deltaY) > MoveEpsilon;
@@ -116,8 +166,59 @@ namespace BuildATower
                 }
 
                 state.SheetKey = sheetKey;
-                _states[i] = state;
+                slot.State = state;
             }
+
+            _release.Clear();
+            foreach (var pair in _active)
+                if (pair.Value.Seen != _syncVersion)
+                    _release.Add(pair.Key);
+            ReleaseListed();
+        }
+
+        void ReleaseStale(IReadOnlyList<Agent> agents, ViewportCull viewport, TowerGrid grid)
+        {
+            foreach (var pair in _active)
+                pair.Value.Retained = pair.Value.Seen == _syncVersion;
+
+            for (var i = 0; agents != null && i < agents.Count; i++)
+            {
+                var agent = agents[i];
+                if (!ShouldRenderSprite(agent)) continue;
+                if (!_active.TryGetValue(agent, out var slot) || slot.Retained) continue;
+                var p = agent.WorldPosition;
+                if (!viewport.Intersects(new Rect(p.x - 1f, agent.Cell.y - 1f, 2f, 3f))) continue;
+                if (IsHiddenBehindElevatorShaft(agent, grid)) continue;
+                slot.Retained = true;
+            }
+
+            _release.Clear();
+            foreach (var pair in _active)
+                if (!pair.Value.Retained)
+                    _release.Add(pair.Key);
+            ReleaseListed();
+        }
+
+        void ReleaseListed()
+        {
+            for (var i = 0; i < _release.Count; i++)
+            {
+                var slot = _active[_release[i]];
+                _active.Remove(_release[i]);
+                if (slot.Renderer != null)
+                {
+                    slot.Renderer.enabled = false;
+                    slot.Renderer.sprite = null;
+                    slot.Renderer.flipX = false;
+                    slot.Renderer.color = Color.white;
+                    slot.Renderer.sortingOrder = DefaultSortingOrder;
+                }
+                slot.State = default;
+                slot.Seen = 0;
+                slot.Retained = false;
+                _free.Push(slot);
+            }
+            _release.Clear();
         }
 
         public static bool IsHiddenBehindElevatorShaft(Agent agent, TowerGrid grid)
