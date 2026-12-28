@@ -40,7 +40,10 @@ namespace BuildATower
                     crime.ApplyCaptureDrop(criminal.Cell.y);
                     message = $"Security captured a criminal on floor {criminal.Cell.y}.";
                     beforeRemove?.Invoke(criminal);
-                    agents.RemoveAt(i);
+                    if (agents is TrackedList<Agent> tracked)
+                        tracked.RemoveAt(i);
+                    else
+                        agents.RemoveAt(i);
                     captures++;
                     if (i < g) g--;
                     break;

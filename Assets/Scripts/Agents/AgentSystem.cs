@@ -77,7 +77,9 @@ namespace BuildATower
         /// <summary>Stress added per game minute while waiting for a full stair flight.</summary>
         public const float StairWaitStressPerMinute = 0.1f;
 
-        readonly List<Agent> _agents = new();
+        readonly TrackedList<Agent> _agents = new();
+        readonly List<Agent> _criminals = new();
+        int _criminalRevision = -1;
         readonly TransitRouter _router;
         readonly ElevatorSystem _elevators;
         readonly StairCapacity _stairCapacity;
@@ -869,7 +871,7 @@ namespace BuildATower
                     UpdateServiceWork(agent, deltaGameMinutes, grid);
                     UpdateCriminalWork(agent, deltaGameMinutes, grid);
                     UpdateStress(agent, deltaGameMinutes);
-                    UpdateCrimeProximityStress(agent, _agents, deltaGameMinutes);
+                    UpdateCachedCrimeProximityStress(agent, deltaGameMinutes);
                 }
             }
             finally
@@ -3290,6 +3292,23 @@ namespace BuildATower
             agent.Stress = Mathf.Min(
                 100f,
                 agent.Stress + CriminalProximityStressPerMinute * deltaGameMinutes);
+        }
+
+        public void UpdateCachedCrimeProximityStress(Agent agent, float deltaGameMinutes)
+        {
+            if (_criminalRevision != _agents.Revision)
+            {
+                _criminals.Clear();
+                for (var i = 0; i < _agents.Count; i++)
+                {
+                    var other = _agents[i];
+                    if (other != null && other.Role == AgentRole.Criminal)
+                        _criminals.Add(other);
+                }
+                _criminalRevision = _agents.Revision;
+            }
+            if (_criminals.Count == 0) return;
+            UpdateCrimeProximityStress(agent, _criminals, deltaGameMinutes);
         }
 
         static bool IsCrimeStressExempt(AgentRole role) =>
