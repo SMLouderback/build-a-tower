@@ -1,0 +1,168 @@
+using System.Collections.Generic;
+using BuildATower;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace BuildATower.Tests
+{
+    public class WalkStressRoutingTests
+    {
+        RoomTypeSO Lobby()
+        {
+            var so = ScriptableObject.CreateInstance<RoomTypeSO>();
+            so.id = "lobby";
+            so.isLobby = true;
+            so.allowAboveGround = true;
+            so.size = Vector2Int.one;
+            return so;
+        }
+
+        RoomTypeSO Office(string id = "office")
+        {
+            var so = ScriptableObject.CreateInstance<RoomTypeSO>();
+            so.id = id;
+            so.category = RoomCategory.Office;
+            so.size = new Vector2Int(9, 1);
+            so.allowAboveGround = true;
+            so.maxOccupants = 1;
+            return so;
+        }
+
+        RoomTypeSO Elevator()
+        {
+            var so = ScriptableObject.CreateInstance<RoomTypeSO>();
+            so.id = "elevator_normal";
+            so.category = RoomCategory.Transit;
+            so.size = new Vector2Int(1, 2);
+            so.isElevatorShaft = true;
+            so.allowAboveGround = true;
+            so.allowBasement = true;
+            return so;
+        }
+
+        RoomTypeSO Stairs()
+        {
+            var so = ScriptableObject.CreateInstance<RoomTypeSO>();
+            so.id = "stairs";
+            so.category = RoomCategory.Transit;
+            so.isStairs = true;
+            so.size = new Vector2Int(2, 2);
+            so.allowAboveGround = true;
+            so.allowBasement = true;
+            return so;
+        }
+
+        void PlaceOfficeRow(TowerGrid grid, int floor, string id = "office")
+        {
+            for (var x = 0; x <= 36; x += 9)
+                Assert.IsTrue(grid.TryPlace(Office(id), new Vector2Int(x, floor), out _));
+            TestPower.Energize(grid);
+        }
+
+        TowerGrid WideOfficeTowerWithOneShaft(out ElevatorSystem elevators)
+        {
+            var grid = new TowerGrid();
+            // maxX 44 so 9-wide office at x=36 fits; cell (39, floor) stays walkable inside that room.
+            grid.TryPlaceLobby(Lobby(), 0, 44, 0, out _);
+            TestPower.Energize(grid);
+            for (var floor = 1; floor <= 4; floor++)
+                PlaceOfficeRow(grid, floor);
+            Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out var shaft));
+            TestPower.Energize(grid);
+            Assert.IsTrue(grid.TryExtendElevator(shaft, 0, 4, out _));
+            TestPower.Energize(grid);
+            elevators = new ElevatorSystem();
+            elevators.SyncFromGrid(grid);
+            return grid;
+        }
+
+        TowerGrid WideOfficeTowerWithTwoShafts(out ElevatorSystem elevators, int farX, int nearX)
+        {
+            var grid = WideOfficeTowerWithOneShaft(out elevators);
+            Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(nearX, 0), out var near));
+            TestPower.Energize(grid);
+            Assert.IsTrue(grid.TryExtendElevator(near, 0, 4, out _));
+            TestPower.Energize(grid);
+            elevators.SyncFromGrid(grid);
+            Assert.AreEqual(farX, 0);
+            return grid;
+        }
+
+        [Test]
+        public void Lower_refuses_long_exit_walk_when_no_closer_shaft()
+        {
+            var grid = WideOfficeTowerWithOneShaft(out var elevators);
+            var router = new TransitRouter(new StairsPathfinder(), elevators);
+            router.Rebuild(grid);
+
+            Assert.IsFalse(router.TryPlanTrip(
+                new Vector2Int(0, 0),
+                new Vector2Int(39, 4),
+                agentStress: 0f,
+                AgentRole.StreetVisitor,
+                WalkBand.Lower,
+                out _));
+        }
+
+        [Test]
+        public void Staff_accept_the_same_long_exit_walk()
+        {
+            var grid = WideOfficeTowerWithOneShaft(out var elevators);
+            var router = new TransitRouter(new StairsPathfinder(), elevators);
+            router.Rebuild(grid);
+
+            Assert.IsTrue(router.TryPlanTrip(
+                new Vector2Int(0, 0),
+                new Vector2Int(39, 4),
+                agentStress: 0f,
+                AgentRole.Maid,
+                WalkBand.Exempt,
+                out var legs));
+            Assert.IsTrue(legs.Exists(leg => leg.Kind == TransitLegKind.Elevator));
+        }
+
+        [Test]
+        public void Lower_uses_closer_shaft_when_near_walk_is_legal()
+        {
+            var grid = WideOfficeTowerWithTwoShafts(out var elevators, farX: 0, nearX: 36);
+            var router = new TransitRouter(new StairsPathfinder(), elevators);
+            router.Rebuild(grid);
+
+            Assert.IsTrue(router.TryPlanTrip(
+                new Vector2Int(39, 0),
+                new Vector2Int(39, 4),
+                agentStress: 0f,
+                AgentRole.StreetVisitor,
+                WalkBand.Lower,
+                out var legs));
+            Assert.AreEqual(36, legs.Find(leg => leg.Kind == TransitLegKind.Elevator).ElevatorX);
+        }
+
+        [Test]
+        public void Short_trip_with_stairs_stays_stairs_only_for_lower()
+        {
+            var grid = new TowerGrid();
+            grid.TryPlaceLobby(Lobby(), 0, 44, 0, out _);
+            Assert.IsTrue(grid.TryPlace(Office(), new Vector2Int(0, 1), out _));
+            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(0, 0), out _));
+            Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(5, 0), out var elevator));
+            TestPower.Energize(grid);
+            Assert.IsTrue(grid.TryExtendElevator(elevator, 0, 2, out _));
+            TestPower.Energize(grid);
+            var elevators = new ElevatorSystem();
+            elevators.SyncFromGrid(grid);
+            var router = new TransitRouter(new StairsPathfinder(), elevators);
+            router.Rebuild(grid);
+
+            Assert.IsTrue(router.TryPlanTrip(
+                new Vector2Int(8, 0),
+                new Vector2Int(8, 1),
+                0f,
+                AgentRole.StreetVisitor,
+                WalkBand.Lower,
+                out var legs));
+            Assert.AreEqual(1, legs.Count);
+            Assert.AreEqual(TransitLegKind.Stairs, legs[0].Kind);
+        }
+    }
+}

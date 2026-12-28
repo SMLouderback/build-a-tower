@@ -89,6 +89,15 @@ namespace BuildATower
             Vector2Int goal,
             float agentStress,
             AgentRole agentRole,
+            out List<TransitLeg> legs) =>
+            TryPlanTrip(start, goal, agentStress, agentRole, WalkBand.Lower, out legs);
+
+        public bool TryPlanTrip(
+            Vector2Int start,
+            Vector2Int goal,
+            float agentStress,
+            AgentRole agentRole,
+            WalkBand walkBand,
             out List<TransitLeg> legs)
         {
             legs = new List<TransitLeg>();
@@ -143,6 +152,9 @@ namespace BuildATower
                 if (!TryShaftWalkPaths(start, goal, shaft, out var toShaft, out var fromShaft))
                     continue;
 
+                if (WalkRefused(walkBand, toShaft) || WalkRefused(walkBand, fromShaft))
+                    continue;
+
                 hadFullElevatorCandidate = true;
                 var walkCost = toShaft.Count + fromShaft.Count;
                 var direction = goal.y >= start.y ? ElevatorDirection.Up : ElevatorDirection.Down;
@@ -177,6 +189,8 @@ namespace BuildATower
                 var entryCell = new Vector2Int(shaft.X, entryFloor);
                 var exitCell = new Vector2Int(shaft.X, exitFloor);
                 if (!_stairs.TryFindPath(start, entryCell, out var toShaft) || toShaft == null)
+                    continue;
+                if (WalkRefused(walkBand, toShaft))
                     continue;
                 if (!_stairs.TryFindPath(exitCell, goal, -1, out var stairsAfter) ||
                     stairsAfter == null ||
@@ -233,10 +247,15 @@ namespace BuildATower
                     toEntry.Count == 0)
                     continue;
 
+                if (ElevatorRelatedWalkRefused(walkBand, toEntry))
+                    continue;
+
                 List<Vector2Int> afterExit;
                 if (exitFloor == goal.y)
                 {
                     if (!_stairs.TryFindPath(exitCell, goal, out afterExit) || afterExit == null)
+                        continue;
+                    if (WalkRefused(walkBand, afterExit))
                         continue;
                 }
                 else
@@ -313,6 +332,7 @@ namespace BuildATower
                 goal,
                 agentStress,
                 agentRole,
+                walkBand,
                 ref bestScore,
                 ref bestExitWalk,
                 ref bestEntryWalk,
@@ -353,6 +373,13 @@ namespace BuildATower
             return betterScore || betterTieBreak;
         }
 
+        static bool WalkRefused(WalkBand band, List<Vector2Int> walk) =>
+            walk != null && WalkStressRules.ShouldRefuse(band, walk.Count);
+
+        /// <summary>Walk-stress applies to horizontal elevator walks, not stair legs.</summary>
+        static bool ElevatorRelatedWalkRefused(WalkBand band, List<Vector2Int> walk) =>
+            walk != null && !PathChangesFloor(walk) && WalkStressRules.ShouldRefuse(band, walk.Count);
+
         static float ShaftRoleScoreAdjust(ElevatorShaftRuntime shaft, AgentRole role)
         {
             if (shaft == null || shaft.Kind != ElevatorShaftKind.Service)
@@ -367,6 +394,7 @@ namespace BuildATower
             Vector2Int goal,
             float agentStress,
             AgentRole agentRole,
+            WalkBand walkBand,
             ref float bestScore,
             ref int bestExitWalk,
             ref int bestEntryWalk,
@@ -392,6 +420,11 @@ namespace BuildATower
 
                         var transferStart = new Vector2Int(shaftB.X, transferFloor);
                         if (!TryShaftWalkPaths(transferStart, goal, shaftB, out _, out var fromShaftB))
+                            continue;
+
+                        if (WalkRefused(walkBand, toShaftA) ||
+                            WalkRefused(walkBand, lobbyWalk) ||
+                            WalkRefused(walkBand, fromShaftB))
                             continue;
 
                         var walkCost = toShaftA.Count + lobbyWalk.Count + fromShaftB.Count;
