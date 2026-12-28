@@ -1092,6 +1092,7 @@ namespace BuildATower
                     Power();
 
                 // Event schedule first so pending lump / daily credits land in OnNewDay.
+                var nowTotalMinutes = day * GameClock.MinutesPerDay + _clock.MinuteOfDay;
                 _conference?.TickDay(
                     day,
                     build.Grid,
@@ -1100,7 +1101,8 @@ namespace BuildATower
                     demandSpendMult,
                     build.Wallet,
                     _news,
-                    _conferenceRng);
+                    _conferenceRng,
+                    nowTotalMinutes);
 
                 _economy.OnNewDay(
                     build.Grid,
@@ -1112,7 +1114,8 @@ namespace BuildATower
                     demandSpendMult,
                     _conference,
                     livingPulse,
-                    commercialPulse);
+                    commercialPulse,
+                    nowTotalMinutes);
 
                 _shopDemand.BeginDay(
                     _agents.Agents,

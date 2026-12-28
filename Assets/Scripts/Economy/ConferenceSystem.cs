@@ -140,7 +140,8 @@ namespace BuildATower
             float climateSpendMult,
             FundsWallet wallet,
             TowerNews news,
-            System.Random rng)
+            System.Random rng,
+            float nowTotalMinutes = 0f)
         {
             // wallet is unused — event income is queued for EconomySystem.OnNewDay.
             _ = wallet;
@@ -148,7 +149,7 @@ namespace BuildATower
             var endedThisTick = false;
             if (Active.Phase == MajorEventPhase.Live && dayIndex > Active.EndDayIndex)
             {
-                EndEvent(dayIndex, news, grid);
+                EndEvent(dayIndex, news, grid, nowTotalMinutes);
                 endedThisTick = true;
             }
 
@@ -338,7 +339,7 @@ namespace BuildATower
             return 0;
         }
 
-        void EndEvent(int dayIndex, TowerNews news, TowerGrid grid)
+        void EndEvent(int dayIndex, TowerNews news, TowerGrid grid, float nowTotalMinutes)
         {
             PushMajorNews(
                 news,
@@ -352,7 +353,10 @@ namespace BuildATower
                 {
                     if (room == null || !BookedHallInstanceIds.Contains(room.InstanceId))
                         continue;
-                    room.QueueCleaning(EventPostCleanMaidJobs, EventPostCleanMinutes);
+                    room.QueueCleaning(
+                        EventPostCleanMaidJobs,
+                        EventPostCleanMinutes,
+                        nowTotalMinutes);
                     room.QueueRepairs(EventPostRepairJobs, EventPostRepairMinutes);
                 }
             }

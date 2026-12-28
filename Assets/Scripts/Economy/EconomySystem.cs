@@ -60,7 +60,8 @@ namespace BuildATower
             float climateSpendMult = 1f,
             ConferenceSystem conference = null,
             float livingPulseMult = 1f,
-            float commercialPulseMult = 1f)
+            float commercialPulseMult = 1f,
+            float nowTotalMinutes = 0f)
         {
             LastIncome = 0;
             LastExpense = 0;
@@ -182,7 +183,8 @@ namespace BuildATower
                     room.RecordLifetimeIncome(amount);
                     room.QueueCleaning(
                         ConferenceSystem.ConferenceDailyCleanJobs,
-                        ConferenceSystem.ConferenceDailyCleanMinutes);
+                        ConferenceSystem.ConferenceDailyCleanMinutes,
+                        nowTotalMinutes);
                 }
 
                 var eventAmount = conference.TakePendingEventIncome(out var eventHallId);

@@ -207,8 +207,8 @@ namespace BuildATower.Tests
             var restroom = Room(2, PublicRestroomType(), new Vector2Int(5, 1));
             Assert.IsFalse(restroom.Dirty);
 
-            CleanModeRules.ApplyCleanResult(hotel, CleanMode.Quick, 0f);
-            CleanModeRules.ApplyCleanResult(restroom, CleanMode.Quick, 0f);
+            CleanModeRules.ApplyCleanResult(hotel, CleanMode.Quick, 0f, 100f);
+            CleanModeRules.ApplyCleanResult(restroom, CleanMode.Quick, 0f, 100f);
 
             Assert.IsTrue(hotel.Sick);
             Assert.IsTrue(restroom.Dirty);
@@ -219,7 +219,7 @@ namespace BuildATower.Tests
         public void ApplyCleanResult_above_chance_does_nothing()
         {
             var hotel = Room(1, HotelType(), new Vector2Int(0, 1));
-            CleanModeRules.ApplyCleanResult(hotel, CleanMode.Deep, 0.5f);
+            CleanModeRules.ApplyCleanResult(hotel, CleanMode.Deep, 0.5f, 100f);
             Assert.IsFalse(hotel.Sick);
             Assert.IsTrue(CleanModeRules.IllnessOccurs(CleanMode.Quick, 0.24f));
             Assert.IsFalse(CleanModeRules.IllnessOccurs(CleanMode.Quick, 0.25f));

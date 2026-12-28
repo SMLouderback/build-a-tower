@@ -1770,12 +1770,12 @@ namespace BuildATower
             return MaxMaidsPerVenueClean;
         }
 
-        static void EnsureCleanWorkMaterialized(RoomInstance room)
+        void EnsureCleanWorkMaterialized(RoomInstance room)
         {
             if (room == null || room.CleanWorkRemaining > 0f) return;
             if (!room.Dirty) return;
             // Legacy MarkDirty-only hotels: fill default clean minutes once.
-            room.QueueCleanWork(RoomConditionRules.CleanMinutes(room.Type));
+            room.QueueCleanWork(RoomConditionRules.CleanMinutes(room.Type), _nowTotalMinutes);
         }
 
         RoomInstance FindRepairTarget(TowerGrid grid)
@@ -1854,7 +1854,11 @@ namespace BuildATower
                 {
                     target.ApplyCleanWork(agent.ServiceCleanProgress);
                     if (_health != null && target.CleanWorkRemaining <= 0.001f)
-                        CleanModeRules.ApplyCleanResult(target, _health.CleanMode, ConsumeCleanRoll());
+                        CleanModeRules.ApplyCleanResult(
+                            target,
+                            _health.CleanMode,
+                            ConsumeCleanRoll(),
+                            _nowTotalMinutes);
                 }
             }
             else if (agent.Role == AgentRole.Doctor)
@@ -1890,10 +1894,10 @@ namespace BuildATower
             agent.TreatmentMinutesRemaining = 0f;
         }
 
-        static void MarkRoomDirtyForCleaning(RoomInstance room)
+        void MarkRoomDirtyForCleaning(RoomInstance room)
         {
             if (room == null) return;
-            room.QueueCleanWork(RoomConditionRules.CleanMinutes(room.Type));
+            room.QueueCleanWork(RoomConditionRules.CleanMinutes(room.Type), _nowTotalMinutes);
         }
 
         static bool IsServiceRole(AgentRole role) =>

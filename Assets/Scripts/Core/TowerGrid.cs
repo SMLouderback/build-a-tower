@@ -536,7 +536,7 @@ namespace BuildATower
             }
 
             room = new RoomInstance(_nextId++, type, origin, type.size);
-            OfficeCutawayArt.AssignArtVariantIfUnset(room);
+            RoomArtVariants.AssignIfUnset(room);
             RegisterBehindTransit(room, footprint);
             return true;
         }
@@ -1350,7 +1350,8 @@ namespace BuildATower
         public GridRestoreResult RestoreRooms(
             IReadOnlyList<RoomSnapshotV1> snapshots,
             RoomTypeRegistry registry,
-            float nowRealtime)
+            float nowRealtime,
+            float nowTotalMinutes = 360f)
         {
             if (snapshots == null)
                 return GridRestoreResult.Failure(
@@ -1437,7 +1438,7 @@ namespace BuildATower
             {
                 try
                 {
-                    restored[i].RestoreSnapshot(snapshots[i], nowRealtime);
+                    restored[i].RestoreSnapshot(snapshots[i], nowRealtime, nowTotalMinutes);
                 }
                 catch (ArgumentException error)
                 {

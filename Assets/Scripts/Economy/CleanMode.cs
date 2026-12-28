@@ -32,7 +32,11 @@ namespace BuildATower
         /// Runs after the clean has already been applied. On a hit, tenant rooms turn sick and
         /// public venues / restrooms are queued for cleaning again.
         /// </summary>
-        public static void ApplyCleanResult(RoomInstance room, CleanMode mode, float unitRoll)
+        public static void ApplyCleanResult(
+            RoomInstance room,
+            CleanMode mode,
+            float unitRoll,
+            float nowTotalMinutes = 0f)
         {
             if (room == null || ReferenceEquals(room.Type, null)) return;
             if (!IllnessOccurs(mode, unitRoll)) return;
@@ -44,7 +48,7 @@ namespace BuildATower
             }
 
             if (RedirtiesInstead(room.Type.id))
-                room.QueueCleanWork(RoomConditionRules.CleanMinutes(room.Type));
+                room.QueueCleanWork(RoomConditionRules.CleanMinutes(room.Type), nowTotalMinutes);
         }
 
         public static bool MarksTenantSick(RoomCategory category) =>

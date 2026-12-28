@@ -221,6 +221,7 @@ namespace BuildATower
         public int evaluation;
         public int condition;
         public bool dirty;
+        public float dirtySinceTotalMinutes;
         public float cleanWorkRemaining;
         public int repairJobsRemaining;
         public float repairJobMinutes;

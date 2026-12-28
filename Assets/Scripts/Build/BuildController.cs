@@ -107,7 +107,11 @@ namespace BuildATower
                 return;
             }
 
-            var restore = Grid.RestoreRooms(pending.rooms, registry, Time.realtimeSinceStartup);
+            var restore = Grid.RestoreRooms(
+                pending.rooms,
+                registry,
+                Time.realtimeSinceStartup,
+                RestoreNowTotalMinutes(pending));
             if (!restore.Success)
             {
                 GameSession.FailLoad(restore.ErrorCode, "The tower could not be restored from the save.");
@@ -1848,6 +1852,13 @@ namespace BuildATower
         {
             if (view == null || Grid == null) return;
             view.PaintTransitRooms(Grid.Rooms);
+        }
+
+        static float RestoreNowTotalMinutes(TowerSnapshotV1 pending)
+        {
+            if (pending?.clock == null)
+                return 6 * 60f;
+            return pending.clock.dayIndex * GameClock.MinutesPerDay + pending.clock.minuteOfDay;
         }
     }
 }

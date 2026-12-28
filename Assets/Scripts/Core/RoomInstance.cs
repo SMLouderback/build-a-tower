@@ -30,6 +30,7 @@ namespace BuildATower
         }
         public bool IsBroken => Condition <= 0;
         public bool Dirty { get; private set; }
+        public float DirtySinceTotalMinutes { get; private set; } = -1f;
         public bool Sick { get; private set; }
         /// <summary>Plant or pump level. Other room types ignore it.</summary>
         int _utilityLevel;
@@ -196,9 +197,13 @@ namespace BuildATower
         }
 
         /// <summary>Marks dirty and adds maid-minutes (hotels on checkout, venues after use).</summary>
-        public void QueueCleanWork(float minutes)
+        public void QueueCleanWork(float minutes) => QueueCleanWork(minutes, 0f);
+
+        public void QueueCleanWork(float minutes, float nowTotalMinutes)
         {
             if (minutes <= 0f) return;
+            if (!Dirty || DirtySinceTotalMinutes < 0f)
+                DirtySinceTotalMinutes = nowTotalMinutes;
             Dirty = true;
             CleanWorkRemaining += minutes;
         }
@@ -207,16 +212,20 @@ namespace BuildATower
         /// Legacy helper: <paramref name="jobs"/> maid-shifts × <paramref name="minutesPerJob"/>
         /// added to the shared clean pool.
         /// </summary>
-        public void QueueCleaning(int jobs, float minutesPerJob)
+        public void QueueCleaning(int jobs, float minutesPerJob) =>
+            QueueCleaning(jobs, minutesPerJob, 0f);
+
+        public void QueueCleaning(int jobs, float minutesPerJob, float nowTotalMinutes)
         {
             if (jobs <= 0 || minutesPerJob <= 0f) return;
-            QueueCleanWork(jobs * minutesPerJob);
+            QueueCleanWork(jobs * minutesPerJob, nowTotalMinutes);
         }
 
         public void ClearDirty()
         {
             Dirty = false;
             CleanWorkRemaining = 0f;
+            DirtySinceTotalMinutes = -1f;
         }
 
         /// <summary>Applies completed maid progress; clears Dirty when the pool hits zero.</summary>
@@ -282,6 +291,7 @@ namespace BuildATower
                 evaluation = Evaluation,
                 condition = Condition,
                 dirty = Dirty,
+                dirtySinceTotalMinutes = DirtySinceTotalMinutes,
                 cleanWorkRemaining = CleanWorkRemaining,
                 repairJobsRemaining = RepairJobsRemaining,
                 repairJobMinutes = RepairJobMinutes,
@@ -306,7 +316,7 @@ namespace BuildATower
             };
         }
 
-        public void RestoreSnapshot(RoomSnapshotV1 snapshot, float nowRealtime)
+        public void RestoreSnapshot(RoomSnapshotV1 snapshot, float nowRealtime, float nowTotalMinutes = 360f)
         {
             if (snapshot == null)
                 throw new ArgumentNullException(nameof(snapshot));
@@ -325,6 +335,12 @@ namespace BuildATower
             Condition = Mathf.Clamp(snapshot.condition, 0, 100);
             Dirty = snapshot.dirty;
             CleanWorkRemaining = Dirty ? Mathf.Max(0f, snapshot.cleanWorkRemaining) : 0f;
+            if (!Dirty)
+                DirtySinceTotalMinutes = -1f;
+            else if (snapshot.dirtySinceTotalMinutes <= 0f)
+                DirtySinceTotalMinutes = nowTotalMinutes;
+            else
+                DirtySinceTotalMinutes = snapshot.dirtySinceTotalMinutes;
             RepairJobsRemaining = Mathf.Max(0, snapshot.repairJobsRemaining);
             RepairJobMinutes = RepairJobsRemaining > 0
                 ? Mathf.Max(0f, snapshot.repairJobMinutes)
