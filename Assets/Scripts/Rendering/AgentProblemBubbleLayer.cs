@@ -106,6 +106,8 @@ namespace BuildATower
                     AddIcon(row, AgentProblemBubbleArt.Elevator, agent.Id, "elev");
                 if (agent.StallStairsSign)
                     AddIcon(row, AgentProblemBubbleArt.Stairs, agent.Id, "stairs");
+                if (row.Icons.Count == 0)
+                    return;
                 _rows[agent.Id] = row;
             }
 
@@ -158,15 +160,22 @@ namespace BuildATower
         }
     }
 
-    static class AgentProblemBubbleArt
+    public static class AgentProblemBubbleArt
     {
         public const float PixelsPerUnit = 128f;
 
         static Sprite _elevator;
         static Sprite _stairs;
 
-        public static Sprite Elevator => _elevator ??= Load("elevator_normal");
-        public static Sprite Stairs => _stairs ??= Load("stairs");
+        public static Sprite Elevator => GetSprite(ref _elevator, "elevator_normal");
+        public static Sprite Stairs => GetSprite(ref _stairs, "stairs");
+
+        static Sprite GetSprite(ref Sprite cached, string id)
+        {
+            if (cached == null)
+                cached = Load(id);
+            return cached;
+        }
 
         static Sprite Load(string id)
         {

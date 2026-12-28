@@ -26,6 +26,31 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void Destroyed_cached_elevator_sprite_reloads_on_next_sync()
+        {
+            var parent = new GameObject("bubbles");
+            var layer = new AgentProblemBubbleLayer(parent.transform);
+            var agent = StuckAgent(elevator: true, stairs: false);
+            layer.Sync(new[] { agent }, default);
+            Assert.AreEqual(1, layer.ActiveIconCount);
+
+            var cached = AgentProblemBubbleArt.Elevator;
+            Assert.IsNotNull(cached);
+            Object.DestroyImmediate(cached);
+
+            layer.Sync(System.Array.Empty<Agent>(), default);
+            layer.Sync(new[] { agent }, default);
+
+            Assert.AreEqual(1, layer.ActiveIconCount);
+            var bubbleRoot = parent.transform.Find("AgentProblemBubbles");
+            Assert.IsNotNull(bubbleRoot);
+            Assert.Greater(bubbleRoot.childCount, 0);
+            var sr = bubbleRoot.GetChild(0).GetComponent<SpriteRenderer>();
+            Assert.IsNotNull(sr);
+            Assert.IsNotNull(sr.sprite);
+        }
+
+        [Test]
         public void Moving_agent_with_path_has_no_bubble()
         {
             var layer = new AgentProblemBubbleLayer(new GameObject("bubbles").transform);
