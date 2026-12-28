@@ -10,6 +10,7 @@ SimTower-inspired 2D side-cutaway skyscraper simulation (Unity).
 - Price tiers + progressive HUD: `docs/superpowers/specs/2026-07-30-price-tiers-progressive-hud-design.md`
 - Commercial visit traffic (E1): `docs/superpowers/specs/2026-07-31-commercial-visit-traffic-design.md`
 - Smart elevator routing: `docs/superpowers/specs/2026-07-31-smart-elevator-routing-design.md`
+- Movement rebalance: waiters switch sooner (`WaitWeight` 8, 10% / 4 min / 8 min). Elevator walks add class walk stress and can be refused. Refused people stay put and retry every 5 game minutes, with elevator/stairs thought bubbles. Spec: `docs/superpowers/specs/2026-12-28-tower-movement-rebalance-design.md`
 - Hybrid stairs + elevator pathing: `docs/superpowers/specs/2026-08-02-hybrid-stairs-elevator-design.md`
 - Conference / Event Halls + tower news: `docs/superpowers/specs/2026-08-02-conference-event-halls-design.md`
 - Collapsible top info bar (Shops / Elev / Tower dropdowns): `docs/superpowers/specs/2026-08-03-collapsible-top-info-bar-design.md`
