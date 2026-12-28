@@ -305,6 +305,37 @@ namespace BuildATower.Tests
             Assert.IsFalse(overlays.ContainsKey(neighbor.InstanceId));
         }
 
+        [TestCase("hotel_base", RoomCategory.Hotel)]
+        [TestCase("office_micro", RoomCategory.Office)]
+        public void Neighbor_repaint_restores_broken_neighbor_overlay(string id, RoomCategory category)
+        {
+            var neighborType = Type(id);
+            neighborType.category = category;
+            neighborType.size = new Vector2Int(3, 1);
+            var neighbor = new RoomInstance(8000, neighborType, new Vector2Int(4, 1), new Vector2Int(3, 1));
+            Assert.IsTrue(RoomDollhouseArt.TrySprite(neighbor, out _));
+            RegisterRoom(neighbor);
+            var changed = Place(3);
+            var condemned = (Dictionary<int, SpriteRenderer>)typeof(TilemapTowerView)
+                .GetField("_condemnedOverlays", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(_view);
+
+            Look(0);
+            Assert.IsTrue(_view.IsRoomPainted(neighbor));
+            Look(30);
+            Assert.IsFalse(_view.IsRoomPainted(neighbor));
+
+            neighbor.Condition = 0;
+            _view.SetViewportForTests(ViewportCull.FromRect(new Rect(0, -2, 10, 10)));
+            _view.PaintRoom(changed);
+            _view.SyncViewport();
+
+            Assert.IsTrue(_view.IsRoomPainted(neighbor));
+            Assert.IsTrue(condemned.TryGetValue(neighbor.InstanceId, out var overlay));
+            Assert.IsNotNull(overlay);
+            Assert.IsTrue(overlay.enabled);
+            Assert.IsNotNull(overlay.sprite);
+        }
+
         [Test]
         public void Culling_restores_dirt_only_within_painted_depth()
         {

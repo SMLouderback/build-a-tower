@@ -1175,15 +1175,16 @@ namespace BuildATower
                 {
                     if (neighbor?.Type == null || !RoomInView(neighbor))
                         continue;
-                    var wasPainted = IsRoomPainted(neighbor);
-                    TrackPaintedRoom(neighbor);
+                    if (!IsRoomPainted(neighbor))
+                    {
+                        PaintRoom(neighbor, skipCell ?? IsOpaqueTransitOwnedCell);
+                        continue;
+                    }
                     var occupied = CollectOccupied(neighbor);
-                    if (!TryPaintDollhouseArt(
-                            neighbor,
-                            occupied,
-                            skipCell ?? IsOpaqueTransitOwnedCell) &&
-                        !wasPainted && IsRoomPainted(neighbor))
-                        _paintedRooms.Remove(neighbor.InstanceId);
+                    TryPaintDollhouseArt(
+                        neighbor,
+                        occupied,
+                        skipCell ?? IsOpaqueTransitOwnedCell);
                 }
             }
             finally
