@@ -92,6 +92,40 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void Maid_stays_stuck_with_stall_sign_when_job_path_cannot_start()
+        {
+            var grid = new TowerGrid();
+            Assert.IsTrue(grid.TryPlaceLobby(Lobby(), 0, 40, 0, out _));
+            Assert.IsTrue(grid.TryPlace(Stairs(), new Vector2Int(3, 0), out _));
+            Assert.IsTrue(grid.TryPlace(Housekeeping(), new Vector2Int(0, 1), out var hk));
+            Assert.IsTrue(grid.TryPlace(Hotel(), new Vector2Int(5, 1), out _));
+            for (var x = 5; x < 14; x++)
+                Assert.IsTrue(grid.TryPlaceScaffold(new Vector2Int(x, 2), out _));
+            Assert.IsTrue(grid.TryPlace(Hotel(), new Vector2Int(5, 3), out var unreachable));
+            hk.SetStaffedWorkers(1);
+            unreachable.QueueCleanWork(RoomConditionRules.CleanBasicMinutes);
+
+            var agents = CreateAgents(grid);
+            agents.SyncHomes(grid);
+            var maid = agents.Agents.Single(a => a.Role == AgentRole.Maid);
+            PlaceAtRoom(maid, hk);
+            maid.Phase = AgentPhase.AtHome;
+            var clock = new GameClock(1f, 12 * 60);
+
+            Assert.IsTrue(agents.TryAssignServiceJobs(grid));
+            Assert.AreSame(unreachable, maid.ServiceTarget);
+            Assert.IsTrue(IsMovementStuck(maid));
+            Assert.IsTrue(maid.StallElevatorSign || maid.StallStairsSign);
+
+            agents.Tick(1f, clock, grid);
+
+            Assert.IsTrue(IsMovementStuck(maid));
+            Assert.AreSame(unreachable, maid.ServiceTarget);
+            Assert.AreEqual(AgentPhase.Moving, maid.Phase);
+            Assert.AreNotEqual(AgentPhase.AtHome, maid.Phase);
+        }
+
+        [Test]
         public void Maid_does_not_pursue_stale_goal_after_failed_job_path()
         {
             var grid = ServiceTower(out var hk, out _, out var hotel, out _);

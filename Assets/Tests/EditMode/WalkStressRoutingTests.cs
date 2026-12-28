@@ -281,6 +281,64 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void TryRescoreElevatorWait_skips_idle_neighbor_whose_walk_upper_refuses()
+        {
+            var grid = WideOfficeTowerWithTwoShafts(out var elevators, farX: 0, nearX: 36);
+            var home = UpperHome(grid);
+            var router = new TransitRouter(new StairsPathfinder(), elevators);
+            router.Rebuild(grid);
+            var agents = new AgentSystem(router);
+            var agent = new Agent(1, AgentRole.OfficeWorker, home, new Vector2Int(0, 0))
+            {
+                Visible = true
+            };
+            agents.AddAgentForTests(agent);
+            var goal = new Vector2Int(39, 4);
+            var crowded = elevators.Shafts.Single(s => s.X == 0);
+            var empty = elevators.Shafts.Single(s => s.X == 36);
+
+            Assert.IsTrue(router.TryShaftWalkPaths(
+                new Vector2Int(0, 0), goal, empty, out var toEmpty, out _));
+            Assert.IsTrue(WalkStressRules.ElevatorRelatedWalkRefused(WalkBand.Upper, toEmpty));
+
+            for (var id = 1000; id < 1000 + 20; id++)
+                Assert.IsTrue(elevators.TryEnqueue(id, crowded.X, 0, ElevatorDirection.Up));
+
+            agent.GoalCell = goal;
+            agent.PhaseAfterMove = AgentPhase.Working;
+            agent.Cell = new Vector2Int(crowded.X, 0);
+            agent.WorldPosition = new Vector2(crowded.X + 0.5f, 0.5f);
+            agent.ElevatorEntryFloor = 0;
+            agent.ElevatorDestFloor = goal.y;
+            agent.ElevatorShaftId = crowded.RoomInstanceId;
+            agent.ElevatorQueueSide = 1;
+            agent.TripLegs = new List<TransitLeg>
+            {
+                new TransitLeg
+                {
+                    Kind = TransitLegKind.Elevator,
+                    ElevatorX = crowded.X,
+                    EntryFloor = 0,
+                    ExitFloor = goal.y
+                }
+            };
+            agent.TripLegIndex = 0;
+            Assert.IsTrue(elevators.TryEnqueue(agent.Id, crowded.X, 0, ElevatorDirection.Up));
+            elevators.SetPassengerDestination(agent.Id, goal.y);
+            agent.Phase = AgentPhase.WaitingAtElevator;
+            agent.NextElevatorRescoreTotalMinutes = 0f;
+            agent.LastElevatorSwitchTotalMinutes = float.NegativeInfinity;
+
+            Assert.IsFalse(
+                agents.TryRescoreElevatorWait(agent, totalMinutes: 100f),
+                "Must not switch to a shaft whose entry walk this person refuses.");
+            Assert.GreaterOrEqual(
+                elevators.GetQueueIndex(crowded, 0, ElevatorDirection.Up, agent.Id),
+                0);
+            Assert.AreNotEqual(empty.RoomInstanceId, agent.ElevatorShaftId);
+        }
+
+        [Test]
         public void Maid_begin_trip_takes_long_walk_without_walk_stress()
         {
             var grid = WideOfficeTowerWithOneShaft(out var elevators);

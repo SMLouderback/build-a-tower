@@ -242,7 +242,7 @@ namespace BuildATower.Tests
         }
 
         [Test]
-        public void TryBeginCommercialTrip_releases_slot_when_trip_cannot_start()
+        public void TryBeginCommercialTrip_keeps_visit_when_trip_cannot_start()
         {
             var (grid, shop, agents, agent, clock) = SetupOfficeWithShop(open: true);
             PlaceAgentWorkingAtOffice(agent);
@@ -252,9 +252,54 @@ namespace BuildATower.Tests
             agent.WorldPosition = new Vector2(5.5f, 5.5f);
 
             Assert.IsFalse(agents.TryBeginCommercialTrip(agent, grid, clock, AgentPhase.Working));
-            Assert.AreEqual(0, shop.ConcurrentVisitors);
+            Assert.AreEqual(1, shop.ConcurrentVisitors);
+            Assert.AreEqual(clock.DayIndex, agent.CommercialTripDay);
+            Assert.AreSame(shop, agent.VisitTarget);
+            Assert.IsTrue(AgentSystem.IsMovementStuck(agent));
+            Assert.AreEqual(shop.Origin, agent.GoalCell);
+        }
+
+        [Test]
+        public void Upper_worker_stays_put_after_refused_shop_walk_without_cancelling_visit()
+        {
+            var grid = WideUpperOfficeWithFarShop(out var shop, out var elevators);
+            var router = new TransitRouter(new StairsPathfinder(), elevators);
+            router.Rebuild(grid);
+            var agents = new AgentSystem(router);
+            agents.SyncHomes(grid);
+            var homeRoom = grid.Rooms.Single(r => r.Origin == new Vector2Int(0, 4));
+            var agent = new Agent(9001, AgentRole.OfficeWorker, homeRoom, homeRoom.Origin)
+            {
+                Wealth = WealthBand.Upper,
+                Phase = AgentPhase.Working,
+                Visible = true
+            };
+            agents.AddAgentForTests(agent);
+            homeRoom.Type.luxuryBand = LuxuryBand.Upper;
+            homeRoom.Type.id = OfficeLuxury.UpperStandardId;
+            var clock = new GameClock(1f, 12 * 60);
+            agent.Cell = homeRoom.Origin;
+            agent.WorldPosition = new Vector2(homeRoom.Origin.x + 0.5f, homeRoom.Origin.y + 0.5f);
+
+            Assert.IsFalse(agents.TryBeginCommercialTrip(agent, grid, clock, AgentPhase.Working),
+                "Far shop walk must be illegal for Upper reachability scoring.");
             Assert.AreEqual(-1, agent.CommercialTripDay);
             Assert.IsNull(agent.VisitTarget);
+
+            Assert.IsTrue(shop.TryOccupyVisitorSlot());
+            agent.CommercialTripDay = clock.DayIndex;
+            agent.VisitTarget = shop;
+            agent.ReturnCell = agent.Cell;
+            agent.PhaseAfterVisit = AgentPhase.Working;
+            agent.VisitDwellRemaining = ShopVisitRules.PickDwellMinutes(shop.Type, new System.Random(1));
+
+            Assert.IsFalse(agents.BeginTripForTests(
+                agent, agent.Cell, shop.Origin, AgentPhase.VisitingShop, grid));
+            Assert.AreSame(shop, agent.VisitTarget);
+            Assert.AreEqual(clock.DayIndex, agent.CommercialTripDay);
+            Assert.AreEqual(1, shop.ConcurrentVisitors);
+            Assert.IsTrue(AgentSystem.IsMovementStuck(agent));
+            Assert.AreEqual(shop.Origin, agent.GoalCell);
         }
 
         [Test]
@@ -271,7 +316,7 @@ namespace BuildATower.Tests
                 demand.Snapshot
                     .Pool(ShopDemandFamily.Food, ShopDemandTier.Budget)
                     .Remaining);
-            Assert.AreEqual(0, shop.ConcurrentVisitors);
+            Assert.AreEqual(1, shop.ConcurrentVisitors);
         }
 
         [Test]
@@ -728,6 +773,46 @@ namespace BuildATower.Tests
             agent.Phase = AgentPhase.AtHome;
             agent.HasMovedIn = true;
             agent.Visible = true;
+        }
+
+        static TowerGrid WideUpperOfficeWithFarShop(out RoomInstance shop, out ElevatorSystem elevators)
+        {
+            var grid = new TowerGrid();
+            grid.TryPlaceLobby(Lobby(), 0, 44, 0, out _);
+            for (var floor = 1; floor <= 3; floor++)
+            {
+                for (var x = 0; x < 36; x += 9)
+                {
+                    var plate = Office();
+                    plate.maxOccupants = 0;
+                    Assert.IsTrue(grid.TryPlace(plate, new Vector2Int(x, floor), out _));
+                }
+            }
+
+            var office = Office();
+            office.maxOccupants = 1;
+            Assert.IsTrue(grid.TryPlace(office, new Vector2Int(0, 4), out _));
+
+            Assert.IsTrue(grid.TryPlace(Elevator(), new Vector2Int(0, 0), out var shaft));
+            TestPower.Energize(grid);
+            Assert.IsTrue(grid.TryExtendElevator(shaft, 0, 4, out _));
+            Assert.IsTrue(grid.TryPlace(FastFood(), new Vector2Int(39, 1), out shop));
+            TestPower.Energize(grid);
+            elevators = new ElevatorSystem();
+            elevators.SyncFromGrid(grid);
+            return grid;
+        }
+
+        static RoomTypeSO Elevator()
+        {
+            var so = ScriptableObject.CreateInstance<RoomTypeSO>();
+            so.id = "elevator_normal";
+            so.category = RoomCategory.Transit;
+            so.isElevatorShaft = true;
+            so.size = new Vector2Int(1, 2);
+            so.allowAboveGround = true;
+            so.allowBasement = true;
+            return so;
         }
 
         static RoomTypeSO Lobby()

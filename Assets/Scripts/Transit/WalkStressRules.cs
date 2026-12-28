@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using UnityEngine;
+
 namespace BuildATower
 {
     public enum WalkBand { Exempt, Lower, Mid, Upper }
@@ -63,6 +66,24 @@ namespace BuildATower
 
         public static bool ShouldRefuse(WalkBand band, int walkCells) =>
             band != WalkBand.Exempt && walkCells >= RefuseCells(band);
+
+        /// <summary>Walk-stress refuse on horizontal elevator walks, not stair legs.</summary>
+        public static bool ElevatorRelatedWalkRefused(WalkBand band, List<Vector2Int> walk)
+        {
+            if (walk == null)
+                return false;
+            if (walk.Count >= 2)
+            {
+                var y0 = walk[0].y;
+                for (var i = 1; i < walk.Count; i++)
+                {
+                    if (walk[i].y != y0)
+                        return false;
+                }
+            }
+
+            return ShouldRefuse(band, walk.Count);
+        }
 
         public static void StallSigns(
             int floorSpan,

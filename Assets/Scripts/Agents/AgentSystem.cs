@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace BuildATower
@@ -1118,15 +1119,9 @@ namespace BuildATower
                         return;
 
                     ReplanTrip(agent, allowReplan: true);
-                    if (agent.Phase == AgentPhase.Moving &&
-                        (agent.Path == null || agent.Path.Count == 0 ||
-                         agent.PathIndex >= agent.Path.Count))
-                    {
-                        ClearServiceClaim(agent);
-                        SnapServiceAgentIdle(agent);
-                    }
-                    else
+                    if (agent.Phase == AgentPhase.Moving && IsMovementStuck(agent))
                         return;
+                    return;
                 }
                 else if (!BeginTrip(
                              agent,
@@ -1135,8 +1130,7 @@ namespace BuildATower
                              AgentPhase.Working,
                              grid))
                 {
-                    ClearServiceClaim(agent);
-                    SnapServiceAgentIdle(agent);
+                    return;
                 }
                 else
                     return;
@@ -1145,11 +1139,16 @@ namespace BuildATower
                     return;
             }
 
-            // No claim: recover from stale Moving left by a failed job path (soft-lock).
+            // No claim: recover stale service Moving; stay-put stalls retry via PathStuck recovery.
             if (agent.Phase is AgentPhase.Moving or AgentPhase.WaitingAtElevator or AgentPhase.Riding)
             {
-                if (IsMovementStuck(agent) || agent.PhaseAfterMove == AgentPhase.Working)
+                if (agent.ServiceTarget == null &&
+                    agent.PhaseAfterMove == AgentPhase.Working &&
+                    (IsMovementStuck(agent) ||
+                     agent.Phase is AgentPhase.WaitingAtElevator or AgentPhase.Riding))
                     SnapServiceAgentIdle(agent);
+                else if (IsMovementStuck(agent))
+                    return;
                 else
                     return;
             }
@@ -1176,6 +1175,25 @@ namespace BuildATower
         /// Clears trip state and parks the worker at their ops room so they can take a new job.
         /// Used after failed pathing / abandoned claims — StallInPlace must not soft-lock staff.
         /// </summary>
+        void ResetStuckForNextServiceTarget(Agent agent)
+        {
+            if (agent == null) return;
+            ClearServiceClaim(agent);
+            ClearElevatorTripState(agent);
+            _elevators.RemoveFromQueues(agent.Id);
+            ReleaseStairsOccupancy(agent);
+            ClearStallSigns(agent);
+            agent.GoalCell = null;
+            agent.Path?.Clear();
+            agent.PathIndex = 0;
+            agent.TripLegs?.Clear();
+            agent.TripLegIndex = 0;
+            agent.PathStuckMinutes = 0f;
+            agent.Phase = AgentPhase.AtHome;
+            agent.PhaseAfterMove = AgentPhase.AtHome;
+            agent.Visible = true;
+        }
+
         void SnapServiceAgentIdle(Agent agent)
         {
             if (agent?.HomeRoom == null) return;
@@ -1566,8 +1584,10 @@ namespace BuildATower
         bool TryAssignMaidCleanJob(Agent agent, TowerGrid grid)
         {
             // Try targets in priority order; a failed path must not soft-lock on the first room.
-            foreach (var target in EnumerateCleanTargets(grid))
+            var targets = EnumerateCleanTargets(grid).ToList();
+            for (var i = 0; i < targets.Count; i++)
             {
+                var target = targets[i];
                 EnsureCleanWorkMaterialized(target);
                 var progress = Mathf.Min(MaidCleanShiftMinutes, target.CleanWorkRemaining);
                 if (progress <= 0f) continue;
@@ -1578,6 +1598,15 @@ namespace BuildATower
                 agent.ServiceCleanProgress = progress;
                 if (TryBeginServiceTrip(agent, grid, target, workMinutes))
                     return true;
+                if (IsMovementStuck(agent))
+                {
+                    if (i == targets.Count - 1)
+                        return true;
+                    ResetStuckForNextServiceTarget(agent);
+                    continue;
+                }
+
+                ClearServiceClaim(agent);
             }
 
             agent.ServiceCleanProgress = 0f;
@@ -1602,11 +1631,21 @@ namespace BuildATower
 
             candidates.Sort((a, b) => a.InstanceId.CompareTo(b.InstanceId));
             agent.ServiceCleanProgress = 0f;
-            foreach (var target in candidates)
+            for (var i = 0; i < candidates.Count; i++)
             {
+                var target = candidates[i];
                 agent.TreatmentMinutesRemaining = 0f;
                 if (TryBeginServiceTrip(agent, grid, target, 0.1f))
                     return true;
+                if (IsMovementStuck(agent))
+                {
+                    if (i == candidates.Count - 1)
+                        return true;
+                    ResetStuckForNextServiceTarget(agent);
+                    continue;
+                }
+
+                ClearServiceClaim(agent);
             }
 
             return false;
@@ -1669,9 +1708,6 @@ namespace BuildATower
             if (BeginTrip(agent, agent.Cell, HomeCell(target, 0), AgentPhase.Working, grid))
                 return true;
 
-            // BeginTrip StallInPlace leaves Moving+GoalCell — snap idle so staff can retry.
-            ClearServiceClaim(agent);
-            SnapServiceAgentIdle(agent);
             return false;
         }
 
@@ -2055,7 +2091,8 @@ namespace BuildATower
                 agent.DisposableRemaining,
                 agent.Role,
                 wealth,
-                streetOrigin: false);
+                streetOrigin: false,
+                shopper: agent);
             if (shop == null) return false;
             if (!shop.TryOccupyVisitorSlot()) return false;
 
@@ -2071,7 +2108,6 @@ namespace BuildATower
                 return true;
             }
 
-            CancelCommercialVisit(agent);
             return false;
         }
 
@@ -2115,8 +2151,14 @@ namespace BuildATower
             agent.DisposableDayIndex = dayIndex;
         }
 
-        List<RoomInstance> FindOpenShops(TowerGrid grid, int minuteOfDay, int? disposableRemaining = null)
+        List<RoomInstance> FindOpenShops(
+            TowerGrid grid,
+            int minuteOfDay,
+            Agent shopper = null,
+            int? disposableRemaining = null)
         {
+            var band = shopper != null ? WalkStressRules.ResolveBand(shopper) : WalkBand.Lower;
+            var role = shopper?.Role ?? AgentRole.StreetVisitor;
             var open = new List<RoomInstance>();
             foreach (var room in grid.Rooms)
             {
@@ -2128,7 +2170,7 @@ namespace BuildATower
                 if (disposableRemaining.HasValue &&
                     !AgentWealth.CanAfford(disposableRemaining.Value, room.Type))
                     continue;
-                if (!CanReachShopFromLobby(grid, room)) continue;
+                if (!CanReachShopFromLobby(grid, room, role, band)) continue;
                 open.Add(room);
             }
 
@@ -2141,9 +2183,10 @@ namespace BuildATower
             int disposableRemaining,
             AgentRole role,
             WealthBand wealth,
-            bool streetOrigin)
+            bool streetOrigin,
+            Agent shopper = null)
         {
-            var eligible = FindOpenShops(grid, minuteOfDay, disposableRemaining);
+            var eligible = FindOpenShops(grid, minuteOfDay, shopper, disposableRemaining);
             if (eligible.Count == 0) return null;
 
             var leisure = new List<RoomInstance>();
@@ -2217,9 +2260,15 @@ namespace BuildATower
                 candidates, _rng, streetOrigin, grid, Quarantined, _cleanlinessPercent);
         }
 
-        bool CanReachShopFromLobby(TowerGrid grid, RoomInstance shop) =>
-            _router.TryPlanTrip(LobbyExitCell(grid, ShopEntryCell(shop).x), ShopEntryCell(shop), out var legs) &&
-                   legs.Count > 0;
+        bool CanReachShopFromLobby(TowerGrid grid, RoomInstance shop, AgentRole role, WalkBand band) =>
+            _router.TryPlanTrip(
+                LobbyExitCell(grid, ShopEntryCell(shop).x),
+                ShopEntryCell(shop),
+                agentStress: 0f,
+                role,
+                band,
+                out var legs) &&
+            legs.Count > 0;
 
         static Vector2Int ShopEntryCell(RoomInstance shop) =>
             shop == null ? Vector2Int.zero : shop.Origin;
@@ -3786,6 +3835,11 @@ namespace BuildATower
 
             // Same walk model as TransitRouter.TryPlanTrip (§4.3): path cell counts, skip if either walk fails.
             if (!_router.TryShaftWalkPaths(start, goal, shaft, out var toShaft, out var fromShaft))
+                return false;
+
+            var walkBand = WalkStressRules.ResolveBand(agent);
+            if (WalkStressRules.ElevatorRelatedWalkRefused(walkBand, toShaft) ||
+                WalkStressRules.ElevatorRelatedWalkRefused(walkBand, fromShaft))
                 return false;
 
             float wait;
