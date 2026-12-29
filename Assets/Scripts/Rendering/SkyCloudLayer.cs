@@ -13,10 +13,12 @@ namespace BuildATower
         public const int CloudCount = 7;
         public const float DriftTilesPerGameMinute = 0.045f;
         /// <summary>
-        /// Fixed world width for a mid-sized puff. Must NOT track orthographicSize —
-        /// otherwise clouds grow/shrink with camera zoom instead of staying sky-sized.
+        /// Mid puff width as a fraction of the camera's visible half-width.
+        /// Must track orthographic zoom so wheel zoom keeps on-screen cloud size stable
+        /// (fixed world meters would grow/shrink puffs as the player zooms).
         /// </summary>
-        public const float BaseCloudWorldWidth = 12f;
+        public const float CloudHalfWidthFraction = 0.55f;
+        public const float CloudScaleSpread = 0.35f;
 
         [SerializeField] Camera targetCamera;
         [SerializeField] TowerSimulation simulation;
@@ -105,8 +107,9 @@ namespace BuildATower
                 sr.sprite = _sprite;
                 sr.color = new Color(tint.r, tint.g, tint.b, opacity * (0.75f + 0.25f * _phase[i]));
                 var bounds = _sprite.bounds.size;
-                // Fixed world size — independent of orthographicSize / zoom.
-                var targetW = BaseCloudWorldWidth * (0.75f + 0.45f * _scale[i]);
+                // Viewport-relative world width: constant fraction of visible halfW so
+                // zooming does not change how large puffs read against the sky.
+                var targetW = halfW * (CloudHalfWidthFraction + CloudScaleSpread * _scale[i]);
                 var sx = bounds.x > 0.01f ? targetW / bounds.x : 1f;
                 // Slightly taller than a flat slab so feathered puffs read round, not squared.
                 var sy = bounds.y > 0.01f ? (targetW * 0.40f) / bounds.y : 1f;
@@ -114,6 +117,9 @@ namespace BuildATower
                 sr.transform.localScale = new Vector3(sx, sy, 1f);
             }
         }
+
+        /// <summary>Test / harness hook so Apply tracks a known camera's orthographicSize.</summary>
+        public void BindTargetCamera(Camera cam) => targetCamera = cam;
 
         void BindCamera()
         {

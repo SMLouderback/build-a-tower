@@ -73,7 +73,7 @@ namespace BuildATower.Tests
         }
 
         [Test]
-        public void Apply_cloud_scale_does_not_track_orthographic_zoom()
+        public void Apply_cloud_scale_tracks_orthographic_zoom_for_stable_screen_size()
         {
             var camGo = new GameObject("TestCam");
             var cam = camGo.AddComponent<Camera>();
@@ -82,8 +82,8 @@ namespace BuildATower.Tests
 
             var layerGo = new GameObject("SkyCloudLayer");
             var layer = layerGo.AddComponent<SkyCloudLayer>();
-            // Bind via reflection-free path: LateUpdate uses Camera.main — set tag.
-            cam.tag = "MainCamera";
+            // Scene may already have a MainCamera — bind the test cam explicitly.
+            layer.BindTargetCamera(cam);
 
             cam.orthographicSize = 5f;
             layer.Apply(clock: null, WeatherKind.PartlyCloudy, deltaGameMinutes: 0f);
@@ -107,7 +107,8 @@ namespace BuildATower.Tests
             layer.Apply(clock: null, WeatherKind.PartlyCloudy, deltaGameMinutes: 0f);
             var scaleAtMaxZoom = sample.localScale.x;
 
-            Assert.AreEqual(scaleAtMinZoom, scaleAtMaxZoom, 0.001f);
+            // World scale must grow with ortho so on-screen puff size stays stable.
+            Assert.AreEqual(scaleAtMinZoom * (40f / 5f), scaleAtMaxZoom, 0.05f);
 
             Object.DestroyImmediate(layerGo);
             Object.DestroyImmediate(camGo);
