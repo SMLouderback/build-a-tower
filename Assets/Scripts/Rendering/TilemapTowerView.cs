@@ -234,18 +234,7 @@ namespace BuildATower
                 return;
             }
 
-            if (OfficeCutawayArt.IsOffice(room.Type) && TryPaintOfficeArt(room, occupied, skipCell))
-            {
-                FinishOfficeBrokenVisuals(room, occupied, skipCell, artTilesPainted: true);
-                return;
-            }
-
-            if (HotelCutawayArt.IsHotel(room.Type) && TryPaintHotelArt(room, occupied, skipCell))
-            {
-                FinishHotelConditionVisuals(room, occupied, skipCell, artTilesPainted: true);
-                return;
-            }
-
+            // Brown Art/Offices + Art/Hotels pans retired — no mid-tier cutaway fallback.
             var map = UsesStructureMap(room) ? structureTilemap : roomsTilemap;
             foreach (var cell in occupied)
             {
@@ -371,28 +360,7 @@ namespace BuildATower
                 return;
             }
 
-            if (OfficeCutawayArt.IsOffice(room.Type) &&
-                OfficeCutawayArt.TryOfficeTile(room, cell.x, out var officeTile))
-            {
-                var tc = ToTileCell(cell);
-                roomsTilemap.SetTile(tc, officeTile);
-                roomsTilemap.SetColor(
-                    tc,
-                    room.IsBroken ? OfficeCondemnedOverlay.BrokenTileTint : Color.white);
-                SyncOfficeCondemnedOverlay(room);
-                return;
-            }
-
-            if (HotelCutawayArt.IsHotel(room.Type) &&
-                HotelCutawayArt.TryHotelTile(room, cell.x, out var hotelTile))
-            {
-                var tc = ToTileCell(cell);
-                roomsTilemap.SetTile(tc, hotelTile);
-                roomsTilemap.SetColor(tc, HotelRoomOverlays.CutawayTileTint(room));
-                SyncHotelCautionOverlay(room);
-                return;
-            }
-
+            // Brown Art/Offices + Art/Hotels pans retired — no mid-tier cutaway fallback.
             var map = UsesStructureMap(room) ? structureTilemap : roomsTilemap;
             var fallbackTc = ToTileCell(cell);
             map.SetTile(fallbackTc, ResolvePaintTile(room, cell, occupied, color));
@@ -1134,7 +1102,8 @@ namespace BuildATower
                 rightExterior,
                 atriumRole,
                 family,
-                baseSprite);
+                baseSprite,
+                room.ArtVariant);
             if (sprite == null)
                 return false;
 

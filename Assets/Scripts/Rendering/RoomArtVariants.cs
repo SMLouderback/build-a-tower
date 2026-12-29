@@ -25,10 +25,8 @@ namespace BuildATower
                 return;
             }
 
-            // Legacy office roll (retired pans); harmless if not an office.
+            // Unmapped types stay unset. OfficeCutawayArt only rolls actual offices.
             OfficeCutawayArt.AssignArtVariantIfUnset(room);
-            if (room.ArtVariant == 0)
-                room.ArtVariant = 1;
         }
 
         public static int NextCycledVariant(string typeId)

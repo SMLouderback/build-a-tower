@@ -273,6 +273,51 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void GetSprite_variant_2_loads_v2_face_leaf()
+        {
+            var type = Type("office_micro", BuildFamily.Office);
+            var v1 = SolidSprite(new Color(0.12f, 0.34f, 0.56f, 1f));
+            var v2 = SolidSprite(new Color(0.90f, 0.20f, 0.15f, 1f));
+            RoomDollhouseArt.LoadSpriteForTests = path =>
+            {
+                if (path == "Art/Dollhouse/micro_office_3x1_v2_ext") return v2;
+                if (path == "Art/Dollhouse/micro_office_3x1_ext") return v1;
+                return null;
+            };
+
+            var baked = DollhouseContextArt.GetSprite(
+                type,
+                leftExterior: true,
+                rightExterior: true,
+                AtriumStackRole.Solo,
+                BuildFamily.Office,
+                baseSprite: null,
+                artVariant: 2);
+
+            Assert.Less(ColorDistance(Pixel(baked, 4, 4), Pixel(v2, 4, 4)), 0.001f);
+        }
+
+        [Test]
+        public void GetSprite_missing_v2_face_falls_back_to_primary_skin()
+        {
+            var type = Type("office_micro", BuildFamily.Office);
+            var v1 = SolidSprite(new Color(0.12f, 0.34f, 0.56f, 1f));
+            RoomDollhouseArt.LoadSpriteForTests = path =>
+                path == "Art/Dollhouse/micro_office_3x1_ext" ? v1 : null;
+
+            var baked = DollhouseContextArt.GetSprite(
+                type,
+                leftExterior: true,
+                rightExterior: true,
+                AtriumStackRole.Solo,
+                BuildFamily.Office,
+                baseSprite: null,
+                artVariant: 2);
+
+            Assert.Less(ColorDistance(Pixel(baked, 4, 4), Pixel(v1, 4, 4)), 0.001f);
+        }
+
+        [Test]
         public void Atrium_mid_uses_mapped_stem_not_legacy_open_well()
         {
             var type = Type("leisure_atrium_mid", BuildFamily.Leisure, isAtrium: true);

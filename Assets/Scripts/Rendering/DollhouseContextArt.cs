@@ -17,15 +17,18 @@ namespace BuildATower
             bool rightExterior,
             AtriumStackRole atriumRole,
             BuildFamily family,
-            Sprite baseSprite = null)
+            Sprite baseSprite = null,
+            int artVariant = 1)
         {
             _ = family;
             var typeId = type == null ? null : type.id;
-            var key = new CacheKey(typeId, atriumRole, leftExterior, rightExterior);
+            var variant = RoomDollhouseArt.ResolveVariant(artVariant);
+            var key = new CacheKey(typeId, atriumRole, leftExterior, rightExterior, variant);
             if (Cache.TryGetValue(key, out var cached) && cached != null)
                 return cached;
 
-            var source = ResolveSourceSprite(type, leftExterior, rightExterior, atriumRole, baseSprite);
+            var source = ResolveSourceSprite(
+                type, leftExterior, rightExterior, atriumRole, baseSprite, variant);
             if (source == null)
                 return null;
 
@@ -44,24 +47,50 @@ namespace BuildATower
             bool leftExterior,
             bool rightExterior,
             AtriumStackRole atriumRole,
-            Sprite baseSprite)
+            Sprite baseSprite,
+            int artVariant)
         {
             if (type == null)
                 return baseSprite;
 
             var cells = type.size.x > 0 && type.size.y > 0 ? type.size : new Vector2Int(1, 1);
+            var variant = RoomDollhouseArt.ResolveVariant(artVariant);
 
-            var facePath = RoomDollhouseArt.ResourcePathForFaces(
-                type.id, leftExterior, rightExterior, atriumRole);
-            var face = RoomDollhouseArt.LoadSpriteAtResourcePath(facePath, cells);
+            var face = LoadFace(type.id, leftExterior, rightExterior, atriumRole, cells, variant);
             if (face != null)
                 return face;
+
+            // Missing vN face → primary skin faces.
+            if (variant > 1)
+            {
+                face = LoadFace(type.id, leftExterior, rightExterior, atriumRole, cells, 1);
+                if (face != null)
+                    return face;
+            }
 
             if (baseSprite != null)
                 return baseSprite;
 
-            var path = RoomDollhouseArt.ResourcePathForContext(type.id, atriumRole);
+            var path = RoomDollhouseArt.ResourcePathForContext(type.id, atriumRole, variant);
+            var plate = RoomDollhouseArt.LoadSpriteAtResourcePath(path, cells);
+            if (plate != null || variant <= 1)
+                return plate;
+
+            path = RoomDollhouseArt.ResourcePathForContext(type.id, atriumRole, 1);
             return RoomDollhouseArt.LoadSpriteAtResourcePath(path, cells);
+        }
+
+        static Sprite LoadFace(
+            string typeId,
+            bool leftExterior,
+            bool rightExterior,
+            AtriumStackRole atriumRole,
+            Vector2Int cells,
+            int artVariant)
+        {
+            var facePath = RoomDollhouseArt.ResourcePathForFaces(
+                typeId, leftExterior, rightExterior, atriumRole, artVariant);
+            return RoomDollhouseArt.LoadSpriteAtResourcePath(facePath, cells);
         }
 
         static Sprite Bake(Sprite source)
@@ -251,17 +280,20 @@ namespace BuildATower
             readonly AtriumStackRole AtriumRole;
             readonly bool LeftExterior;
             readonly bool RightExterior;
+            readonly int ArtVariant;
 
             public CacheKey(
                 string typeId,
                 AtriumStackRole atriumRole,
                 bool leftExterior,
-                bool rightExterior)
+                bool rightExterior,
+                int artVariant)
             {
                 TypeId = typeId ?? "";
                 AtriumRole = atriumRole;
                 LeftExterior = leftExterior;
                 RightExterior = rightExterior;
+                ArtVariant = artVariant;
             }
 
             public override int GetHashCode()
@@ -272,6 +304,7 @@ namespace BuildATower
                     hash = (hash * 397) ^ (int)AtriumRole;
                     hash = (hash * 397) ^ (LeftExterior ? 1 : 0);
                     hash = (hash * 397) ^ (RightExterior ? 1 : 0);
+                    hash = (hash * 397) ^ ArtVariant;
                     return hash;
                 }
             }
@@ -282,7 +315,8 @@ namespace BuildATower
                 TypeId == other.TypeId &&
                 AtriumRole == other.AtriumRole &&
                 LeftExterior == other.LeftExterior &&
-                RightExterior == other.RightExterior;
+                RightExterior == other.RightExterior &&
+                ArtVariant == other.ArtVariant;
         }
     }
 }

@@ -51,26 +51,13 @@ namespace BuildATower
         }
 
         /// <summary>
-        /// Sliced cell tile for a hotel room column. Returns false when art is missing or
-        /// panorama width does not match the room footprint (caller falls back to palette).
+        /// Retired: brown <c>Art/Hotels/</c> pans were deleted. Always false so paint
+        /// stays on dollhouse faces (<see cref="RoomDollhouseArt"/>) with keyed windows.
         /// </summary>
         public static bool TryHotelTile(RoomInstance room, int cellX, out Tile tile)
         {
             tile = null;
-            if (room?.Type == null || !IsHotel(room.Type)) return false;
-
-            var artKey = ResolveArtKey(room.Type);
-            if (string.IsNullOrEmpty(artKey)) return false;
-
-            var cellIndex = cellX - room.Origin.x;
-            if (cellIndex < 0 || cellIndex >= room.Size.x) return false;
-
-            var tiles = GetOrBuildTiles(artKey, room.Size.x);
-            if (tiles == null || cellIndex >= tiles.Length || tiles[cellIndex] == null)
-                return false;
-
-            tile = tiles[cellIndex];
-            return true;
+            return false;
         }
 
         public static void ResetForTests()

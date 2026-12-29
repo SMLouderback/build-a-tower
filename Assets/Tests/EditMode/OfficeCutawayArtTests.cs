@@ -66,6 +66,16 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void TryOfficeTile_retired_always_false()
+        {
+            // Brown Art/Offices pans deleted — cutaway path must never paint again.
+            var room = new RoomInstance(
+                1, Office(), new Vector2Int(0, 1), new Vector2Int(9, 1));
+            Assert.IsFalse(OfficeCutawayArt.TryOfficeTile(room, 0, out var tile));
+            Assert.IsNull(tile);
+        }
+
+        [Test]
         public void CellPixels_is_128() => Assert.AreEqual(128, OfficeCutawayArt.CellPixels);
 
         [Test]

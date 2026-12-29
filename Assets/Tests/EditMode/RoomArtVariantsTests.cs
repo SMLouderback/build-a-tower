@@ -64,6 +64,27 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void TryPlace_assigns_cycled_variant_to_non_office_rooms()
+        {
+            RoomArtVariants.NextVariantForTests = _ => 2;
+            var lobby = ScriptableObject.CreateInstance<RoomTypeSO>();
+            lobby.id = "lobby";
+            lobby.isLobby = true;
+            lobby.allowAboveGround = true;
+            lobby.size = Vector2Int.one;
+            var type = ScriptableObject.CreateInstance<RoomTypeSO>();
+            type.id = "condo_mid_standard";
+            type.category = RoomCategory.Condo;
+            type.allowAboveGround = true;
+            type.size = new Vector2Int(8, 1);
+
+            var grid = new TowerGrid();
+            Assert.IsTrue(grid.TryPlaceLobby(lobby, 0, 40, 0, out _));
+            Assert.IsTrue(grid.TryPlace(type, new Vector2Int(0, 1), out var room));
+            Assert.AreEqual(2, room.ArtVariant);
+        }
+
+        [Test]
         public void AssignIfUnset_does_not_change_existing_variant()
         {
             var type = ScriptableObject.CreateInstance<RoomTypeSO>();

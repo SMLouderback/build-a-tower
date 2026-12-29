@@ -42,25 +42,13 @@ namespace BuildATower
         }
 
         /// <summary>
-        /// Sliced cell tile for an office room column. Returns false when art is missing or
-        /// panorama width does not match the room footprint (caller falls back to palette).
+        /// Retired: brown <c>Art/Offices/</c> pans were deleted. Always false so paint
+        /// stays on dollhouse faces (<see cref="RoomDollhouseArt"/>) with keyed windows.
         /// </summary>
         public static bool TryOfficeTile(RoomInstance room, int cellX, out Tile tile)
         {
             tile = null;
-            if (room?.Type == null || !IsOffice(room.Type)) return false;
-
-            var cellIndex = cellX - room.Origin.x;
-            if (cellIndex < 0 || cellIndex >= room.Size.x) return false;
-
-            var artTypeId = ResolveArtTypeId(room.Type.id);
-            var variant = ClampArtVariant(room.ArtVariant);
-            var tiles = GetOrBuildTiles(artTypeId, variant, room.Size.x);
-            if (tiles == null || cellIndex >= tiles.Length || tiles[cellIndex] == null)
-                return false;
-
-            tile = tiles[cellIndex];
-            return true;
+            return false;
         }
 
         public static void ResetForTests()
