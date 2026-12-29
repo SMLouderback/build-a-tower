@@ -23,7 +23,8 @@ namespace BuildATower
         public const int AgentOnShaftSort = 24;
         public const int IconSort = 28;
 
-        public const float VacantLight = 0.72f;
+        // Slight dim only — vacant rooms must still read as solid dollhouse, not grey ghosts.
+        public const float VacantLight = 0.92f;
         public const float StressCrimeStart = 25f;
         public const float IconFadeStartOrtho = 14f;
         public const float IconFadeEndOrtho = 28f;

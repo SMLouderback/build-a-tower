@@ -9,15 +9,16 @@ namespace BuildATower
     public static class InteriorLighting
     {
         public static readonly Color DayLight = new(1f, 1f, 1f, 1f);
-        public static readonly Color NightLight = new(0.52f, 0.56f, 0.72f, 1f);
-        public static readonly Color SunriseLight = new(1.05f, 0.88f, 0.74f, 1f);
-        public static readonly Color SunsetLight = new(1.05f, 0.80f, 0.68f, 1f);
-        public static readonly Color Fluorescent = new(0.86f, 0.90f, 0.84f, 1f);
+        public static readonly Color NightLight = new(0.58f, 0.56f, 0.62f, 1f);
+        // Soft warm accents — preserve plaster texture instead of cool grey wash.
+        public static readonly Color SunriseLight = new(1.04f, 0.97f, 0.90f, 1f);
+        public static readonly Color SunsetLight = new(1.03f, 0.95f, 0.88f, 1f);
+        public static readonly Color Fluorescent = new(1.00f, 0.98f, 0.94f, 1f);
 
         /// <summary>Exterior sky-influence factor for subterranean / parking cells.</summary>
         public const float SubterraneanSkyBlend = 0.22f;
         /// <summary>Softens exterior sky color for occupied above-ground interiors.</summary>
-        public const float MidTowerInteriorSkyBlend = 0.62f;
+        public const float MidTowerInteriorSkyBlend = 0.28f;
 
         public static Color Apply(Color baseColor, int minuteOfDay, bool subterranean)
         {

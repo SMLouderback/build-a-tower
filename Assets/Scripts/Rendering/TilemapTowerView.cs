@@ -1241,10 +1241,15 @@ namespace BuildATower
             if (_roomStateVisuals == null)
                 _roomStateVisuals = gameObject.AddComponent<RoomStateVisualController>();
             tint = _roomStateVisuals.Apply(room, tint, occupied);
+            var subterranean = IsSubterranean(room);
+            var skyBlend = subterranean
+                ? InteriorLighting.SubterraneanSkyBlend
+                : InteriorLighting.MidTowerInteriorSkyBlend;
             return InteriorLighting.Apply(
                 tint,
                 CurrentMinuteOfDay(),
-                IsSubterranean(room));
+                subterranean,
+                skyBlend);
         }
 
         readonly HashSet<int> _occupiedRoomIds = new();
@@ -1272,6 +1277,13 @@ namespace BuildATower
                 if (room == null || !viewport.Intersects(room)) continue;
                 if (!_dollhouseOverlays.TryGetValue(room.InstanceId, out var sr) || sr == null)
                     continue;
+                // Always refresh living/work rooms so fluorescent flicker + occupancy glow animate.
+                if (RoomStateVisuals.IsLivingOrWork(room.Type))
+                {
+                    sr.color = DollhouseTint(room, occupied);
+                    continue;
+                }
+
                 var crime = simulation != null && simulation.Crime != null
                     ? simulation.Crime.GetCrime(room.Origin.y)
                     : 0f;

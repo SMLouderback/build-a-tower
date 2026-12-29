@@ -15,15 +15,20 @@ namespace BuildATower
     /// </summary>
     public static class RoomStateVisuals
     {
-        public static readonly Color LowerFluorescent = new(1.08f, 0.78f, 0.48f, 1f);
-        public static readonly Color UpperArchitectural = new(0.72f, 0.84f, 1.08f, 1f);
-        public static readonly Color MidNeutral = new(0.96f, 0.94f, 0.90f, 1f);
+        // Warm-neutral lights so authored plaster grain stays readable (not washed grey/blue).
+        public static readonly Color LowerFluorescent = new(1.02f, 0.99f, 0.94f, 1f);
+        public static readonly Color UpperArchitectural = new(0.92f, 0.94f, 1.02f, 1f);
+        public static readonly Color MidNeutral = new(1.01f, 0.99f, 0.96f, 1f);
         public static readonly Color BlackoutTint = new(0.36f, 0.40f, 0.48f, 1f);
         public static readonly Color BrokenPulseTint = new(0.68f, 0.34f, 0.28f, 1f);
+        // Soft monitor / task-lamp shimmer on occupied living spaces (living tower).
+        public static readonly Color OccupancyGlow = new(0.98f, 0.97f, 0.94f, 1f);
 
-        public const float LowerClutter = 0.86f;
-        public const float UpperReflection = 0.14f;
-        public const float VacantDesaturate = 0.35f;
+        public const float LowerClutter = 0.96f;
+        public const float UpperReflection = 0.16f;
+        // Soft empty-room cue; keep plaster grain readable (was 0.35 → ghost grey).
+        public const float VacantDesaturate = 0.06f;
+        public const float OccupancyGlowAmount = 0.08f;
 
         public static ClassTier TierFor(LuxuryBand band) => band switch
         {
@@ -84,18 +89,30 @@ namespace BuildATower
             {
                 case ClassTier.Lower:
                 {
-                    var flicker = 0.88f + 0.12f * Mathf.Abs(Mathf.Sin(time * 18.5f) * Mathf.Sin(time * 3.7f));
-                    return Multiply(tint, LowerFluorescent, flicker * LowerClutter);
+                    // Slow tube warm-up + rare flicker — not a disco strobe.
+                    var flicker = 0.94f + 0.06f * Mathf.Abs(Mathf.Sin(time * 11.2f) * Mathf.Sin(time * 2.1f));
+                    var lit = Multiply(tint, LowerFluorescent, flicker * LowerClutter);
+                    return ApplyOccupancyGlow(lit, time);
                 }
                 case ClassTier.Upper:
                 {
                     var sheen = UpperReflection * (0.5f + 0.5f * Mathf.Sin(time * 1.3f));
                     var cool = Multiply(tint, UpperArchitectural, 1f);
-                    return Color.Lerp(cool, new Color(0.94f, 0.97f, 1f, cool.a), sheen);
+                    cool = Color.Lerp(cool, new Color(0.94f, 0.97f, 1f, cool.a), sheen);
+                    return ApplyOccupancyGlow(cool, time);
                 }
                 default:
-                    return Multiply(tint, MidNeutral, 1f);
+                    return ApplyOccupancyGlow(Multiply(tint, MidNeutral, 1f), time);
             }
+        }
+
+        /// <summary>
+        /// Soft cyan-white pulse (monitors / task lamps) so occupied rooms feel alive.
+        /// </summary>
+        public static Color ApplyOccupancyGlow(Color tint, float time)
+        {
+            var pulse = 0.5f + 0.5f * Mathf.Sin(time * 2.7f + 0.4f * Mathf.Sin(time * 0.6f));
+            return Color.Lerp(tint, Multiply(tint, OccupancyGlow, 1f), OccupancyGlowAmount * pulse);
         }
 
         static Color Multiply(Color tint, Color light, float scale) =>
