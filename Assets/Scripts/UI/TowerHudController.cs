@@ -157,6 +157,7 @@ namespace BuildATower
         Rect _operationsDropdownRect;
         Rect _operationsButtonRect;
         Rect _roomBubbleRect;
+        readonly RoomBubbleDragState _roomBubbleDrag = new();
         bool _rewardBookOpen;
         BuildFamily? _expandedFamily;
         BuildSubgroup? _expandedShopSubgroup;
@@ -392,6 +393,7 @@ namespace BuildATower
 
         /// <summary>True when the GUI point (IMGUI / flipped Y) is over the top bar, info/goals/maps dropdown, graph, side panel, or an open trophy gallery.</summary>
         public bool ContainsGuiPoint(Vector2 guiPoint) =>
+            _roomBubbleDrag.IsPressed ||
             _trophyGalleryModal.BlocksWorld ||
             GameSession.HasRestoreFallbackNotice ||
             _topBarRect.Contains(guiPoint) ||
@@ -598,6 +600,8 @@ namespace BuildATower
 
         void Update()
         {
+            if (_roomBubbleDrag.IsPressed && !Input.GetMouseButton(0) && !Input.GetMouseButtonUp(0))
+                _roomBubbleDrag.Release();
             if (build == null) return;
             if (Input.GetKeyDown(KeyCode.Escape))
             {
@@ -3509,6 +3513,7 @@ namespace BuildATower
         {
             _roomBubbleRect = default;
             var room = build.SelectedRoom;
+            _roomBubbleDrag.Sync(room?.InstanceId);
             if (room == null)
                 return;
 
@@ -3525,6 +3530,7 @@ namespace BuildATower
             const float bubblePad = BuildPanelPad;
             const float bubbleWidth = 280f;
             const float tailGap = 6f;
+            const float barH = BuildDockGripHeight;
             var bubbleBtnH = Mathf.Max(btnH, RoomBubbleLayout.MinButtonHeight);
 
             var roomGui = SelectedRoomGuiBounds(cam, room);
@@ -3532,15 +3538,18 @@ namespace BuildATower
                 return;
 
             var statusLines = CollectSelectedRoomStatusLines(stars, agents);
+            var barTitle = statusLines.Count > 0 ? statusLines[0] : string.Empty;
+            if (statusLines.Count > 0)
+                statusLines.RemoveAt(0);
             var controlsH = EstimateSelectedRoomBubbleControlsHeight(row, bubbleBtnH);
-            var reserved = controlsH + bubblePad * 2f;
+            var reserved = controlsH + bubblePad * 2f + barH;
             var maxContentH = Screen.height - margin * 2f;
             var budget = RoomBubbleLayout.StatusLineBudget(maxContentH, row, reserved);
             var shown = RoomBubbleLayout.VisibleStatusLines(statusLines, budget);
 
             var statusH = shown.Count * row;
             var contentH = statusH + controlsH + (shown.Count > 0 && controlsH > 0f ? 4f : 0f);
-            var bubbleH = bubblePad * 2f + contentH;
+            var bubbleH = barH + bubblePad * 2f + contentH;
             var roomCenterX = roomGui.x + roomGui.width * 0.5f;
 
             float bubbleX;
@@ -3573,15 +3582,20 @@ namespace BuildATower
                 bubbleY = Mathf.Clamp(bubbleY, margin, Screen.height - margin - bubbleH);
             }
 
-            _roomBubbleRect = new Rect(bubbleX, bubbleY, bubbleWidth, bubbleH);
+            var defaultRect = new Rect(bubbleX, bubbleY, bubbleWidth, bubbleH);
+            _roomBubbleRect = _roomBubbleDrag.Place(defaultRect, Screen.width, Screen.height);
+            HandleRoomBubbleDrag();
+            _roomBubbleRect = _roomBubbleDrag.Place(defaultRect, Screen.width, Screen.height);
 
-            if (drawTail)
+            if (drawTail && !_roomBubbleDrag.IsMoved)
                 DrawRoomBubbleChrome(_roomBubbleRect, roomGui, placeBelow);
             else
                 DrawRoomBubbleChromeParked(_roomBubbleRect);
 
+            DrawRoomBubbleBar(new Rect(_roomBubbleRect.x, _roomBubbleRect.y, _roomBubbleRect.width, barH), barTitle, label);
+
             var cx = _roomBubbleRect.x + bubblePad;
-            var cy = _roomBubbleRect.y + bubblePad;
+            var cy = _roomBubbleRect.y + barH + bubblePad;
             var inner = _roomBubbleRect.width - bubblePad * 2f;
             foreach (var line in shown)
             {
@@ -3597,6 +3611,63 @@ namespace BuildATower
             if (Event.current.type == EventType.MouseDown &&
                 _roomBubbleRect.Contains(Event.current.mousePosition))
                 Event.current.Use();
+        }
+
+        void HandleRoomBubbleDrag()
+        {
+            var e = Event.current;
+            var id = GUIUtility.GetControlID(FocusType.Passive);
+            var bar = new Rect(_roomBubbleRect.x, _roomBubbleRect.y, _roomBubbleRect.width, BuildDockGripHeight);
+            switch (e.GetTypeForControl(id))
+            {
+                case EventType.MouseDown:
+                    if (e.button == 0 && bar.Contains(e.mousePosition))
+                    {
+                        GUIUtility.hotControl = id;
+                        _roomBubbleDrag.Press(e.mousePosition, _roomBubbleRect.position);
+                        e.Use();
+                    }
+                    break;
+                case EventType.MouseDrag:
+                    if (GUIUtility.hotControl == id && _roomBubbleDrag.IsPressed)
+                    {
+                        _roomBubbleDrag.Move(e.mousePosition);
+                        e.Use();
+                    }
+                    break;
+                case EventType.MouseUp:
+                    if (GUIUtility.hotControl == id)
+                    {
+                        GUIUtility.hotControl = 0;
+                        _roomBubbleDrag.Release();
+                        e.Use();
+                    }
+                    break;
+            }
+
+            if (GUIUtility.hotControl == id && !_roomBubbleDrag.IsPressed)
+                GUIUtility.hotControl = 0;
+        }
+
+        void DrawRoomBubbleBar(Rect bar, string title, GUIStyle label)
+        {
+            EnsureWhiteTex();
+            var edge = new Color(0.42f, 0.38f, 0.32f, 0.95f);
+            GUI.DrawTexture(bar, _whiteTex, ScaleMode.StretchToFill, false, 0f, new Color(0.26f, 0.23f, 0.19f, 0.98f), 0f, 0f);
+            DrawRoomBubbleOutline(bar, edge);
+
+            var style = new GUIStyle(label)
+            {
+                wordWrap = false,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleLeft,
+                clipping = TextClipping.Clip
+            };
+            GUI.Label(new Rect(bar.x + 8f, bar.y, bar.width - 40f, bar.height), title, style);
+
+            var gripX = bar.xMax - 22f;
+            for (var i = 0; i < 3; i++)
+                GUI.DrawTexture(new Rect(gripX, bar.y + 7f + i * 4f, 12f, 2f), _whiteTex, ScaleMode.StretchToFill, false, 0f, edge, 0f, 0f);
         }
 
         void DrawRoomBubbleChromeParked(Rect bubble)
