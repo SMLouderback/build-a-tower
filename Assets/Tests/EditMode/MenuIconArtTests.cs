@@ -55,6 +55,29 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void TryGetTexture_conference_icon_is_not_gray_placeholder()
+        {
+            Assert.IsTrue(MenuIconArt.TryGetTexture("service_conference", out var tex), "service_conference");
+            Assert.IsNotNull(tex);
+            var px = tex.GetPixels();
+            var chromatic = 0;
+            var opaque = 0;
+            for (var i = 0; i < px.Length; i++)
+            {
+                var c = px[i];
+                if (c.a < 0.08f) continue;
+                opaque++;
+                var max = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
+                var min = Mathf.Min(c.r, Mathf.Min(c.g, c.b));
+                if (max - min > 0.08f)
+                    chromatic++;
+            }
+
+            Assert.Greater(opaque, px.Length / 4);
+            Assert.Greater(chromatic, 400);
+        }
+
+        [Test]
         public void TryGetTexture_leisure_folder_icons_resolve()
         {
             foreach (var id in new[] { "subgroup_amenities", "subgroup_venues", "subgroup_atrium" })
