@@ -3591,6 +3591,17 @@ namespace BuildATower
             var defaultRect = new Rect(bubbleX, bubbleY, bubbleWidth, bubbleH);
             _roomBubbleRect = _roomBubbleDrag.Place(defaultRect, Screen.width, Screen.height);
 
+            // Hide pointer events over the coach chrome so the coach, drawn later, receives them.
+            EventType? coachType = null;
+            var pointer = Event.current;
+            if (GUIUtility.hotControl == 0 &&
+                pointer.type is EventType.MouseDown or EventType.MouseUp or EventType.MouseDrag or EventType.ScrollWheel &&
+                TutorialChromeContains(pointer.mousePosition))
+            {
+                coachType = pointer.type;
+                pointer.type = EventType.Ignore;
+            }
+
             var blocked = BlocksWorldInput;
             var wasEnabled = GUI.enabled;
             if (blocked)
@@ -3618,8 +3629,11 @@ namespace BuildATower
             DrawSelectedRoomBubbleControls(cx, ref cy, inner, row, bubbleBtnH, label, stars);
 
             GUI.enabled = wasEnabled;
+            if (coachType.HasValue)
+                Event.current.type = coachType.Value;
 
             if (!blocked &&
+                !coachType.HasValue &&
                 Event.current.type == EventType.MouseDown &&
                 _roomBubbleRect.Contains(Event.current.mousePosition))
                 Event.current.Use();
@@ -3647,6 +3661,10 @@ namespace BuildATower
                 return null;
 
             var e = Event.current;
+            // The coach card paints over the popup, so it keeps the input where they overlap.
+            if (!_roomBubbleDrag.IsPressed && TutorialChromeContains(e.mousePosition))
+                return null;
+
             if (_roomBubbleDrag.IsPressed && GUIUtility.hotControl == _roomBubbleHotId)
             {
                 if (e.type == EventType.MouseDrag)
