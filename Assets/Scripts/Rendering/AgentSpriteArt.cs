@@ -24,10 +24,13 @@ namespace BuildATower
         /// <summary>Passing/neutral pose in the walk strip.</summary>
         public const int IdleFrameIndex = 1;
         public const float PixelsPerUnit = 128f;
-        public const float TargetHeightCells = 0.95f;
+        public const float TargetHeightCells = 1.15f;
         public const float DefaultFootLift = 61f / PixelsPerUnit;
-        /// <summary>Temporary tuning sink while aligning feet to dollhouse floors.</summary>
-        public const float ExtraFootSinkPixels = 20f;
+        /// <summary>
+        /// Extra Y offset after foot alignment. Positive sinks into the floor; negative lifts
+        /// onto the dollhouse slab (cell.y is the cell bottom, not the top of the floor board).
+        /// </summary>
+        public const float ExtraFootSinkPixels = -8f;
         public static float ExtraFootSinkWorld => ExtraFootSinkPixels / PixelsPerUnit;
 
         public static Func<string, Sprite> LoadSpriteForTests;

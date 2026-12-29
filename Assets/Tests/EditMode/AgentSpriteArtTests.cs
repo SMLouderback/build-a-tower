@@ -102,7 +102,7 @@ namespace BuildATower.Tests
         }
 
         [Test]
-        public void ScaleForTargetHeight_targets_seventy_percent_cell()
+        public void ScaleForTargetHeight_matches_target_cell_height()
         {
             AgentSpriteArt.LoadSpriteForTests = _ => DummyStrip(384, 256);
             var frame = AgentSpriteArt.GetWalkFrame("test", 0);
