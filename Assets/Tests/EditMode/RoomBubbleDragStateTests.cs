@@ -102,6 +102,31 @@ namespace BuildATower.Tests
             state.Sync(null);
             Assert.IsFalse(state.IsPressed);
             Assert.IsFalse(state.IsMoved);
+            Assert.AreEqual(Default, state.Place(Default, 1280f, 720f));
+        }
+
+        [Test]
+        public void Click_on_moved_popup_keeps_its_position()
+        {
+            var state = State();
+            Drag(state, new Vector2(50f, 30f));
+            var moved = state.Place(Default, 1280f, 720f);
+            state.Press(new Vector2(160f, 140f), moved.position);
+            state.Move(new Vector2(162f, 141f));
+            state.Release();
+            Assert.IsTrue(state.IsMoved);
+            Assert.AreEqual(moved, state.Place(Default, 1280f, 720f));
+        }
+
+        [Test]
+        public void Press_with_no_room_does_nothing()
+        {
+            var state = new RoomBubbleDragState();
+            state.Press(new Vector2(120f, 110f), Default.position);
+            state.Move(new Vector2(200f, 200f));
+            Assert.IsFalse(state.IsPressed);
+            Assert.IsFalse(state.IsMoved);
+            Assert.AreEqual(Default, state.Place(Default, 1280f, 720f));
         }
 
         [Test]

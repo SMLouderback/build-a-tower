@@ -158,6 +158,7 @@ namespace BuildATower
         Rect _operationsButtonRect;
         Rect _roomBubbleRect;
         readonly RoomBubbleDragState _roomBubbleDrag = new();
+        int _roomBubbleHotId;
         bool _rewardBookOpen;
         BuildFamily? _expandedFamily;
         BuildSubgroup? _expandedShopSubgroup;
@@ -986,6 +987,9 @@ namespace BuildATower
             // end of OnGUI paints the same panel on top.
             DrawTrophyGalleryModal(title, label);
 
+            // Ahead of every other HUD control: stable drag ID, and first claim on popup input.
+            var shieldedType = HandleRoomBubbleInput();
+
             var iconStyle = new GUIStyle(GUI.skin.button)
             {
                 fontSize = 11,
@@ -1042,8 +1046,10 @@ namespace BuildATower
             SyncClassTierBuildDock();
             DrawFamilyPopout(iconStyle, title, label, stars);
             DrawBuildInfoPanel(title, label, stars, agents, row, btnH);
-            DrawSelectedRoomBubble(label, stars, agents, row, btnH);
             DrawBottomStatusBar(gap, barLabel, population, economyUnlocked);
+            if (shieldedType.HasValue)
+                Event.current.type = shieldedType.Value;
+            DrawSelectedRoomBubble(label, stars, agents, row, btnH);
 
             RewardClaimFx.Advance(Time.unscaledDeltaTime);
             DrawRewardClaimFx(barLabel);
@@ -3584,15 +3590,18 @@ namespace BuildATower
 
             var defaultRect = new Rect(bubbleX, bubbleY, bubbleWidth, bubbleH);
             _roomBubbleRect = _roomBubbleDrag.Place(defaultRect, Screen.width, Screen.height);
-            HandleRoomBubbleDrag();
-            _roomBubbleRect = _roomBubbleDrag.Place(defaultRect, Screen.width, Screen.height);
+
+            var blocked = BlocksWorldInput;
+            var wasEnabled = GUI.enabled;
+            if (blocked)
+                GUI.enabled = false;
 
             if (drawTail && !_roomBubbleDrag.IsMoved)
                 DrawRoomBubbleChrome(_roomBubbleRect, roomGui, placeBelow);
             else
                 DrawRoomBubbleChromeParked(_roomBubbleRect);
 
-            DrawRoomBubbleBar(new Rect(_roomBubbleRect.x, _roomBubbleRect.y, _roomBubbleRect.width, barH), barTitle, label);
+            DrawRoomBubbleBar(RoomBubbleBarRect(_roomBubbleRect), barTitle, label);
 
             var cx = _roomBubbleRect.x + bubblePad;
             var cy = _roomBubbleRect.y + barH + bubblePad;
@@ -3608,45 +3617,77 @@ namespace BuildATower
 
             DrawSelectedRoomBubbleControls(cx, ref cy, inner, row, bubbleBtnH, label, stars);
 
-            if (Event.current.type == EventType.MouseDown &&
+            GUI.enabled = wasEnabled;
+
+            if (!blocked &&
+                Event.current.type == EventType.MouseDown &&
                 _roomBubbleRect.Contains(Event.current.mousePosition))
                 Event.current.Use();
         }
 
-        void HandleRoomBubbleDrag()
+        static Rect RoomBubbleBarRect(Rect popup) =>
+            new(popup.x, popup.y, popup.width, BuildDockGripHeight);
+
+        /// <summary>
+        /// Bar press, drag and release against the previous frame's popup rect. Must run on every
+        /// event before other HUD controls. Returns the event type to restore before the popup draws
+        /// when the event was hidden from the controls underneath it.
+        /// </summary>
+        EventType? HandleRoomBubbleInput()
         {
-            var e = Event.current;
+            var room = build.SelectedRoom;
+            _roomBubbleDrag.Sync(room?.InstanceId);
             var id = GUIUtility.GetControlID(FocusType.Passive);
-            var bar = new Rect(_roomBubbleRect.x, _roomBubbleRect.y, _roomBubbleRect.width, BuildDockGripHeight);
-            switch (e.GetTypeForControl(id))
+
+            var blocked = BlocksWorldInput;
+            if (blocked)
+                _roomBubbleDrag.Release();
+            ReleaseRoomBubbleHotControl();
+            if (blocked || room == null || _roomBubbleRect.width <= 0f)
+                return null;
+
+            var e = Event.current;
+            if (_roomBubbleDrag.IsPressed && GUIUtility.hotControl == _roomBubbleHotId)
             {
-                case EventType.MouseDown:
-                    if (e.button == 0 && bar.Contains(e.mousePosition))
-                    {
-                        GUIUtility.hotControl = id;
-                        _roomBubbleDrag.Press(e.mousePosition, _roomBubbleRect.position);
-                        e.Use();
-                    }
-                    break;
-                case EventType.MouseDrag:
-                    if (GUIUtility.hotControl == id && _roomBubbleDrag.IsPressed)
-                    {
-                        _roomBubbleDrag.Move(e.mousePosition);
-                        e.Use();
-                    }
-                    break;
-                case EventType.MouseUp:
-                    if (GUIUtility.hotControl == id)
-                    {
-                        GUIUtility.hotControl = 0;
-                        _roomBubbleDrag.Release();
-                        e.Use();
-                    }
-                    break;
+                if (e.type == EventType.MouseDrag)
+                {
+                    _roomBubbleDrag.Move(e.mousePosition);
+                    e.Use();
+                }
+                else if (e.rawType == EventType.MouseUp && e.button == 0)
+                {
+                    _roomBubbleDrag.Release();
+                    e.Use();
+                }
+            }
+            else if (e.type == EventType.MouseDown && e.button == 0 &&
+                     RoomBubbleBarRect(_roomBubbleRect).Contains(e.mousePosition))
+            {
+                GUIUtility.hotControl = id;
+                _roomBubbleHotId = id;
+                _roomBubbleDrag.Press(e.mousePosition, _roomBubbleRect.position);
+                e.Use();
             }
 
-            if (GUIUtility.hotControl == id && !_roomBubbleDrag.IsPressed)
+            ReleaseRoomBubbleHotControl();
+
+            var type = e.type;
+            if (GUIUtility.hotControl != 0 ||
+                type is not (EventType.MouseDown or EventType.MouseUp or EventType.MouseDrag or EventType.ScrollWheel) ||
+                !_roomBubbleRect.Contains(e.mousePosition))
+                return null;
+
+            e.type = EventType.Ignore;
+            return type;
+        }
+
+        void ReleaseRoomBubbleHotControl()
+        {
+            if (_roomBubbleHotId == 0 || _roomBubbleDrag.IsPressed)
+                return;
+            if (GUIUtility.hotControl == _roomBubbleHotId)
                 GUIUtility.hotControl = 0;
+            _roomBubbleHotId = 0;
         }
 
         void DrawRoomBubbleBar(Rect bar, string title, GUIStyle label)
