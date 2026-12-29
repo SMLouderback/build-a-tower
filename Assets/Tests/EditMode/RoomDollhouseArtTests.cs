@@ -172,7 +172,7 @@ namespace BuildATower.Tests
         }
 
         [Test]
-        public void KeyMagentaKeepCanvas_clears_opaque_black_window_panes()
+        public void KeyMagentaKeepCanvas_clears_black_pane_pixels_touching_clear_glass()
         {
             const int w = 64;
             const int h = 64;
@@ -180,21 +180,32 @@ namespace BuildATower.Tests
             var px = new Color[w * h];
             for (var i = 0; i < px.Length; i++)
                 px[i] = new Color(0.45f, 0.48f, 0.52f, 1f); // cool grey wall
-            // Opaque black pane in mid-upper window band.
-            for (var y = 20; y < 36; y++)
-            for (var x = 24; x < 40; x++)
+            // Black pane touching clear glass inside the keying band.
+            for (var y = 12; y < 24; y++)
+            {
+                px[y * w + 20] = Color.clear;
+                for (var x = 21; x < 28; x++)
+                    px[y * w + x] = Color.black;
+            }
+            // Enclosed black fill stays solid.
+            for (var y = 12; y < 24; y++)
+            for (var x = 40; x < 48; x++)
                 px[y * w + x] = Color.black;
-            // Desk-band black (lower) must stay — not a window.
+            // Outside the keying band, black stays solid even beside clear glass.
             for (var y = 50; y < 58; y++)
-            for (var x = 24; x < 40; x++)
-                px[y * w + x] = Color.black;
+            {
+                px[y * w + 20] = Color.clear;
+                for (var x = 21; x < 28; x++)
+                    px[y * w + x] = Color.black;
+            }
             src.SetPixels(px);
             src.Apply(false, false);
 
             var keyed = RoomDollhouseArt.KeyMagentaKeepCanvas(src, destroySource: true);
-            Assert.Less(keyed.GetPixel(30, 28).a, 0.1f);
-            Assert.Greater(keyed.GetPixel(30, 54).a, 0.9f);
-            Assert.Greater(keyed.GetPixel(8, 28).a, 0.9f);
+            Assert.Less(keyed.GetPixel(24, 18).a, 0.1f);
+            Assert.Greater(keyed.GetPixel(44, 18).a, 0.9f);
+            Assert.Greater(keyed.GetPixel(24, 54).a, 0.9f);
+            Assert.Greater(keyed.GetPixel(8, 18).a, 0.9f);
             UnityEngine.Object.DestroyImmediate(keyed);
         }
 
