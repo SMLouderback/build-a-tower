@@ -71,6 +71,39 @@ class MeasureFootprintTests(unittest.TestCase):
         self.assertEqual(got["rounded_width"], 6)
         self.assertFalse(got["trimmed"])
 
+    def test_framed_cloned_side_pads_are_trimmed(self):
+        width, height = 768, 128
+        im = Image.new("RGBA", (width, height), (40, 90, 50, 255))
+        px = im.load()
+        frame = (53, 53, 54, 255)
+        pad = (70, 55, 45, 255)
+        for x in range(width):
+            for y in range(height):
+                if x < 8 or x >= width - 8:
+                    px[x, y] = frame
+                elif x < 80 or x >= width - 80:
+                    # cloned pad with a vertical ceiling-to-floor gradient
+                    shade = 20 + (y * 40) // height
+                    px[x, y] = (pad[0] + shade, pad[1] + shade, pad[2] + shade // 2, 255)
+                else:
+                    px[x, y] = (40 + (x * 3) % 80, 90 + (y * 5) % 70, 50, 255)
+        got = measure_skin(im, current_width=6)
+        self.assertTrue(got["trimmed"])
+        self.assertGreaterEqual(got["left"], 70)
+        self.assertLessEqual(got["right"], width - 71)
+        self.assertLess(got["span_px"], width - 100)
+
+    def test_textured_parking_columns_are_not_trimmed(self):
+        width, height = 768, 128
+        im = Image.new("RGBA", (width, height), (30, 30, 32, 255))
+        px = im.load()
+        for x in range(width):
+            for y in range(height):
+                px[x, y] = (24 + (x * 5 + y * 3) % 28, 24 + (x * 3) % 20, 26, 255)
+        got = measure_skin(im, current_width=6)
+        self.assertFalse(got["trimmed"])
+        self.assertEqual(got["rounded_width"], 6)
+
     def test_side_slabs_shrink_width(self):
         im = _plate(768, 128, (120, 78, 48, 255), slab=128)
         got = measure_skin(im, current_width=6)

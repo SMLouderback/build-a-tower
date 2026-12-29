@@ -111,14 +111,74 @@ def scale_occupants(old: int, new_w: int, old_w: int) -> int:
     return max(1, _round_half_up(old * new_w / old_w))
 
 
+def _column_neighbor_delta(im: Image.Image, x: int, nx: int) -> float:
+    px = im.load()
+    h = im.size[1]
+    total = 0
+    count = 0
+    for y in range(h):
+        r, g, b, a = px[x, y]
+        r2, g2, b2, a2 = px[nx, y]
+        if a < 20 or a2 < 20 or is_hot_magenta_key(r, g, b, a) or is_hot_magenta_key(r2, g2, b2, a2):
+            continue
+        total += abs(r - r2) + abs(g - g2) + abs(b - b2)
+        count += 1
+    if count == 0:
+        return 999.0
+    return total / count
+
+
+def is_outer_frame_column(im: Image.Image, x: int) -> bool:
+    rgba = im.convert("RGBA")
+    samples = _opaque_pixels(rgba, x)
+    if len(samples) < 0.90 * rgba.size[1]:
+        return False
+    beam = sum(1 for r, g, b in samples if _is_ibeam_rgb(r, g, b, 255))
+    return beam >= 0.70 * len(samples)
+
+
+def is_cloned_filler_column(im: Image.Image, x: int, neighbor_x: int) -> bool:
+    """True when a side column is a repeated empty pad, including vertical gradients."""
+    if neighbor_x < 0 or neighbor_x >= im.size[0]:
+        return False
+    if is_outer_frame_column(im, x):
+        return False
+    return _column_neighbor_delta(im, x, neighbor_x) < 1.0
+
+
+def _is_filler_column(im: Image.Image, x: int, neighbor_x: int) -> bool:
+    return is_empty_brown_slab_column(im, x) or is_cloned_filler_column(im, x, neighbor_x)
+
+
+def _frame_hides_filler(im: Image.Image, x: int, step: int) -> bool:
+    """Skip an outer frame only when cloned or brown filler sits inside it."""
+    if not is_outer_frame_column(im, x):
+        return False
+    w = im.size[0]
+    look = x
+    while 0 <= look < w and is_outer_frame_column(im, look):
+        look += step
+    if not (0 <= look < w):
+        return False
+    neighbor = look + step if 0 <= look + step < w else look
+    return _is_filler_column(im, look, neighbor)
+
+
 def measure_skin(im: Image.Image, current_width: int) -> dict:
     rgba = im.convert("RGBA")
     w, h = rgba.size
+    max_skip = max(1, w // 3)
     left = 0
-    while left < w and is_empty_brown_slab_column(rgba, left):
+    while left < max_skip and (
+        _frame_hides_filler(rgba, left, 1)
+        or _is_filler_column(rgba, left, min(w - 1, left + 1))
+    ):
         left += 1
     right = w - 1
-    while right > left and is_empty_brown_slab_column(rgba, right):
+    while right > w - 1 - max_skip and right > left and (
+        _frame_hides_filler(rgba, right, -1)
+        or _is_filler_column(rgba, right, max(0, right - 1))
+    ):
         right -= 1
     trimmed = left > 0 or right < w - 1
     if not trimmed:

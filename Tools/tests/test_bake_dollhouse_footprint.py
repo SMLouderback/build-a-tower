@@ -89,7 +89,7 @@ class BakeFootprintTests(unittest.TestCase):
         )
 
     def test_identity_short_circuit_when_already_target_size(self):
-        im = Image.new("RGBA", (640, 128), (30, 80, 40, 255))
+        im = Image.new("RGBA", (640, 128), (56, 58, 62, 255))
         px = im.load()
         for x in range(8, 632):
             for y in range(128):
