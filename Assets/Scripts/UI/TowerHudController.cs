@@ -1702,7 +1702,7 @@ namespace BuildATower
         }
 
         /// <summary>
-        /// Money, population, power, water, cleanliness, health, and speed along the bottom edge.
+        /// Money, population, power, water, cleanliness, health, crime, and speed along the bottom edge.
         /// </summary>
         void DrawBottomStatusBar(
             float gap,
@@ -1727,12 +1727,25 @@ namespace BuildATower
             var fittedSpeedWidth = Mathf.Max(160f, _statusBarRect.xMax - pad - speedX);
             var limit = speedX - 8f;
 
-            void DrawChip(ref float x, float y, string text, float width, bool trackSaveChip = false)
+            var saveLabel = new GUIStyle(barLabel)
+            {
+                fontSize = BottomHudFormat.SaveFontSize,
+                fontStyle = FontStyle.Bold
+            };
+            var moneyLabel = new GUIStyle(barLabel);
+
+            void DrawChip(
+                ref float x,
+                float y,
+                string text,
+                float width,
+                GUIStyle style = null,
+                bool trackSaveChip = false)
             {
                 if (x + width > limit)
                     return;
                 var chip = new Rect(x, y, width, lineH);
-                GUI.Label(chip, text, barLabel);
+                GUI.Label(chip, text, style ?? barLabel);
                 if (trackSaveChip)
                     _saveMoneyChipRect = chip;
                 x += width + 10f;
@@ -1742,7 +1755,9 @@ namespace BuildATower
             var row1 = barTopY + 6f;
             var x = _statusBarRect.x + pad;
 
-            DrawChip(ref x, row1, $"Save ${build.Wallet.Balance:N0}", 118f, trackSaveChip: true);
+            var saveText = BottomHudFormat.FormatSave(build.Wallet.Balance);
+            var saveW = Mathf.Max(118f, saveLabel.CalcSize(new GUIContent(saveText)).x + 8f);
+            DrawChip(ref x, row1, saveText, saveW, saveLabel, trackSaveChip: true);
             DrawChip(ref x, row1, $"Pop {population:N0}", 78f);
             DrawChip(ref x, row1, FormatPowerBarText(), 92f);
             DrawChip(ref x, row1, FormatWaterBarText(), 72f);
@@ -1750,14 +1765,25 @@ namespace BuildATower
             var healthText = FormatHealthBarText();
             var healthW = Mathf.Min(220f, barLabel.CalcSize(new GUIContent(healthText)).x + 12f);
             DrawChip(ref x, row1, healthText, healthW);
+            var crimeText = BottomHudFormat.FormatCrime(simulation?.Crime?.AverageCrime ?? 0f);
+            var crimeW = Mathf.Max(72f, barLabel.CalcSize(new GUIContent(crimeText)).x + 8f);
+            DrawChip(ref x, row1, crimeText, crimeW);
 
             if (showMoney)
             {
                 x = _statusBarRect.x + pad;
                 var row2 = row1 + lineH + 2f;
-                DrawChip(ref x, row2, $"+${economy.LastIncome:N0}", 88f);
-                DrawChip(ref x, row2, $"-${economy.LastExpense:N0}", 88f);
-                DrawChip(ref x, row2, $"Avg ${economy.AverageDailyProfit:N0}/d", 110f);
+                moneyLabel.normal.textColor = BottomHudFormat.IncomeColor(economy.LastIncome);
+                DrawChip(ref x, row2, BottomHudFormat.FormatIncome(economy.LastIncome), 88f, moneyLabel);
+                moneyLabel.normal.textColor = BottomHudFormat.ExpenseColor(economy.LastExpense);
+                DrawChip(ref x, row2, BottomHudFormat.FormatExpense(economy.LastExpense), 88f, moneyLabel);
+                moneyLabel.normal.textColor = BottomHudFormat.ColorForSignedMoney(economy.AverageDailyProfit);
+                DrawChip(
+                    ref x,
+                    row2,
+                    BottomHudFormat.FormatAverageProfit(economy.AverageDailyProfit),
+                    110f,
+                    moneyLabel);
             }
 
             DrawTimeSpeedButtons(speedX, barTopY + (barH - lineH) * 0.5f, fittedSpeedWidth, lineH);
@@ -2696,7 +2722,7 @@ namespace BuildATower
             // Latest values strip
             var last = history[n - 1];
             var footer =
-                $"Day {last.DayIndex}  ·  Pop {last.Population}  ·  In ${last.DailyIncome:N0}  ·  Loss ${last.DailyExpense:N0}  ·  Save ${last.Savings:N0}  ·  {last.Stars}★";
+                $"Day {last.DayIndex}  ·  Pop {last.Population}  ·  In ${last.DailyIncome:N0}  ·  Loss ${last.DailyExpense:N0}  ·  Cash ${last.Savings:N0}  ·  {last.Stars}★";
             GUI.Label(
                 new Rect(panelX + pad, panelY + panelH - 16f, panelW - pad * 2f, 14f),
                 footer,
@@ -2847,7 +2873,7 @@ namespace BuildATower
             if (_graphShowPopulation) parts.Add($"Pop max {Mathf.RoundToInt(MaxOf(history, s => s.Population))}");
             if (_graphShowIncome) parts.Add($"In max {AbbreviateAxisMoney(MaxOf(history, s => s.DailyIncome))}");
             if (_graphShowLosses) parts.Add($"Loss max {AbbreviateAxisMoney(MaxOf(history, s => s.DailyExpense))}");
-            if (_graphShowSavings) parts.Add($"Save max {AbbreviateAxisMoney(MaxOf(history, s => s.Savings))}");
+            if (_graphShowSavings) parts.Add($"Cash max {AbbreviateAxisMoney(MaxOf(history, s => s.Savings))}");
             if (parts.Count == 0) return string.Empty;
             return "Each line = own max · " + string.Join(" · ", parts);
         }
