@@ -55,6 +55,18 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void TryGetTexture_leisure_folder_icons_resolve()
+        {
+            foreach (var id in new[] { "subgroup_amenities", "subgroup_venues", "subgroup_atrium" })
+            {
+                Assert.IsTrue(MenuIconArt.TryGetTexture(id, out var tex), id);
+                Assert.IsNotNull(tex, id);
+                Assert.AreEqual(MenuIconArt.OutputPixels, tex.width, id);
+                Assert.AreEqual(MenuIconArt.OutputPixels, tex.height, id);
+            }
+        }
+
+        [Test]
         public void IsHotMagenta_catches_hot_pink_plate()
         {
             // Observed menu plate ~R237 G10 B126

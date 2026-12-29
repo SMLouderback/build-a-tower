@@ -20,6 +20,9 @@ namespace BuildATower.Tests
         {
             Assert.AreEqual("subgroup_food", TowerHudController.MenuIconIdForSubgroup(BuildSubgroup.Food));
             Assert.AreEqual("subgroup_retail", TowerHudController.MenuIconIdForSubgroup(BuildSubgroup.Retail));
+            Assert.AreEqual("subgroup_amenities", TowerHudController.MenuIconIdForSubgroup(BuildSubgroup.Amenities));
+            Assert.AreEqual("subgroup_venues", TowerHudController.MenuIconIdForSubgroup(BuildSubgroup.Venues));
+            Assert.AreEqual("subgroup_atrium", TowerHudController.MenuIconIdForSubgroup(BuildSubgroup.Atrium));
         }
 
         [Test]
