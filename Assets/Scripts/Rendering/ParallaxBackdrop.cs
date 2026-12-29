@@ -13,6 +13,8 @@ namespace BuildATower
         {
             City,
             GrassOpaque,
+            /// <summary>Snow banks: silhouette already keyed in art; do not sky-flood (snow matches sky lum).</summary>
+            SnowOpaque,
             TreesAlpha
         }
 
@@ -30,13 +32,17 @@ namespace BuildATower
         [SerializeField] float coverageWidth = 140f;
         /// <summary>Overlap fraction so alpha-faded plate edges do not flash sky seams.</summary>
         const float SeamOverlapFraction = 0.12f;
+        /// <summary>Plant grass/snow/trees slightly below Floor G so feet seal over underground void.</summary>
+        public const float GroundSealEmbedY = 0.08f;
 
         Transform _rig;
         Transform _mid;
         Transform _grass;
+        Transform _grassSnow;
         Transform _trees;
         SpriteRenderer[] _midRenderers;
         SpriteRenderer[] _grassRenderers;
+        SpriteRenderer[] _grassSnowRenderers;
         SpriteRenderer[] _treeRenderers;
         float _lastCamX;
         float _midOff;
@@ -45,16 +51,37 @@ namespace BuildATower
         float _midTileW = 32f;
         float _grassTileW = 24f;
         float _treeTileW = 24f;
+        /// <summary>Full unique-tile strip width — wrap by this, not one tile (avoids pop).</summary>
+        float _grassStripPeriod = 120f;
+        float _treeStripPeriod = 120f;
         float _treeScale = 1f;
+        float _grassScale = 1f;
         float[] _treeWindPhase;
+        int[] _treeVariantPick;
+        bool[] _treeFlipX;
+        float[] _treeScaleMul;
+        int[] _grassVariantPick;
+        bool[] _grassFlipX;
+        float[] _grassScaleMul;
         float _treeWindTime;
         TowerSimulation _sim;
         Season _treeSeason = Season.Summer;
-        readonly Dictionary<Season, Sprite> _treeSprites = new();
+        Season _grassSeason = Season.Summer;
+        readonly Dictionary<Season, Sprite[]> _treeSprites = new();
+        readonly Dictionary<Season, Sprite[]> _grassSpritesBySeason = new();
+        Sprite[] _grassSnowSprites;
+        static Material _treeWindMaterial;
+        MaterialPropertyBlock _treeWindBlock;
 
         /// <summary>
-        /// Resources key for the near-tree plate of a season. Summer doubles as the
-        /// fallback plate when a seasonal plate is missing.
+        /// Bottom fraction of the tree plate that stays planted (trunk / roots).
+        /// Above this, wind sway ramps with a squared falloff toward the tip.
+        /// </summary>
+        public const float TreeTrunkPlantedFraction = 0.38f;
+
+        /// <summary>
+        /// Resources key for the primary near-tree plate of a season. Summer doubles as
+        /// the fallback plate when a seasonal plate is missing.
         /// </summary>
         public static string TreeResourceFor(Season season)
         {
@@ -65,6 +92,63 @@ namespace BuildATower
                 case Season.Fall: return "Art/Parallax/near_trees_fall";
                 default: return "Art/Parallax/near_trees";
             }
+        }
+
+        /// <summary>
+        /// Primary + optional B/C variant keys so tiling can break wallpaper repeats.
+        /// Missing variants are skipped at load time.
+        /// </summary>
+        public static string[] TreeVariantResources(Season season)
+        {
+            var root = TreeResourceFor(season);
+            return new[] { root, root + "_b", root + "_c" };
+        }
+
+        /// <summary>Primary grass plate key for a season (summer is the rich green base).</summary>
+        public static string GrassResourceFor(Season season)
+        {
+            switch (season)
+            {
+                case Season.Winter: return "Art/Parallax/near_grass_winter";
+                case Season.Spring: return "Art/Parallax/near_grass_spring";
+                case Season.Fall: return "Art/Parallax/near_grass_fall";
+                default: return "Art/Parallax/near_grass";
+            }
+        }
+
+        public static string[] GrassVariantResources(Season season)
+        {
+            var root = GrassResourceFor(season);
+            return new[] { root, root + "_b", root + "_c" };
+        }
+
+        public static string[] GrassSnowVariantResources() =>
+            new[]
+            {
+                "Art/Parallax/near_grass_snow",
+                "Art/Parallax/near_grass_snow_b",
+                "Art/Parallax/near_grass_snow_c"
+            };
+
+        /// <summary>
+        /// 1 while snowing/blizzard; after blizzard melts with street recovery and hits 0
+        /// when street traffic is back to 100%.
+        /// </summary>
+        public static float GrassSnowCoverAmount(WeatherSystem weather) =>
+            weather == null
+                ? 0f
+                : GrassSnowCoverAmount(weather.Kind, weather.Hangover, weather.StreetTrafficMultiplier);
+
+        public static float GrassSnowCoverAmount(
+            WeatherKind kind,
+            WeatherHangover hangover,
+            float streetTrafficMultiplier)
+        {
+            if (kind is WeatherKind.Snow or WeatherKind.Blizzard)
+                return 1f;
+            if (hangover != WeatherHangover.None)
+                return Mathf.Clamp01(1f - streetTrafficMultiplier);
+            return 0f;
         }
 
         void Start()
@@ -100,42 +184,89 @@ namespace BuildATower
                 out _midRenderers,
                 out _midTileW);
 
-            _grass = SpawnStrip(
+            var summerGrass = NormalizeBottomAlignedSprites(LoadVariantSprites(
+                GrassVariantResources(Season.Summer), PlateMode.GrassOpaque));
+            if (summerGrass == null || summerGrass.Length == 0)
+                summerGrass = new[] { BuildGrassFallback() };
+            _grassSpritesBySeason[Season.Summer] = summerGrass;
+
+            _grass = SpawnVariantStrip(
                 _rig,
                 "NearGrass",
                 sortingOrder: -145,
-                resource: "Art/Parallax/near_grass",
-                fallback: BuildGrassFallback,
+                variants: summerGrass,
                 maxH: grassMaxHeight,
                 targetW: vegTargetWidth,
-                mode: PlateMode.GrassOpaque,
+                seed: 41,
                 out _grassRenderers,
-                out _grassTileW);
+                out _grassTileW,
+                out _grassVariantPick,
+                out _grassFlipX,
+                out _grassScaleMul,
+                settleDownward: false,
+                levelHorizon: true);
+            if (_grassRenderers != null && _grassRenderers.Length > 0 && _grassRenderers[0] != null)
+            {
+                _grassScale = Mathf.Abs(_grassRenderers[0].transform.localScale.y);
+                _grassStripPeriod = Mathf.Max(_grassTileW, _grassRenderers.Length * _grassTileW);
+            }
 
-            _trees = SpawnStrip(
+            _grassSnowSprites = NormalizeBottomAlignedSprites(
+                LoadVariantSprites(GrassSnowVariantResources(), PlateMode.SnowOpaque));
+            if (_grassSnowSprites != null && _grassSnowSprites.Length > 0)
+            {
+                _grassSnow = SpawnVariantStrip(
+                    _rig,
+                    "NearGrassSnow",
+                    sortingOrder: -143,
+                    variants: _grassSnowSprites,
+                    maxH: grassMaxHeight,
+                    targetW: vegTargetWidth,
+                    seed: 41,
+                    out _grassSnowRenderers,
+                    out _,
+                    out _,
+                    out _,
+                    out _,
+                    settleDownward: false,
+                    levelHorizon: true);
+                // Match grass tile picks/flips so snow banks align with the turf strip.
+                AlignSnowStripToGrass();
+                SetGrassSnowCover(0f);
+            }
+
+            var summerTrees = LoadVariantSprites(TreeVariantResources(Season.Summer), PlateMode.TreesAlpha);
+            if (summerTrees == null || summerTrees.Length == 0)
+                summerTrees = new[] { BuildTreesFallback() };
+            _treeSprites[Season.Summer] = summerTrees;
+
+            _trees = SpawnVariantStrip(
                 _rig,
                 "NearTrees",
                 sortingOrder: -140,
-                resource: "Art/Parallax/near_trees",
-                fallback: BuildTreesFallback,
+                variants: summerTrees,
                 maxH: treeMaxHeight,
                 targetW: vegTargetWidth,
-                mode: PlateMode.TreesAlpha,
+                seed: 73,
                 out _treeRenderers,
-                out _treeTileW);
-
-            // Remember the summer sprite + strip scale so seasonal plates swap in place.
+                out _treeTileW,
+                out _treeVariantPick,
+                out _treeFlipX,
+                out _treeScaleMul,
+                settleDownward: true);
             if (_treeRenderers != null && _treeRenderers.Length > 0 && _treeRenderers[0] != null)
             {
-                _treeSprites[Season.Summer] = _treeRenderers[0].sprite;
-                _treeScale = _treeRenderers[0].transform.localScale.x;
+                _treeScale = Mathf.Abs(_treeRenderers[0].transform.localScale.y);
+                _treeStripPeriod = Mathf.Max(_treeTileW, _treeRenderers.Length * _treeTileW);
                 _treeWindPhase = new float[_treeRenderers.Length];
                 for (var i = 0; i < _treeWindPhase.Length; i++)
                     _treeWindPhase[i] = i * 1.7f + 0.35f;
             }
 
             _treeSeason = CurrentSeason();
+            _grassSeason = _treeSeason;
             ApplyTreeSeason(_treeSeason);
+            ApplyGrassSeason(_grassSeason);
 
             if (targetCamera != null)
                 _lastCamX = targetCamera.transform.position.x;
@@ -153,13 +284,17 @@ namespace BuildATower
             _midOff += -dx * midLag;
             _grassOff += -dx * grassLag;
             _treeOff += -dx * treeLag;
+            // Mid tiles are identical → one-tile wrap is seamless.
+            // Grass/trees are unique variants → wrap by full strip period so a recycle
+            // only happens far off-screen (no mid-view skip while panning).
             _midOff = WrapOffset(_midOff, _midTileW);
-            _grassOff = WrapOffset(_grassOff, _grassTileW);
-            _treeOff = WrapOffset(_treeOff, _treeTileW);
+            _grassOff = WrapOffset(_grassOff, _grassStripPeriod);
+            _treeOff = WrapOffset(_treeOff, _treeStripPeriod);
 
             if (_mid != null) _mid.position = new Vector3(cam.x + _midOff, groundY + 0.15f, 0f);
-            if (_grass != null) _grass.position = new Vector3(cam.x + _grassOff, groundY, 0f);
-            if (_trees != null) _trees.position = new Vector3(cam.x + _treeOff, groundY, 0f);
+            if (_grass != null) _grass.position = new Vector3(cam.x + _grassOff, groundY - GroundSealEmbedY, 0f);
+            if (_grassSnow != null) _grassSnow.position = new Vector3(cam.x + _grassOff, groundY - GroundSealEmbedY, 0f);
+            if (_trees != null) _trees.position = new Vector3(cam.x + _treeOff, groundY - GroundSealEmbedY, 0f);
 
             var season = CurrentSeason();
             if (season != _treeSeason)
@@ -168,13 +303,20 @@ namespace BuildATower
                 ApplyTreeSeason(season); // hard swap, no crossfade
             }
 
+            if (season != _grassSeason)
+            {
+                _grassSeason = season;
+                ApplyGrassSeason(season);
+            }
+
             ApplyDaylightTint();
+            ApplyGrassSnowCover();
             ApplyTreeWind();
         }
 
         /// <summary>
-        /// Peak lean in degrees for near-tree plates. Clear days keep a light breeze;
-        /// precip / severe weather uses <see cref="WeatherFx.ProfileFor"/> wind.
+        /// Peak tip lean in degrees (converted to canopy tip offset). Clear days keep a
+        /// light breeze; precip / severe weather uses <see cref="WeatherFx.ProfileFor"/> wind.
         /// </summary>
         public static float TreeWindAmplitudeDegrees(WeatherKind kind)
         {
@@ -193,29 +335,85 @@ namespace BuildATower
             return calm + Mathf.Abs(precip.Wind) * 5f;
         }
 
-        /// <summary>Signed Z lean for one tree tile; phase keeps the strip from moving in lockstep.</summary>
+        /// <summary>Signed tip lean for one tile; phase keeps the strip from moving in lockstep.</summary>
         public static float TreeWindLeanDegrees(float time, float phase, float amplitudeDegrees) =>
             Mathf.Sin(time * (1.15f + phase * 0.08f) + phase) * amplitudeDegrees;
+
+        /// <summary>
+        /// 0 at/below the planted trunk band; 1 at the tip. Squared so only upper limbs sway.
+        /// </summary>
+        public static float TreeCanopySwayWeight(float normalizedHeight, float trunkFrac = TreeTrunkPlantedFraction)
+        {
+            trunkFrac = Mathf.Clamp01(trunkFrac);
+            var h = Mathf.Clamp01((normalizedHeight - trunkFrac) / Mathf.Max(1e-4f, 1f - trunkFrac));
+            return h * h;
+        }
+
+        /// <summary>
+        /// True when a pixel is generator plate (sky white), not bark/foliage.
+        /// Dark wood must never key out — winter trunks are near-black.
+        /// </summary>
+        public static bool TreeBackgroundIsPlate(Color c)
+        {
+            if (c.a < 0.08f) return true;
+            var lum = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
+            var max = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
+            var min = Mathf.Min(c.r, Mathf.Min(c.g, c.b));
+            var chroma = max - min;
+            if (chroma > 0.10f) return false; // bark / foliage
+            // Only key light generator backdrop — never dark bark or mid wood.
+            return lum > 0.88f;
+        }
 
         void ApplyTreeWind()
         {
             if (_treeRenderers == null || _treeWindPhase == null) return;
+            if (!EnsureTreeWindMaterial()) return;
 
             var sim = Sim();
             var kind = sim?.Weather != null ? sim.Weather.Kind : WeatherKind.Clear;
             var amplitude = TreeWindAmplitudeDegrees(kind);
-            // Match precip drift direction so trees lean into the weather wind.
+            // Match precip drift direction so canopies lean into the weather wind.
             var sign = WeatherFx.ProfileFor(kind).Wind < 0f ? -1f : 1f;
             _treeWindTime += Time.deltaTime;
+            _treeWindBlock ??= new MaterialPropertyBlock();
 
             for (var i = 0; i < _treeRenderers.Length; i++)
             {
                 var sr = _treeRenderers[i];
                 if (sr == null) continue;
+
+                // Trunks stay planted — never rotate the whole plate.
+                sr.transform.localRotation = Quaternion.identity;
+                if (sr.sharedMaterial != _treeWindMaterial)
+                    sr.sharedMaterial = _treeWindMaterial;
+
                 var phase = i < _treeWindPhase.Length ? _treeWindPhase[i] : i;
-                var lean = TreeWindLeanDegrees(_treeWindTime, phase, amplitude) * sign;
-                sr.transform.localRotation = Quaternion.Euler(0f, 0f, lean);
+                var leanDeg = TreeWindLeanDegrees(_treeWindTime, phase, amplitude) * sign;
+                var height = sr.sprite != null ? sr.sprite.bounds.size.y : treeMaxHeight;
+                // Tip offset ≈ tan(lean) * height; canopy weight handles the vertical falloff.
+                var tipOffset = Mathf.Tan(leanDeg * Mathf.Deg2Rad) * height;
+
+                sr.GetPropertyBlock(_treeWindBlock);
+                _treeWindBlock.SetFloat("_WindAmp", tipOffset);
+                _treeWindBlock.SetFloat("_WindPhase", phase);
+                _treeWindBlock.SetFloat("_TrunkFrac", TreeTrunkPlantedFraction);
+                _treeWindBlock.SetFloat("_WindSpeed", 1.15f + phase * 0.08f);
+                sr.SetPropertyBlock(_treeWindBlock);
             }
+        }
+
+        static bool EnsureTreeWindMaterial()
+        {
+            if (_treeWindMaterial != null) return true;
+            var shader = Shader.Find("BuildATower/ParallaxTreeWind");
+            if (shader == null) return false;
+            _treeWindMaterial = new Material(shader)
+            {
+                name = "ParallaxTreeWind (Runtime)",
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            return true;
         }
 
         TowerSimulation Sim()
@@ -238,22 +436,293 @@ namespace BuildATower
         void ApplyTreeSeason(Season season)
         {
             if (_treeRenderers == null) return;
-            if (!_treeSprites.TryGetValue(season, out var sprite))
+            if (!_treeSprites.TryGetValue(season, out var variants) ||
+                variants == null ||
+                variants.Length == 0)
             {
-                sprite = LoadSprite(TreeResourceFor(season), PlateMode.TreesAlpha);
-                // Missing seasonal art -> keep the summer plate.
-                if (sprite == null) _treeSprites.TryGetValue(Season.Summer, out sprite);
-                _treeSprites[season] = sprite;
+                variants = LoadVariantSprites(TreeVariantResources(season), PlateMode.TreesAlpha);
+                if (variants == null || variants.Length == 0)
+                    _treeSprites.TryGetValue(Season.Summer, out variants);
+                _treeSprites[season] = variants;
             }
 
-            if (sprite == null) return;
+            if (variants == null || variants.Length == 0) return;
             for (var i = 0; i < _treeRenderers.Length; i++)
             {
                 var sr = _treeRenderers[i];
                 if (sr == null) continue;
-                sr.sprite = sprite;
-                sr.transform.localScale = new Vector3(_treeScale, _treeScale, 1f);
+                var pick = _treeVariantPick != null && i < _treeVariantPick.Length
+                    ? _treeVariantPick[i] % variants.Length
+                    : i % variants.Length;
+                var flip = _treeFlipX != null && i < _treeFlipX.Length && _treeFlipX[i];
+                var mul = _treeScaleMul != null && i < _treeScaleMul.Length ? _treeScaleMul[i] : 1f;
+                sr.sprite = variants[pick];
+                var sx = _treeScale * mul * (flip ? -1f : 1f);
+                sr.transform.localScale = new Vector3(sx, _treeScale * mul, 1f);
+                sr.transform.localRotation = Quaternion.identity;
             }
+        }
+
+        void ApplyGrassSeason(Season season)
+        {
+            if (_grassRenderers == null) return;
+            if (!_grassSpritesBySeason.TryGetValue(season, out var variants) ||
+                variants == null ||
+                variants.Length == 0)
+            {
+                variants = NormalizeBottomAlignedSprites(
+                    LoadVariantSprites(GrassVariantResources(season), PlateMode.GrassOpaque));
+                if (variants == null || variants.Length == 0)
+                    _grassSpritesBySeason.TryGetValue(Season.Summer, out variants);
+                _grassSpritesBySeason[season] = variants;
+            }
+
+            if (variants == null || variants.Length == 0) return;
+            for (var i = 0; i < _grassRenderers.Length; i++)
+            {
+                var sr = _grassRenderers[i];
+                if (sr == null) continue;
+                var pick = _grassVariantPick != null && i < _grassVariantPick.Length
+                    ? _grassVariantPick[i] % variants.Length
+                    : i % variants.Length;
+                var flip = _grassFlipX != null && i < _grassFlipX.Length && _grassFlipX[i];
+                var mul = _grassScaleMul != null && i < _grassScaleMul.Length ? _grassScaleMul[i] : 1f;
+                sr.sprite = variants[pick];
+                var sx = _grassScale * mul * (flip ? -1f : 1f);
+                sr.transform.localScale = new Vector3(sx, _grassScale * mul, 1f);
+            }
+        }
+
+        void AlignSnowStripToGrass()
+        {
+            if (_grassSnowRenderers == null || _grassRenderers == null) return;
+            var n = Mathf.Min(_grassSnowRenderers.Length, _grassRenderers.Length);
+            for (var i = 0; i < n; i++)
+            {
+                var snow = _grassSnowRenderers[i];
+                var grass = _grassRenderers[i];
+                if (snow == null || grass == null) continue;
+                snow.transform.localPosition = grass.transform.localPosition;
+                snow.transform.localScale = grass.transform.localScale;
+                if (_grassSnowSprites != null && _grassSnowSprites.Length > 0 &&
+                    _grassVariantPick != null && i < _grassVariantPick.Length)
+                    snow.sprite = _grassSnowSprites[_grassVariantPick[i] % _grassSnowSprites.Length];
+            }
+        }
+
+        void ApplyGrassSnowCover()
+        {
+            var weather = Sim()?.Weather;
+            SetGrassSnowCover(GrassSnowCoverAmount(weather));
+        }
+
+        void SetGrassSnowCover(float cover)
+        {
+            if (_grassSnowRenderers == null) return;
+            cover = Mathf.Clamp01(cover);
+            for (var i = 0; i < _grassSnowRenderers.Length; i++)
+            {
+                var sr = _grassSnowRenderers[i];
+                if (sr == null) continue;
+                var c = sr.color;
+                c.a = cover;
+                sr.color = c;
+                sr.enabled = cover > 0.02f;
+            }
+        }
+
+        static Sprite[] LoadVariantSprites(string[] resourceKeys, PlateMode mode)
+        {
+            if (resourceKeys == null || resourceKeys.Length == 0) return null;
+            var list = new List<Sprite>(resourceKeys.Length);
+            for (var i = 0; i < resourceKeys.Length; i++)
+            {
+                var sprite = LoadSprite(resourceKeys[i], mode);
+                if (sprite != null)
+                    list.Add(sprite);
+            }
+
+            return list.Count == 0 ? null : list.ToArray();
+        }
+
+        Transform SpawnVariantStrip(
+            Transform parent,
+            string name,
+            int sortingOrder,
+            Sprite[] variants,
+            float maxH,
+            float targetW,
+            int seed,
+            out SpriteRenderer[] renderers,
+            out float tileWorldW,
+            out int[] variantPick,
+            out bool[] flipX,
+            out float[] scaleMul,
+            bool settleDownward = false,
+            bool levelHorizon = false)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = Vector3.zero;
+
+            var primary = variants[0];
+            var bw = Mathf.Max(0.01f, primary.bounds.size.x);
+            var bh = Mathf.Max(0.01f, primary.bounds.size.y);
+            var scale = Mathf.Min(maxH / bh, targetW / bw);
+            var drawnW = bw * scale;
+            tileWorldW = drawnW * (1f - Mathf.Clamp01(SeamOverlapFraction));
+
+            var tiles = Mathf.Max(3, Mathf.CeilToInt(coverageWidth / tileWorldW) + 2);
+            if ((tiles & 1) == 0) tiles++;
+            var half = tiles / 2;
+            renderers = new SpriteRenderer[tiles];
+            variantPick = new int[tiles];
+            flipX = new bool[tiles];
+            scaleMul = new float[tiles];
+            var rng = new System.Random(seed);
+
+            for (var i = 0; i < tiles; i++)
+            {
+                var idx = i - half;
+                var tile = new GameObject(name + "_" + idx);
+                tile.transform.SetParent(root.transform, false);
+                var sr = tile.AddComponent<SpriteRenderer>();
+
+                // Stable-ish shuffle: mix tile index with RNG so neighbors rarely match.
+                var pick = (i * 3 + rng.Next(0, variants.Length)) % variants.Length;
+                if (i > 0 && pick == variantPick[i - 1] && variants.Length > 1)
+                    pick = (pick + 1 + rng.Next(0, variants.Length - 1)) % variants.Length;
+                variantPick[i] = pick;
+                // Level grass: no mirror — flipped asymmetric hill edges read as hard cutoffs.
+                flipX[i] = !levelHorizon && rng.Next(0, 2) == 1;
+                scaleMul[i] = levelHorizon ? 1f : (0.90f + (float)rng.NextDouble() * 0.22f);
+
+                sr.sprite = variants[pick];
+                sr.color = Color.white;
+                sr.sortingOrder = sortingOrder;
+                var mul = scaleMul[i];
+                var sx = scale * mul * (flipX[i] ? -1f : 1f);
+                tile.transform.localScale = new Vector3(sx, scale * mul, 1f);
+                // Slight vertical settle so hill/tree feet don't form a ruler line.
+                // Ground strips: downward-only so feet never lift above Floor G.
+                // levelHorizon: flat grass tops (no scaleMul / yJitter steps).
+                float yJitter;
+                if (levelHorizon)
+                    yJitter = 0f;
+                else if (settleDownward)
+                    yJitter = -(float)rng.NextDouble() * 0.06f * scale;
+                else
+                    yJitter = ((float)rng.NextDouble() - 0.5f) * 0.08f * scale;
+                tile.transform.localPosition = new Vector3(idx * tileWorldW, yJitter, 0f);
+                renderers[i] = sr;
+            }
+
+            return root.transform;
+        }
+
+        /// <summary>
+        /// Shared hill outline + equal texture height so adjacent grass tiles never step.
+        /// Alpha comes from variants[0]; shorter plates pad transparent on top (row0 = bottom).
+        /// </summary>
+        static Sprite[] NormalizeBottomAlignedSprites(Sprite[] variants)
+        {
+            if (variants == null || variants.Length == 0) return variants;
+
+            var primary = variants[0];
+            if (primary == null) return variants;
+
+            var pRect = primary.rect;
+            var pW = Mathf.RoundToInt(pRect.width);
+            var pH = Mathf.RoundToInt(pRect.height);
+            if (pW <= 0 || pH <= 0) return variants;
+
+            Color[] primaryPx;
+            try
+            {
+                primaryPx = primary.texture.GetPixels(
+                    Mathf.RoundToInt(pRect.x),
+                    Mathf.RoundToInt(pRect.y),
+                    pW,
+                    pH);
+            }
+            catch (UnityException)
+            {
+                return variants;
+            }
+
+            var result = new Sprite[variants.Length];
+            result[0] = primary;
+
+            for (var i = 1; i < variants.Length; i++)
+            {
+                var sp = variants[i];
+                if (sp == null)
+                {
+                    result[i] = null;
+                    continue;
+                }
+
+                var rect = sp.rect;
+                var w = Mathf.RoundToInt(rect.width);
+                var h = Mathf.RoundToInt(rect.height);
+                Color[] src;
+                try
+                {
+                    src = sp.texture.GetPixels(
+                        Mathf.RoundToInt(rect.x),
+                        Mathf.RoundToInt(rect.y),
+                        w,
+                        h);
+                }
+                catch (UnityException)
+                {
+                    result[i] = sp;
+                    continue;
+                }
+
+                var dstW = pW;
+                var dstH = pH;
+                var dst = new Color[dstW * dstH];
+                for (var y = 0; y < dstH; y++)
+                for (var x = 0; x < dstW; x++)
+                {
+                    var pi = y * pW + x;
+                    var pA = primaryPx[pi].a;
+                    if (pA < 0.08f)
+                    {
+                        dst[pi] = Color.clear;
+                        continue;
+                    }
+
+                    Color c;
+                    if (x < w && y < h)
+                    {
+                        c = src[y * w + x];
+                        if (c.a < 0.08f)
+                            c = primaryPx[pi];
+                    }
+                    else
+                        c = primaryPx[pi];
+
+                    c.a = 1f;
+                    dst[pi] = c;
+                }
+
+                var tex = new Texture2D(dstW, dstH, TextureFormat.RGBA32, false)
+                {
+                    filterMode = FilterMode.Bilinear,
+                    wrapMode = TextureWrapMode.Clamp
+                };
+                tex.SetPixels(dst);
+                tex.Apply(false, false);
+                result[i] = Sprite.Create(
+                    tex,
+                    new Rect(0, 0, dstW, dstH),
+                    new Vector2(0.5f, 0f),
+                    primary.pixelsPerUnit);
+            }
+
+            return result;
         }
 
         void ApplyDaylightTint()
@@ -268,29 +737,45 @@ namespace BuildATower
                 new Color(0.40f, 0.38f, 0.36f, 1f),
                 new Color(1.08f, 1.04f, 0.98f, 1f),
                 dayAmt);
-            var vegTint = Color.Lerp(
+            var summerVegTint = Color.Lerp(
                 new Color(0.22f, 0.32f, 0.18f, 1f),
                 new Color(0.55f, 0.72f, 0.38f, 1f),
                 dayAmt);
-            // Non-summer tree plates carry their own hue; use a neutral day tint so
-            // fall reds / spring pinks aren't muddied by the green summer multiplier.
-            var treeTint = _treeSeason == Season.Summer
-                ? vegTint
-                : Color.Lerp(
-                    new Color(0.30f, 0.30f, 0.34f, 1f),
-                    new Color(0.80f, 0.80f, 0.76f, 1f),
-                    dayAmt);
+            // Seasonal grass/tree plates carry their own hue — only summer gets the green multiply.
+            var neutralVegTint = Color.Lerp(
+                new Color(0.30f, 0.30f, 0.34f, 1f),
+                new Color(0.80f, 0.80f, 0.76f, 1f),
+                dayAmt);
+            var grassTint = _grassSeason == Season.Summer ? summerVegTint : neutralVegTint;
+            var treeTint = _treeSeason == Season.Summer ? summerVegTint : neutralVegTint;
 
             // Weather darkens / desaturates the backdrop like the sky (no lightning flash on
             // the backdrop itself: WeatherFx owns the flash overlay).
             var kind = sim?.Weather != null ? sim.Weather.Kind : WeatherKind.Clear;
             midTint = DayNightSky.ApplyWeather(midTint, kind);
-            vegTint = DayNightSky.ApplyWeather(vegTint, kind);
+            grassTint = DayNightSky.ApplyWeather(grassTint, kind);
             treeTint = DayNightSky.ApplyWeather(treeTint, kind);
 
             SetTint(_midRenderers, midTint);
-            SetTint(_grassRenderers, vegTint);
+            SetTint(_grassRenderers, grassTint);
             SetTint(_treeRenderers, treeTint);
+            // Snow banks stay white; only modulate RGB from daylight/weather, keep alpha from cover.
+            if (_grassSnowRenderers != null)
+            {
+                var snowTint = DayNightSky.ApplyWeather(
+                    Color.Lerp(
+                        new Color(0.70f, 0.72f, 0.78f, 1f),
+                        new Color(0.96f, 0.97f, 1f, 1f),
+                        dayAmt),
+                    kind);
+                for (var i = 0; i < _grassSnowRenderers.Length; i++)
+                {
+                    var sr = _grassSnowRenderers[i];
+                    if (sr == null) continue;
+                    snowTint.a = sr.color.a;
+                    sr.color = snowTint;
+                }
+            }
         }
 
         static void SetTint(SpriteRenderer[] renderers, Color tint)
@@ -301,11 +786,16 @@ namespace BuildATower
                     renderers[i].color = tint;
         }
 
-        static float WrapOffset(float x, float tileW)
+        /// <summary>
+        /// Keep parallax lag offset in ±period/2. Use full strip period for unique
+        /// grass/tree tiles so a wrap never pops mid-view art.
+        /// </summary>
+        public static float WrapOffset(float x, float period)
         {
-            var half = Mathf.Max(1f, tileW) * 0.5f;
-            if (x > half) x -= tileW;
-            if (x < -half) x += tileW;
+            period = Mathf.Max(1f, period);
+            var half = period * 0.5f;
+            while (x > half) x -= period;
+            while (x < -half) x += period;
             return x;
         }
 
@@ -392,8 +882,18 @@ namespace BuildATower
             }
             else if (mode == PlateMode.GrassOpaque)
             {
-                // Opaque grass tiles butt/overlap; alpha edge fade punched sky seams.
+                // Opaque grass tiles butt/overlap; clear plate sky then seal feet.
+                FloodClearSkyFromTop(px, w, h);
+                FloodClearGrassPlateSky(px, w, h);
                 ForceOpaqueWhereVisible(px);
+                ScrubResidualPlateWhite(px);
+                SealGrassPlateFeet(px, w, h);
+            }
+            else if (mode == PlateMode.SnowOpaque)
+            {
+                // Generator already cleared plate sky; sky-flood would eat the snow bank.
+                ForceOpaqueWhereVisible(px);
+                SealGrassPlateFeet(px, w, h);
             }
             else // TreesAlpha
             {
@@ -460,28 +960,38 @@ namespace BuildATower
         }
 
         /// <summary>
-        /// Drop generator white / near-white / black plates from tree strips.
+        /// Residual near-white plate wedges left after sky floods (not green/brown).
+        /// </summary>
+        public static bool IsResidualPlateWhite(Color c)
+        {
+            if (c.a < 0.08f) return false;
+            var lum = c.r * 0.30f + c.g * 0.59f + c.b * 0.11f;
+            var max = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
+            var min = Mathf.Min(c.r, Mathf.Min(c.g, c.b));
+            var chroma = max - min;
+            return lum > 0.90f && chroma < 0.12f;
+        }
+
+        static void ScrubResidualPlateWhite(Color[] px)
+        {
+            for (var i = 0; i < px.Length; i++)
+            {
+                if (IsResidualPlateWhite(px[i]))
+                    px[i] = Color.clear;
+            }
+        }
+
+        /// <summary>
+        /// Drop generator white / near-white plates from tree strips.
+        /// Dark bark and mid wood stay — winter silhouettes are mostly dark.
         /// </summary>
         static void KeyTreeBackground(Color[] px, int w, int h)
         {
-            bool IsPlate(Color c)
-            {
-                if (c.a < 0.08f) return true;
-                var lum = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
-                var max = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
-                var min = Mathf.Min(c.r, Mathf.Min(c.g, c.b));
-                var chroma = max - min;
-                if (chroma > 0.14f) return false; // keep foliage / trunks
-                if (lum > 0.80f) return true;
-                if (lum < 0.08f) return true;
-                return false;
-            }
-
-            FloodClear(px, w, h, IsPlate, seedTop: true, seedBottom: true);
-            // Enclosed plate pockets (between canopies).
+            FloodClear(px, w, h, TreeBackgroundIsPlate, seedTop: true, seedBottom: true);
+            // Enclosed white plate pockets (between canopies).
             for (var i = 0; i < px.Length; i++)
             {
-                if (IsPlate(px[i]))
+                if (TreeBackgroundIsPlate(px[i]))
                     px[i] = Color.clear;
             }
         }
@@ -525,6 +1035,90 @@ namespace BuildATower
             FloodClear(px, w, h, IsSky, seedTop: true, seedBottom: false);
         }
 
+        /// <summary>
+        /// Clear near-white / cream / light-tan plate backdrop from grass PNGs
+        /// (winterized sky fill). Does not clear green grass or brown soil.
+        /// </summary>
+        static void FloodClearGrassPlateSky(Color[] px, int w, int h)
+        {
+            bool IsPlateSky(Color c)
+            {
+                if (c.a < 0.05f) return true;
+                // Green grass — keep.
+                if (c.g > c.r + 0.08f && c.g > c.b + 0.08f) return false;
+                var lum = c.r * 0.30f + c.g * 0.59f + c.b * 0.11f;
+                // Brown soil — keep (darker earth tones).
+                if (lum < 0.48f) return false;
+                var max = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
+                var min = Mathf.Min(c.r, Mathf.Min(c.g, c.b));
+                var chroma = max - min;
+                // Near-white / light gray plate.
+                if (lum > 0.78f && chroma < 0.18f) return true;
+                if (lum > 0.72f && chroma < 0.08f) return true;
+                // Cream / light-tan winterized sky (warm, high-ish lum, modest chroma).
+                if (lum > 0.58f && chroma < 0.32f &&
+                    c.r > 0.52f && c.g > 0.40f &&
+                    c.r >= c.g - 0.06f && c.r >= c.b - 0.02f &&
+                    c.b < c.r + 0.02f)
+                    return true;
+                return false;
+            }
+
+            FloodClear(px, w, h, IsPlateSky, seedTop: true, seedBottom: false, seedSides: true);
+        }
+
+        /// <summary>
+        /// Force bottom rows fully opaque so soft-alpha feet never show sky hairlines.
+        /// </summary>
+        static void SealGrassPlateFeet(Color[] px, int w, int h)
+        {
+            var soil = new Color(0.22f, 0.16f, 0.10f, 1f);
+            var rows = Mathf.Min(3, h);
+            for (var y = 0; y < rows; y++)
+            {
+                for (var x = 0; x < w; x++)
+                {
+                    var i = y * w + x;
+                    if (px[i].a < 0.08f) continue;
+                    var c = px[i];
+                    c.a = 1f;
+                    px[i] = c;
+                }
+
+                for (var x = 0; x < w; x++)
+                {
+                    var i = y * w + x;
+                    if (px[i].a >= 0.08f) continue;
+                    var filled = false;
+                    for (var d = 1; d < w; d++)
+                    {
+                        var right = x + d;
+                        if (right < w && px[y * w + right].a >= 0.08f)
+                        {
+                            var n = px[y * w + right];
+                            n.a = 1f;
+                            px[i] = n;
+                            filled = true;
+                            break;
+                        }
+
+                        var left = x - d;
+                        if (left >= 0 && px[y * w + left].a >= 0.08f)
+                        {
+                            var n = px[y * w + left];
+                            n.a = 1f;
+                            px[i] = n;
+                            filled = true;
+                            break;
+                        }
+                    }
+
+                    if (!filled)
+                        px[i] = soil;
+                }
+            }
+        }
+
         static void FloodClearGroundBarFromBottom(Color[] px, int w, int h)
         {
             // Flat dark/grey bar baked under many skyline plates (the "grey box").
@@ -545,7 +1139,8 @@ namespace BuildATower
             Color[] px, int w, int h,
             System.Func<Color, bool> match,
             bool seedTop,
-            bool seedBottom)
+            bool seedBottom,
+            bool seedSides = false)
         {
             var visit = new bool[w * h];
             var q = new Queue<int>();
@@ -570,6 +1165,17 @@ namespace BuildATower
                 {
                     TryEnq(x, 0);
                     TryEnq(x, 1);
+                }
+            }
+
+            if (seedSides)
+            {
+                for (var y = 0; y < h; y++)
+                {
+                    TryEnq(0, y);
+                    TryEnq(1, y);
+                    TryEnq(w - 1, y);
+                    TryEnq(w - 2, y);
                 }
             }
 

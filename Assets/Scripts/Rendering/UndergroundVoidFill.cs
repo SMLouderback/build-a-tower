@@ -7,10 +7,13 @@ namespace BuildATower
     /// </summary>
     public sealed class UndergroundVoidFill : MonoBehaviour
     {
-        const int SortingOrder = -20;
+        const int SortingOrder = -155;
         const float HorizontalPad = 4f;
         const float VerticalPad = 8f;
         const float FloorG = 0f;
+        /// <summary>How far the void lip rises above Floor G to seal under grass feet.</summary>
+        public const float SealAboveFloorG = 0.12f;
+        const float SealAboveFloor = SealAboveFloorG;
         static readonly Color VoidColor = new(
             DirtBand.Color.r * 0.42f,
             DirtBand.Color.g * 0.42f,
@@ -51,13 +54,13 @@ namespace BuildATower
             var viewBottom = camPos.y - halfH;
             var viewTop = camPos.y + halfH;
 
-            if (viewBottom >= FloorG)
+            if (viewBottom >= FloorG + SealAboveFloor)
             {
                 _renderer.enabled = false;
                 return;
             }
 
-            var fillTop = Mathf.Min(viewTop, FloorG);
+            var fillTop = Mathf.Min(viewTop, FloorG + SealAboveFloor);
             var fillBottom = viewBottom - VerticalPad;
             var fillHeight = fillTop - fillBottom;
             if (fillHeight <= 0f)
