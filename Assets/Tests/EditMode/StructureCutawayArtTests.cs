@@ -86,6 +86,33 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void TryLobbyTile_RebuildsDestroyedCacheAndKeepsStarRating()
+        {
+            StructureCutawayArt.ResetCache();
+            StructureCutawayArt.SetStarRating(3);
+            Assert.IsTrue(StructureCutawayArt.TryLobbyTile(0, out var stale));
+            var name = stale.name;
+            Object.DestroyImmediate(stale);
+
+            Assert.IsTrue(StructureCutawayArt.TryLobbyTile(0, out var rebuilt));
+            Assert.IsTrue(rebuilt != null);
+            Assert.AreEqual(name, rebuilt.name);
+        }
+
+        [Test]
+        public void SetStarRating_ReportsChangeWhenCacheWasDestroyed()
+        {
+            StructureCutawayArt.ResetCache();
+            StructureCutawayArt.SetStarRating(0);
+            Assert.IsTrue(StructureCutawayArt.TryElevatorTile(1, 0, 3, out var stale));
+            Object.DestroyImmediate(stale);
+
+            Assert.IsTrue(StructureCutawayArt.SetStarRating(0));
+            Assert.IsTrue(StructureCutawayArt.TryElevatorTile(1, 0, 3, out var rebuilt));
+            Assert.IsTrue(rebuilt != null);
+        }
+
+        [Test]
         public void TryElevatorTile_RuntimeArt_DoesNotThrow()
         {
             StructureCutawayArt.ResetCache();

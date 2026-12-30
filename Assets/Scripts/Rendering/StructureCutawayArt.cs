@@ -83,6 +83,7 @@ namespace BuildATower
         /// </summary>
         public static bool SetStarRating(int stars)
         {
+            DropDestroyedCache();
             var tier = StarTierIndex(stars);
             var lobbyStar = LobbyStarIndex(stars);
             var changed = false;
@@ -283,8 +284,32 @@ namespace BuildATower
             _lobbyStar = -1;
         }
 
+        /// <summary>
+        /// Unity destroys runtime tiles between Play Mode sessions while these statics
+        /// survive when domain reload is disabled. Drop the cache so it rebuilds.
+        /// </summary>
+        static void DropDestroyedCache()
+        {
+            if (!_attempted) return;
+            var lobby = _lobbyPanTiles != null && _lobbyPanTiles[0] != null
+                ? _lobbyPanTiles[0][0]
+                : _lobbyMids?[0];
+            if (IsAlive(lobby) && IsAlive(_elevatorMid) && _stairsSprite != null)
+                return;
+
+            var stairsTier = _stairsStarTier;
+            var lobbyStar = _lobbyStar;
+            ResetCache();
+            _stairsStarTier = stairsTier;
+            _lobbyStar = lobbyStar;
+        }
+
+        static bool IsAlive(Tile tile) =>
+            tile != null && tile.sprite != null && tile.sprite.texture != null;
+
         static void EnsureLoaded()
         {
+            DropDestroyedCache();
             if (_attempted) return;
             _attempted = true;
 
