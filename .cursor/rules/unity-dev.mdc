@@ -1,0 +1,30 @@
+---
+description: Build-A-Tower Unity constraints that always apply from this workspace
+alwaysApply: true
+---
+
+# Build-A-Tower Unity
+
+Scope: the 2.5D tower game in `Build-A-Tower`. Economy numbers follow `Build-A-Tower/.cursor/rules/economy-systems.mdc`.
+
+## Verification
+
+- Verify a change once and keep the evidence (test name, editor status, or screenshot path).
+- Do not repeat a check that already passed unless the code, scene, or asset under test changed.
+
+## Runtime C#
+
+- Pool objects that spawn often: people, room instances, UI cells, floating text, and short-lived effects. Do not `new` them per frame or per simulation tick.
+- Rent, maintenance, demand, and tier values live in the VPSF path (`EconomicBalancingManager` / `MacroEconomicController`). Gameplay, transport, and presentation code pass float or int metrics in. They do not write tenant state or rents.
+- No magic numbers for rents, upkeep, or unit size in behaviour scripts.
+
+## Models
+
+- Boilerplate, lint, mechanical refactors, and `.cursorrules` checks use the local or free router.
+- Do not send that work to a paid API.
+- Paid or frontier models are for architecture and shader decisions that were explicitly selected.
+
+## Look
+
+- Scene color is muted wood, concrete, and office or hotel materials.
+- `#FF00FF` is the chroma key plate only. It is not a surface color.

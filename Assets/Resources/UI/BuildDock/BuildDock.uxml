@@ -1,0 +1,19 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="build-dock" class="dock">
+        <ui:Label text="Class tiers" class="title" />
+        <ui:VisualElement name="tier-tabs" class="tabs">
+            <ui:Button name="tab-lower" text="Lower" class="tab" />
+            <ui:Button name="tab-mid" text="Mid" class="tab" />
+            <ui:Button name="tab-upper" text="Upper" class="tab" />
+        </ui:VisualElement>
+        <ui:ScrollView name="room-list" class="room-list" />
+        <ui:VisualElement name="compare" class="compare">
+            <ui:Label name="compare-title" text="Compare" class="compare-title" />
+            <ui:VisualElement class="badge-row">
+                <ui:Label name="badge-noise" text="Noise" class="badge" />
+                <ui:Label name="badge-traffic" text="Traffic" class="badge" />
+                <ui:Label name="badge-profit" text="Profit" class="badge" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

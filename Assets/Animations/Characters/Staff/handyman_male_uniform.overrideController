@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: handyman_male_uniform
+  m_Controller: {fileID: 9100000, guid: f0b805649039af842b17c06d17f7b02d, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: -3376811083850778667, guid: f0b805649039af842b17c06d17f7b02d, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 150a095d26a568740bd2cb534ee318a7, type: 2}
+  - m_OriginalClip: {fileID: -4666110577234298152, guid: f0b805649039af842b17c06d17f7b02d, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: cc5c9821475ef2740bdd67f6d86d44f1, type: 2}
+  - m_OriginalClip: {fileID: 7374451564205715186, guid: f0b805649039af842b17c06d17f7b02d, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 5bb52cfce86fff844a5e18cdd74fc6a4, type: 2}

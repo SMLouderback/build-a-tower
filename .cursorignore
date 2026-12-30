@@ -1,0 +1,10 @@
+﻿# Unity generated metadata and binaries. The indexer must not walk these.
+/Library/
+/Temp/
+/Logs/
+/Obj/
+/Build/
+/Builds/
+*.csproj
+*.sln
+.env

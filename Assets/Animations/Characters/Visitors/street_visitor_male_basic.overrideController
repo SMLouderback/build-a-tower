@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: street_visitor_male_basic
+  m_Controller: {fileID: 9100000, guid: f0b805649039af842b17c06d17f7b02d, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: -3376811083850778667, guid: f0b805649039af842b17c06d17f7b02d, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: bf77dd5647ee5cd4aa943105763130fe, type: 2}
+  - m_OriginalClip: {fileID: -4666110577234298152, guid: f0b805649039af842b17c06d17f7b02d, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 413b3ce3089279e4fa9c7aece00f15f3, type: 2}
+  - m_OriginalClip: {fileID: 7374451564205715186, guid: f0b805649039af842b17c06d17f7b02d, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 6fb68749f8f74374bb69f1983d207819, type: 2}
