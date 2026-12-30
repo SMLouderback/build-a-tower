@@ -137,6 +137,16 @@ namespace BuildATower.Tests
         }
 
         [Test]
+        public void TreeWindShader_loads_from_resources_and_only_applies_offset()
+        {
+            var shader = Resources.Load<Shader>(ParallaxBackdrop.TreeWindShaderResource);
+            Assert.IsNotNull(shader);
+            Assert.GreaterOrEqual(shader.FindPropertyIndex("_WindOffset"), 0);
+            Assert.Less(shader.FindPropertyIndex("_WindSpeed"), 0);
+            Assert.Less(shader.FindPropertyIndex("_WindPhase"), 0);
+        }
+
+        [Test]
         public void TreeCanopySwayWeight_keeps_trunk_planted()
         {
             Assert.AreEqual(0f, ParallaxBackdrop.TreeCanopySwayWeight(0f), 0.001f);

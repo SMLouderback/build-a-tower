@@ -72,6 +72,11 @@ namespace BuildATower
         Sprite[] _grassSnowSprites;
         static Material _treeWindMaterial;
         MaterialPropertyBlock _treeWindBlock;
+        static readonly int WindOffsetId = Shader.PropertyToID("_WindOffset");
+        static readonly int TrunkFracId = Shader.PropertyToID("_TrunkFrac");
+
+        /// <summary>Loaded from Resources so standalone builds include the shader.</summary>
+        public const string TreeWindShaderResource = "Shaders/ParallaxTreeWind";
 
         /// <summary>
         /// Bottom fraction of the tree plate that stays planted (trunk / roots).
@@ -393,12 +398,13 @@ namespace BuildATower
                 var height = sr.sprite != null ? sr.sprite.bounds.size.y : treeMaxHeight;
                 // Tip offset ≈ tan(lean) * height; canopy weight handles the vertical falloff.
                 var tipOffset = Mathf.Tan(leanDeg * Mathf.Deg2Rad) * height;
+                // Mirrored tiles flip local X, so undo that to keep one world direction.
+                if (sr.transform.localScale.x < 0f)
+                    tipOffset = -tipOffset;
 
                 sr.GetPropertyBlock(_treeWindBlock);
-                _treeWindBlock.SetFloat("_WindAmp", tipOffset);
-                _treeWindBlock.SetFloat("_WindPhase", phase);
-                _treeWindBlock.SetFloat("_TrunkFrac", TreeTrunkPlantedFraction);
-                _treeWindBlock.SetFloat("_WindSpeed", 1.15f + phase * 0.08f);
+                _treeWindBlock.SetFloat(WindOffsetId, tipOffset);
+                _treeWindBlock.SetFloat(TrunkFracId, TreeTrunkPlantedFraction);
                 sr.SetPropertyBlock(_treeWindBlock);
             }
         }
@@ -406,7 +412,7 @@ namespace BuildATower
         static bool EnsureTreeWindMaterial()
         {
             if (_treeWindMaterial != null) return true;
-            var shader = Shader.Find("BuildATower/ParallaxTreeWind");
+            var shader = Resources.Load<Shader>(TreeWindShaderResource);
             if (shader == null) return false;
             _treeWindMaterial = new Material(shader)
             {

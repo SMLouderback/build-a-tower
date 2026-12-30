@@ -4,10 +4,8 @@ Shader "BuildATower/ParallaxTreeWind"
     {
         [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
         _Color ("Tint", Color) = (1,1,1,1)
-        _WindAmp ("Wind Amp", Float) = 0
-        _WindPhase ("Wind Phase", Float) = 0
+        _WindOffset ("Wind Offset", Float) = 0
         _TrunkFrac ("Trunk Frac", Float) = 0.38
-        _WindSpeed ("Wind Speed", Float) = 1.15
     }
 
     SubShader
@@ -53,10 +51,8 @@ Shader "BuildATower/ParallaxTreeWind"
             sampler2D _MainTex;
             float4 _MainTex_ST;
             fixed4 _Color;
-            float _WindAmp;
-            float _WindPhase;
+            float _WindOffset;
             float _TrunkFrac;
-            float _WindSpeed;
 
             v2f vert(appdata_t IN)
             {
@@ -69,8 +65,8 @@ Shader "BuildATower/ParallaxTreeWind"
                 float h = saturate((uv.y - trunk) / max(1e-4, 1.0 - trunk));
                 // Squared falloff: trunk/roots stay planted; only upper limbs move.
                 h = h * h;
-                float sway = sin(_Time.y * _WindSpeed + _WindPhase) * _WindAmp * h;
-                IN.vertex.x += sway;
+                // ParallaxBackdrop computes the sway; the shader only applies it.
+                IN.vertex.x += _WindOffset * h;
 
                 OUT.vertex = UnityObjectToClipPos(IN.vertex);
                 OUT.texcoord = TRANSFORM_TEX(uv, _MainTex);
