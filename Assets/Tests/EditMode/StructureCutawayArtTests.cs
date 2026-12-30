@@ -164,5 +164,23 @@ namespace BuildATower.Tests
             Assert.IsTrue(StructureCutawayArt.TryScaffoldSprite(out var sprite));
             Assert.IsNotNull(sprite);
         }
+
+        [Test]
+        public void ScaffoldSprite_KeepsTransparentBayPlate()
+        {
+            StructureCutawayArt.ResetCache();
+            Assert.IsTrue(StructureCutawayArt.TryScaffoldSprite(out var sprite));
+            var pixels = sprite.texture.GetPixels();
+            var clear = 0;
+            var opaque = 0;
+            foreach (var pixel in pixels)
+            {
+                if (pixel.a < 0.08f) clear++;
+                else opaque++;
+            }
+
+            Assert.Greater(clear, pixels.Length / 10, "Metal scaffold bay must keep sky through the open frame.");
+            Assert.Greater(opaque, pixels.Length / 10, "Metal scaffold bay must keep posts, braces, and decks.");
+        }
     }
 }

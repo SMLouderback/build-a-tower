@@ -1194,7 +1194,7 @@ namespace BuildATower
             // Stretch to fill the 1×1 cell — letterboxing left empty magenta/void bands.
             var cell = CoverIntoCell(cropped, cw, ch);
             KeyHotMagenta(cell); // second pass after resample (fringe bleed)
-            _scaffoldTile = MakeTile("scaffolding_stud", cell, FilterMode.Point);
+            _scaffoldTile = MakeTile("scaffolding_stud", cell, FilterMode.Bilinear);
             _scaffoldSprite = _scaffoldTile != null ? _scaffoldTile.sprite : null;
         }
 
